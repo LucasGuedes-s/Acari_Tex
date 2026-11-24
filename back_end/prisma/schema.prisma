@@ -448,6 +448,35 @@ model CycleCountAdjustment {
 }
 
 
+model RealocacaoInteligente {
+  id                      Int      @id @default(autoincrement())
+  estabelecimentoCnpj     String
+  criadoPor               String?
+  funcionarioEmail        String
+  funcionarioNome         String?
+  etapaOrigemId           Int
+  etapaDestinoId          Int
+  duracaoMinutos          Int
+  modoTempo               String   @default("personalizado")
+  confianca               String   @default("baixa")
+  eficienciaGeralAntes    Float?
+  eficienciaGeralDepois   Float?
+  eficienciaOrigemAntes   Float?
+  eficienciaOrigemDepois  Float?
+  eficienciaDestinoAntes  Float?
+  eficienciaDestinoDepois Float?
+  capacidadeAntes         Int?
+  capacidadeDepois        Int?
+  justificativa           String?  @db.Text
+  status                  String   @default("confirmada")
+  simuladoEm              DateTime @default(now())
+  criadoEm                DateTime @default(now())
+  atualizadoEm            DateTime @updatedAt
+
+  @@index([estabelecimentoCnpj, criadoEm])
+  @@index([funcionarioEmail])
+}
+
 model Leads {
   id              Int      @id @default(autoincrement())
   nome            String   @db.VarChar(120)

@@ -8,7 +8,7 @@
         <!-- ── Cabeçalho ── -->
         <section class="cabecalho">
           <div>
-            <p class="eyebrow">Apoio à decisão durante o expediente</p>
+            <p class="eyebrow">Apoio à decisão — análise e simulação a qualquer horário</p>
             <h1>Inteligência Produtiva</h1>
             <p class="sub">
               Realocação inteligente de profissionais por eficiência — não por volume de peças.
@@ -66,8 +66,10 @@
                 <input v-model.number="form.intervaloMinutos" type="number" min="0" max="180" step="5" class="input-num" />
               </label>
               <p class="hint">
-                O expediente é lido do horário real da fábrica (primeiro apontamento do dia + jornada
-                cadastrada no estabelecimento). O intervalo é descontado quando você informa.
+                O expediente é lido dos horários reais da fábrica (abertura histórica de cada dia da
+                semana + jornada cadastrada). Fora do expediente a análise continua: o resultado passa
+                a ser uma previsão para o próximo período de funcionamento. O intervalo é descontado
+                quando você informa.
               </p>
             </div>
           </div>
@@ -104,6 +106,23 @@
         </div>
 
         <template v-else-if="resultado">
+          <!-- ── Aviso de previsão fora do expediente ── -->
+          <div v-if="resultado.previsao?.foraDoExpediente" class="aviso-previsao">
+            <i class="bi bi-moon-stars"></i>
+            <div>
+              <strong>Fora do horário de expediente.</strong>
+              Esta análise é uma <strong>previsão</strong> para o próximo período de funcionamento:
+              <strong>{{ resultado.previsao.diaConsideradoLabel }}</strong>,
+              das {{ resultado.previsao.abertura }} às {{ resultado.previsao.fechamento }}.
+              <span v-if="resultado.previsao.intervaloMinutos">
+                Intervalo de {{ fmtDuracao(resultado.previsao.intervaloMinutos) }} já descontado.
+              </span>
+              <span class="aviso-nota">
+                Nenhuma produção é presumida fora dos horários de funcionamento da fábrica.
+              </span>
+            </div>
+          </div>
+
           <!-- ── Indicadores principais ── -->
           <section class="grid-cards">
             <div class="card-indicador destaque">
@@ -133,14 +152,15 @@
               <span class="card-sub">pontos percentuais</span>
             </div>
 
-            <div class="card-indicador">
+            <div v-if="resultado.etapaPrioritaria" class="card-indicador">
               <span class="card-label">Etapa prioritária</span>
               <span class="card-valor texto-md">
-                {{ resultado.etapaPrioritaria?.descricao || '—' }}
+                {{ resultado.etapaPrioritaria.descricao }}
               </span>
               <span class="card-sub">
-                Eficiência atual {{ fmtPct(resultado.etapaPrioritaria?.eficienciaAtual) }}
-                <template v-if="resultado.etapaPrioritaria?.metaPendente">
+                Eficiência atual {{ fmtPct(resultado.etapaPrioritaria.eficienciaAtual) }}
+                · {{ labelClassificacao(resultado.etapaPrioritaria.classificacao) }}
+                <template v-if="resultado.etapaPrioritaria.metaPendente">
                   · {{ resultado.etapaPrioritaria.metaPendente }} peças pendentes
                 </template>
               </span>
@@ -152,8 +172,14 @@
                 {{ resumo.duracaoRecomendadaMin ? fmtDuracao(resumo.duracaoRecomendadaMin) : '—' }}
               </span>
               <span class="card-sub">
-                Expediente {{ resultado.janela.inicioTurnoLabel }}–{{ resultado.janela.fimTurnoLabel }}
-                · restam {{ fmtDuracao(resultado.janela.restanteTurnoMin) }}
+                <template v-if="resultado.janela.foraDoExpediente">
+                  Previsão {{ resultado.janela.diaConsideradoLabel }}
+                  · {{ resultado.janela.inicioTurnoLabel }}–{{ resultado.janela.fimTurnoLabel }}
+                </template>
+                <template v-else>
+                  Expediente {{ resultado.janela.inicioTurnoLabel }}–{{ resultado.janela.fimTurnoLabel }}
+                  · restam {{ fmtDuracao(resultado.janela.restanteTurnoMin) }}
+                </template>
               </span>
             </div>
 
@@ -163,6 +189,15 @@
               <span class="card-sub">{{ resultado.profissionaisElegiveis.length }} elegível(is) na simulação</span>
             </div>
           </section>
+
+          <!-- ── Etapa prioritária ausente (sem evidência suficiente) ── -->
+          <div v-if="!resultado.etapaPrioritaria" class="estado-box neutro">
+            <i class="bi bi-info-circle estado-icone"></i>
+            <p>
+              {{ resultado.prioridadeStatus?.mensagem
+                || 'Não foi possível identificar uma etapa prioritária neste momento.' }}
+            </p>
+          </div>
 
           <!-- ── Recomendação principal ── -->
           <section v-if="recomendacao" class="card-padrao recomendacao">
@@ -233,7 +268,7 @@
             </div>
           </section>
 
-          <div v-else class="estado-box neutro">
+          <div v-else-if="resultado.etapaPrioritaria" class="estado-box neutro">
             <i class="bi bi-slash-circle estado-icone"></i>
             <p>{{ resultado.mensagem || 'Nenhuma transferência vantajosa foi identificada.' }}</p>
           </div>
@@ -270,8 +305,54 @@
             </div>
           </section>
 
+          <!-- ── Classificação das etapas ── -->
+          <section v-if="resultado.etapasPrioritarias?.length" class="card-padrao">
+            <h2 class="titulo-secao"><i class="bi bi-list-check"></i> Etapas analisadas</h2>
+            <p class="legenda-classificacao">
+              Sem produção registrada não é baixa eficiência. A classificação compara a eficiência
+              medida com a referência de 100% e só indica intervenção quando há evidência.
+            </p>
+
+            <div class="tabela-scroll">
+              <table class="tabela">
+                <thead>
+                  <tr>
+                    <th>Etapa</th>
+                    <th class="num">Produção no período</th>
+                    <th class="num">Eficiência</th>
+                    <th class="num">Lacuna</th>
+                    <th class="num">Pendente</th>
+                    <th>Classificação</th>
+                    <th>Por que (não) é prioridade</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="etapa in resultado.etapasPrioritarias" :key="etapa.idEtapa">
+                    <td>{{ etapa.descricao }}</td>
+                    <td class="num">{{ etapa.producao }}</td>
+                    <td class="num">
+                      {{ etapa.eficienciaAtual == null ? 'Sem dados' : fmtPct(etapa.eficienciaAtual) }}
+                    </td>
+                    <td class="num">
+                      {{ etapa.lacunaEficienciaPp == null ? '—' : fmtPp(-etapa.lacunaEficienciaPp) }}
+                    </td>
+                    <td class="num">{{ etapa.metaPendente }}</td>
+                    <td>
+                      <span :class="['selo-classificacao', classeClassificacao(etapa.classificacao)]">
+                        {{ labelClassificacao(etapa.classificacao) }}
+                      </span>
+                    </td>
+                    <td class="motivo-classificacao">
+                      {{ etapa.motivoNaoPrioridade || 'Reúne evidência suficiente para prioridade' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
           <!-- ── Profissionais elegíveis ── -->
-          <section class="card-padrao">
+          <section v-if="resultado.etapaPrioritaria" class="card-padrao">
             <h2 class="titulo-secao"><i class="bi bi-people"></i> Profissionais elegíveis para {{ resultado.etapaPrioritaria?.descricao }}</h2>
 
             <div v-if="!resultado.profissionaisElegiveis.length" class="vazio">
@@ -429,7 +510,7 @@ const graficoCanvas = ref(null)
 let grafico = null
 
 const jornadaMinutos = computed(
-  () => resultado.value?.estabelecimento?.jornadaMinutos || 540,
+  () => resultado.value?.estabelecimento?.jornadaMinutos || 480,
 )
 
 const resumo = computed(() => resultado.value?.resumo || {})
@@ -445,6 +526,21 @@ const baseLabel = computed(() => {
   }
   return 'sem dados'
 })
+
+const CLASSIFICACOES = {
+  baixa_eficiencia: { label: 'Baixa eficiência', classe: 'ruim' },
+  eficiencia_adequada: { label: 'Eficiência adequada', classe: 'bom' },
+  sem_producao: { label: 'Sem produção', classe: 'neutro' },
+  dados_insuficientes: { label: 'Dados insuficientes', classe: 'medio' },
+}
+
+function labelClassificacao(chave) {
+  return CLASSIFICACOES[chave]?.label || '—'
+}
+
+function classeClassificacao(chave) {
+  return CLASSIFICACOES[chave]?.classe || 'neutro'
+}
 
 const labelModo = computed(() => {
   const modo = resultado.value?.parametros?.modoTempo
@@ -1009,6 +1105,55 @@ onBeforeUnmount(() => {
 
 .neutro {
   color: var(--tinta-suave) !important;
+}
+
+/* Aviso de previsão fora do expediente */
+.aviso-previsao {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #312e81;
+  border-radius: 12px;
+  padding: 14px 16px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.aviso-previsao i {
+  font-size: 1.15rem;
+  color: #4338ca;
+}
+
+.aviso-nota {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: #4338ca;
+}
+
+/* Classificação das etapas */
+.legenda-classificacao {
+  margin: -6px 0 12px;
+  font-size: 0.78rem;
+  color: var(--tinta-suave);
+}
+
+.selo-classificacao {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.motivo-classificacao {
+  font-size: 0.8rem;
+  color: var(--tinta-suave);
+  max-width: 280px;
 }
 
 /* Recomendação */

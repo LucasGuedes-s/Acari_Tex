@@ -174,6 +174,16 @@ const routes = [
     }
   },
   {
+    path: '/inteligencia-produtiva',
+    name: 'Inteligência Produtiva',
+    // route level code-splitting
+    // this generates a separate chunk (inteligenciaProdutiva.[hash].js)
+    component: () => import(/* webpackChunkName: "inteligenciaProdutiva" */ '../views/InteligenciaProdutivaView.vue'),
+    meta: {
+      title: 'Linha Tex'
+    }
+  },
+  {
     path: '/pecas/:id',
     name: 'Estatísticas',
     // route level code-splitting

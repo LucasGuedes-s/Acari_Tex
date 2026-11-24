@@ -138,6 +138,7 @@ const analiseProfissionalRouter = require('./Routes/analiseProfissionalRoutes.js
 const CycleCountRouter = require('./Routes/CycleCount.router.js');
 const routerAdmin = require('./Routes/Admin.router.js');
 const comercialRoutes = require('./Routes/Comercial.router.js');
+const inteligenciaProdutivaRoutes = require('./Routes/InteligenciaProdutiva.router.js');
 //ROTAS
 app.get('/teste', (req, res) => {
   res.send('Teste')
@@ -161,6 +162,7 @@ app.use(
   CycleCountRouter,
   routerAdmin,
   comercialRoutes,
+  inteligenciaProdutivaRoutes,
 );
 
 // ===== Iniciar servidor =====
