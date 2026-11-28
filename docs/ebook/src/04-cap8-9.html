@@ -1,0 +1,295 @@
+<!-- ══════════════════ CAPÍTULO 8 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 08</div>
+    <h1>Eficiência produtiva e tempos de referência</h1>
+    <p class="dek">As fórmulas que o sistema realmente usa, a hierarquia do tempo padrão, o papel da cronoanálise e como definir metas que façam sentido.</p>
+  </div>
+
+  <p class="lead">Este é o capítulo técnico do manual — mas ele foi escrito para ser entendido por quem administra a fábrica, não por programadores. Todos os números abaixo foram extraídos do código que roda no sistema.</p>
+
+  <h2><span class="n">8.1</span>Os três tempos do Linha Tex</h2>
+  <p>Antes de qualquer fórmula, é preciso separar três tempos que o sistema trata de forma diferente:</p>
+
+  <table>
+    <thead><tr><th style="width:40mm">Tempo</th><th>O que é</th><th style="width:52mm">De onde vem</th></tr></thead>
+    <tbody>
+      <tr><td><b>Tempo padrão da etapa</b></td><td>Quanto se espera gastar para fazer uma peça naquela operação.</td><td>Cadastro da etapa (Capítulo 5 e 8.2), digitado ou importado.</td></tr>
+      <tr><td><b>Tempo de referência</b></td><td>Quanto um profissional específico leva naquela etapa, medido na prática.</td><td>Cronoanálise, vínculo de funcionário à etapa, importação com colunas de funcionário.</td></tr>
+      <tr><td><b>Tempo trabalhado</b></td><td>Quantos minutos foram efetivamente lançados na produção.</td><td>Apontamento diário (coluna de minutos).</td></tr>
+    </tbody>
+  </table>
+
+  <p>O tempo padrão e o tempo de referência são <i>padrões</i>: dizem quanto “deveria” levar. O tempo trabalhado é <i>real</i>: diz quanto levou. Eficiência é a relação entre eles.</p>
+
+  <h2><span class="n">8.2</span>Qual tempo o sistema escolhe: a hierarquia do SAM</h2>
+  <p>Chamamos de <b>SAM</b> o tempo usado para valorar uma peça produzida. Como pode haver mais de um tempo cadastrado para a mesma etapa, o sistema resolve o conflito em camadas:</p>
+
+  <div class="formula">
+    <div class="fx" style="font-size:11pt">SAM = <b>1º</b> referência do profissional para aquela OP e etapa<br>
+      <b>2º</b> referência do profissional para aquela etapa (qualquer OP)<br>
+      <b>3º</b> tempo padrão da etapa</div>
+    <p class="fx-note">Se nenhum dos três existir, o lançamento é contabilizado em quantidade, mas com tempo zero — e não gera eficiência. O sistema nunca “inventa” um tempo.</p>
+  </div>
+
+  <h3>A referência é escolhida pela data da produção</h3>
+  <p>Quando há várias medições do mesmo profissional na mesma etapa, vale a mais adequada à data do lançamento, nesta ordem:</p>
+  <ol class="steps">
+    <li>Uma referência medida <b>exatamente naquele dia</b>.</li>
+    <li>A referência <b>anterior mais recente</b>.</li>
+    <li>Uma referência <b>sem data</b> (a mais recente cadastrada).</li>
+    <li>A referência <b>futura mais próxima</b>.</li>
+    <li>Se nada houver, o tempo padrão da etapa.</li>
+  </ol>
+  <p>Esse detalhe importa: uma cronoanálise feita hoje não muda automaticamente a eficiência do mês passado. O histórico é preservado.</p>
+
+  <h3>Menor ou maior tempo?</h3>
+  <p>Quando existem tempo padrão e tempo de referência válidos ao mesmo tempo, o critério depende da tela:</p>
+  <table class="compact">
+    <thead><tr><th style="width:44mm">Onde</th><th>Critério</th><th>Efeito</th></tr></thead>
+    <tbody>
+      <tr><td><b>Relatórios de produção</b> (servidor)</td><td>Usa o <b>menor</b> dos dois tempos válidos.</td><td>Postura conservadora: a eficiência não é inflada por um padrão generoso.</td></tr>
+      <tr><td><b>Análise individual</b> do profissional</td><td>Usa o <b>maior</b> dos dois tempos válidos.</td><td>Reconhece a referência do profissional quando ela é maior que a ficha.</td></tr>
+      <tr><td><b>Painel do dia</b></td><td>Prioriza a referência quando existe; senão, o padrão.</td><td>Leitura operacional do dia, alinhada ao tempo do profissional.</td></tr>
+    </tbody>
+  </table>
+  <div class="warn">
+    <span class="label">Por isso os números podem divergir entre telas</span>
+    <p>Se a ficha diz 2,0 minutos e a referência do profissional diz 2,6, o relatório usará 2,0 e a análise individual usará 2,6. Não é inconsistência: são perguntas diferentes. “A peça deveria custar quanto?” versus “quanto esta pessoa costuma custar?”.</p>
+  </div>
+
+  <h2><span class="n">8.3</span>As fórmulas oficiais</h2>
+
+  <div class="formula">
+    <div class="fx">Tempo Ficha = quantidade × tempo padrão da etapa</div>
+    <div class="fx">Tempo Fábrica = quantidade × SAM</div>
+    <div class="fx">Eficiência (%) = <span class="frac"><span class="num">Σ Tempo Fábrica</span><span class="den">tempo trabalhado</span></span> × 100</div>
+    <div class="fx">Eficiência Ficha (%) = <span class="frac"><span class="num">Σ Tempo Ficha</span><span class="den">tempo trabalhado</span></span> × 100</div>
+    <div class="fx">Capacidade = <span class="frac"><span class="num">tempo trabalhado</span><span class="den">SAM</span></span></div>
+    <p class="fx-note">Capacidade é quantas peças caberiam no tempo trabalhado, considerando o tempo padrão — o “potencial” daquele dia.</p>
+  </div>
+
+  <p>Regras de arredondamento e de borda, todas vindas do código:</p>
+  <ul>
+    <li>A eficiência é arredondada com <span class="kbd">Math.round</span> — 83,5% aparece como 84%.</li>
+    <li>Lançamentos com quantidade zero ou negativa <b>não entram</b> na eficiência (estornos são tratados à parte).</li>
+    <li>Se um lançamento chegar sem minutos, o sistema assume <b>60 minutos</b>, por compatibilidade com dados antigos.</li>
+    <li>Divisão por zero nunca gera erro: o resultado é 0%.</li>
+  </ul>
+
+  <h2><span class="n">8.4</span>Um exemplo completo</h2>
+  <p>Uma célula de costura tem dois profissionais e uma OP com três etapas. Em um dia de 8 horas (480 minutos por pessoa), o apontamento registrou:</p>
+
+  <table>
+    <thead><tr><th style="width:52mm">Etapa</th><th>Tempo padrão</th><th>Peças</th><th>Minutos lançados</th><th>Tempo Fábrica</th><th>Eficiência</th></tr></thead>
+    <tbody>
+      <tr><td>Fechar lateral</td><td>2,0 min</td><td>180</td><td>300</td><td>360 min</td><td>120%</td></tr>
+      <tr><td>Pregar bolso</td><td>3,5 min</td><td>90</td><td>300</td><td>315 min</td><td>105%</td></tr>
+      <tr><td>Revisão Final</td><td>1,5 min</td><td>140</td><td>240</td><td>210 min</td><td>88%</td></tr>
+      <tr><td><b>Total do dia</b></td><td>—</td><td><b>410</b></td><td><b>840</b></td><td><b>885 min</b></td><td><b>105%</b></td></tr>
+    </tbody>
+  </table>
+
+  <p>A conta do total é a soma dos tempos, não a média das eficiências: 885 ÷ 840 × 100 = 105%. Note que a etapa de revisão tem eficiência menor, mas o dia como um todo rendeu acima do padrão — porque as duas primeiras etapas compensaram.</p>
+
+  <h2><span class="n">8.5</span>Capacidade e meta</h2>
+  <p>A capacidade responde: “com o tempo que temos, quantas peças deveríamos entregar?”. No exemplo, a capacidade da etapa “Pregar bolso” com 300 minutos e 3,5 minutos por peça é 300 ÷ 3,5 ≈ <b>85 peças</b>. Produzimos 90 — acima da capacidade.</p>
+
+  <p>A meta do dia é um alvo escolhido pelo gestor, não um cálculo do sistema. Para defini-la com realismo:</p>
+  <ol class="steps">
+    <li><b>Some os minutos disponíveis</b> do dia: profissionais × jornada, menos ausências e paradas previstas.</li>
+    <li><b>Divida pelo tempo padrão da etapa gargalo</b> — a etapa mais lenta do fluxo.</li>
+    <li><b>Ajuste pela eficiência histórica</b>: se a fábrica rende em média 85%, multiplique o resultado por 0,85.</li>
+    <li><b>Distribua entre as OPs</b> conforme a prioridade de entrega.</li>
+  </ol>
+
+  <div class="tip">
+    <span class="label">Meta não é desejo</span>
+    <p>Uma meta 30% acima da capacidade só produz frustração e ruído no painel. A meta útil é aquela que a fábrica consegue bater num dia bom e quase bate num dia normal — ela força melhoria sem esconder problemas.</p>
+  </div>
+
+  <h2><span class="n">8.6</span>Cronoanálise: como o tempo de referência nasce</h2>
+  <p>A tela <b>Etapas</b> permite medir o tempo real de um profissional em uma operação. O método é o clássico estudo de tempos:</p>
+
+  <table>
+    <thead><tr><th style="width:34mm">Método</th><th>Como funciona</th><th>Quando usar</th></tr></thead>
+    <tbody>
+      <tr><td><b>Contínua</b></td><td>O cronômetro roda sem parar; cada volta é marcada e o tempo do ciclo é a diferença entre marcas.</td><td>Operações longas e com poucas interrupções.</td></tr>
+      <tr><td><b>Repetitiva</b></td><td>O cronômetro zera a cada ciclo.</td><td>Ciclos curtos e repetitivos, como costura de gola.</td></tr>
+      <tr><td><b>UPH</b></td><td>Informa-se quantas peças por hora; o sistema converte em tempo por peça.</td><td>Quando a fábrica já conhece a produção horária.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Além dos tempos medidos, a cronoanálise pede dois ajustes:</p>
+  <ul>
+    <li><b>Fator de ritmo</b> — o avaliador compara o ritmo observado com o ritmo normal (100%). Um ritmo mais rápido que o normal recebe fator maior.</li>
+    <li><b>Tolerância (%)</b> — acréscimo para necessidades pessoais, fadiga e esperas inevitáveis.</li>
+  </ul>
+
+  <div class="formula">
+    <div class="fx">Tempo Normal (TN) = Tempo Cronometrado (TC) × Fator de Ritmo</div>
+    <div class="fx">Tempo Padrão (TP) = TN × (1 + Tolerância)</div>
+    <p class="fx-note">Exemplo: TC = 2,00 min, fator = 1,10, tolerância = 15%. TN = 2,20 min; TP = 2,53 min.</p>
+  </div>
+
+  <div class="note">
+    <span class="label">O que acontece ao salvar a cronoanálise</span>
+    <p>O sistema grava a medição (tempo cronometrado) e o tempo por peça calculado como <b>tempo de referência daquele profissional naquela etapa</b>. Ele <b>não</b> substitui automaticamente o tempo padrão da etapa: essa decisão continua sendo do gestor, no cadastro da etapa. É uma proteção — uma medição isolada não deve mudar a ficha de toda a fábrica.</p>
+  </div>
+
+  <figure>
+    <img src="img/12-etapas.png" alt="Tela de gerenciar etapas com tempos padrão e de referência">
+    <figcaption><b>Captura real 10 — Gerenciar Etapas.</b> Cada cartão é uma etapa, com tempo padrão (referência da ficha), OPs vinculadas e os tempos de referência medidos na fábrica — é daqui que sai o SAM usado nos cálculos.</figcaption>
+  </figure>
+
+  <h2><span class="n">8.7</span>Quando a eficiência “não faz sentido”</h2>
+  <table>
+    <thead><tr><th style="width:52mm">Sintoma</th><th>Causa mais provável</th><th>Como corrigir</th></tr></thead>
+    <tbody>
+      <tr><td>Eficiência sempre acima de 120%</td><td>Tempo padrão inflado ou minutos lançados a menos.</td><td>Revisar a ficha e conferir se os minutos do dia foram todos lançados.</td></tr>
+      <tr><td>Eficiência muito baixa em uma etapa só</td><td>Tempo padrão subestimado naquela etapa.</td><td>Cronometrar a etapa e ajustar o padrão.</td></tr>
+      <tr><td>Produção aparece, eficiência fica em 0%</td><td>Etapa sem tempo padrão e sem referência.</td><td>Cadastrar o tempo da etapa.</td></tr>
+      <tr><td>Dois profissionais na mesma etapa com números muito diferentes</td><td>Um deles tem referência cadastrada e o outro não.</td><td>Padronizar: ou todos têm referência, ou nenhum.</td></tr>
+      <tr><td>Eficiência muda ao lançar produção de outro dia</td><td>Referência diferente escolhida pela data.</td><td>Conferir o histórico de medições daquela etapa.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">8.8</span>Do lançamento ao indicador: o caminho do dado</h2>
+  <p>Vale fixar a sequência completa, porque cada tela usa o mesmo dado em um estágio diferente:</p>
+  <ol class="steps">
+    <li><b>Célula do apontamento.</b> O apontador informa quantidade e minutos para um profissional, uma etapa e uma hora.</li>
+    <li><b>SAM do lançamento.</b> O sistema busca o tempo de referência do profissional (primeiro para aquela OP, depois para a etapa) e, se não houver, o tempo padrão da etapa.</li>
+    <li><b>Tempo Fábrica.</b> Quantidade × SAM. É o tempo que a produção “vale” em minutos padrão.</li>
+    <li><b>Eficiência.</b> Tempo Fábrica ÷ minutos lançados × 100, arredondada para inteiro.</li>
+    <li><b>Agregação.</b> As células são somadas por profissional, etapa, OP e dia — nunca por média de percentuais.</li>
+    <li><b>Telas.</b> O painel do dia, a estatística da OP, a análise individual e o relatório leem essa agregação com os critérios de tempo descritos em 8.2.</li>
+  </ol>
+
+  <p>Um exemplo numérico único, do começo ao fim: 40 peças em uma etapa com SAM de 0,31 min, em 120 minutos lançados. Tempo Fábrica = 12,4 min. Eficiência = 12,4 ÷ 120 × 100 = <b>10,3%</b>. Se a mesma produção fosse lançada em 20 minutos, a eficiência seria 62%. O dado de entrada é o mesmo; o que muda é o tempo declarado — por isso a disciplina de lançar os minutos corretos é o que sustenta todo o sistema.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Fórmula única e arredondamento <span class="st st-ok">implementados</span> · hierarquia do SAM <span class="st st-ok">implementada</span> · escolha por data <span class="st st-ok">implementada</span> · critérios menor/maior por tela <span class="st st-ok">implementados</span> · capacidade <span class="st st-ok">calculada</span> · cronoanálise <span class="st st-partial">grava referência, não altera o padrão</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 9 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 09</div>
+    <h1>Relatórios e análises</h1>
+    <p class="dek">Quatro leituras do mesmo dado: a lista de OPs, o detalhe estatístico da OP, a análise individual do profissional e o relatório de produção do servidor.</p>
+  </div>
+
+  <h2><span class="n">9.1</span>O mapa dos relatórios</h2>
+  <table>
+    <thead><tr><th style="width:48mm">Relatório</th><th>Onde está</th><th>O que entrega</th></tr></thead>
+    <tbody>
+      <tr><td><b>Lista de OPs</b></td><td>Menu → Relatórios</td><td>Filtro por descrição e status, PDF da lista, detalhar, duplicar, excluir.</td></tr>
+      <tr><td><b>Estatísticas da OP</b></td><td>Relatórios → Detalhar, ou clique na OP</td><td>Progresso, eficiência por profissional, pipeline de etapas, tempos, PDF e Excel.</td></tr>
+      <tr><td><b>Análise do profissional</b></td><td>Funcionários → Ver desempenho</td><td>Indicadores do período, evolução, cinco gráficos e tabela por OP/dia.</td></tr>
+      <tr><td><b>Relatório de produção</b></td><td>Somente servidor (sem tela)</td><td>JSON auditável e PDF com resumo, fórmula, dez cartões e tabelas por período.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">9.2</span>Lista de OPs</h2>
+  <p>A tela <b>Relatórios</b> abre com uma tabela de ordens de produção. No topo, dois filtros: <b>descrição</b> (texto) e <b>status</b> (não iniciada, em andamento, aguardando coleta, concluída). O botão <b>Gerar PDF</b> monta o documento da lista já filtrada.</p>
+  <p>Cada linha traz a descrição da peça, a quantidade, o prazo, o status e o menu de ações. O PDF é gerado no próprio navegador — não depende de servidor — e sai com a identidade visual do sistema.</p>
+
+  <div class="tip">
+    <span class="label">Uso prático</span>
+    <p>Filtre por “aguardando coleta” e gere o PDF antes da reunião de expedição: é a lista do que está pronto e ainda não saiu. Filtre por “em andamento” para a reunião de programação do dia.</p>
+  </div>
+
+  <h2><span class="n">9.3</span>Estatísticas da OP</h2>
+  <p>O detalhe da OP é a tela mais densa do sistema. Ela responde: “como esta ordem está indo, etapa por etapa, pessoa por pessoa?”.</p>
+
+  <h3>Indicadores do topo</h3>
+  <ul>
+    <li><b>Quantidade e progresso</b> — peças produzidas na etapa final sobre o total do pedido, com barra e percentual.</li>
+    <li><b>Eficiência da OP</b> — tempo padrão produzido sobre tempo trabalhado em todas as etapas.</li>
+    <li><b>Tempo total</b> — minutos gastos, com o tempo médio por peça.</li>
+    <li><b>Prazo</b> — data de entrega, pedido por e valor unitário.</li>
+  </ul>
+
+  <figure>
+    <img src="img/18-detalhe-op.png" alt="Estatísticas de produção de uma OP">
+    <figcaption><b>Captura real 11 — Estatísticas da OP.</b> Quantidade total, peças concluídas, tempo padrão e eficiência da peça no topo; progresso da produção e eficiência por funcionário abaixo. Os e-mails dos profissionais foram ocultados nesta imagem.</figcaption>
+  </figure>
+
+  <h3>Eficiência por profissional</h3>
+  <p>Uma tabela lista quem trabalhou na OP, com peças, minutos, eficiência e a eficiência de referência (quando existe). É a forma mais rápida de ver quem domina cada operação daquela peça.</p>
+
+  <h3>Pipeline de etapas</h3>
+  <p>As etapas aparecem na ordem do fluxo, cada uma com: peças produzidas, tempo padrão, tempo de referência (quando houver), minutos totais, eficiência e participação no tempo da OP. A etapa final é destacada. É aqui que o gargalo aparece: uma etapa com muitas peças paradas e baixa eficiência segura todas as seguintes.</p>
+  <p>Nesta tela também é possível <b>adicionar uma etapa</b> à OP já criada — útil quando o processo muda no meio do pedido. A etapa nova entra no fim do fluxo e pode ser reordenada no cadastro da OP.</p>
+
+  <h3>Exportação</h3>
+  <p><b>PDF</b> para arquivo e impressão; <b>Excel</b> para análise em planilha. Ambos respeitam os dados do momento da exportação.</p>
+
+  <h2><span class="n">9.4</span>Análise individual do profissional</h2>
+  <p>A análise individual é o relatório de desempenho de uma pessoa. Abre por <b>Funcionários → Ver desempenho</b> (endereço <span class="kbd">/equipe/profissional/:id</span>) e começa com três filtros: <b>período</b> (data inicial e final), <b>OP</b> e <b>etapa</b>.</p>
+
+  <h3>Os seis indicadores</h3>
+  <table class="compact">
+    <thead><tr><th style="width:50mm">Indicador</th><th>Leitura</th></tr></thead>
+    <tbody>
+      <tr><td><b>Produção total</b></td><td>Peças processadas no período, com peças únicas quando o sistema consegue identificá-las.</td></tr>
+      <tr><td><b>Horas trabalhadas</b></td><td>Soma dos minutos lançados, com número de registros e média por dia.</td></tr>
+      <tr><td><b>Eficiência média</b></td><td>Indicador de Tempo Fábrica, com a eficiência de ficha ao lado.</td></tr>
+      <tr><td><b>Tempo médio por peça</b></td><td>Minutos reais por peça.</td></tr>
+      <tr><td><b>Tempo Fábrica médio</b></td><td>Minutos esperados por peça, com o tempo padrão da etapa.</td></tr>
+      <tr><td><b>OPs trabalhadas</b></td><td>Quantas OPs, etapas e dias distintos no período.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Comparação com o período anterior</h3>
+  <p>O sistema calcula o mesmo intervalo imediatamente antes do período escolhido e mostra a variação de produção, eficiência e tempo por peça, com setas de alta e queda. É a forma mais honesta de dizer se a pessoa melhorou — comparar com ela mesma, não com o colega.</p>
+
+  <h3>Os cinco gráficos</h3>
+  <ol>
+    <li><b>Produção por dia</b> — volume diário no período.</li>
+    <li><b>Eficiência por dia</b> — como o ritmo variou.</li>
+    <li><b>Produção por etapa</b> — onde a pessoa mais atua.</li>
+    <li><b>Tempo por peça</b> — evolução do tempo real.</li>
+    <li><b>Comparativo de eficiência</b> — real versus ficha versus referência.</li>
+  </ol>
+
+  <h3>Tabela por OP e por dia</h3>
+  <p>No fim, uma tabela detalha cada OP trabalhada, com possibilidade de expandir e ver o dia a dia: data, peças, minutos, eficiência e tempo por peça. É o rastro que permite explicar qualquer número do topo.</p>
+
+  <div class="note">
+    <span class="label">Análise individual usa o maior tempo</span>
+    <p>Como visto no Capítulo 8, esta tela adota o maior tempo válido entre ficha e referência. Por isso a eficiência aqui pode ser diferente da que aparece no relatório de produção para o mesmo dia. Ao comparar telas, use a mesma referência.</p>
+  </div>
+
+  <h2><span class="n">9.5</span>Relatório de produção do servidor</h2>
+  <p>Existe um relatório mais completo, gerado pelo servidor, com quatro recortes de período: <b>diário</b>, <b>semanal</b>, <b>quinzenal</b> e <b>mensal</b>, além de <b>personalizado</b> com data inicial e final. Ele devolve dois formatos:</p>
+  <ul>
+    <li><b>JSON auditável</b> — todos os números, com totais por dia, por profissional, por OP e por etapa.</li>
+    <li><b>PDF</b> — documento com cabeçalho da fábrica, a fórmula aplicada, resumo em dez cartões e tabelas detalhadas.</li>
+  </ul>
+  <p>O PDF inclui a explicação do cálculo e a indicação de quantos lançamentos entraram e quantos foram descartados por falta de tempo, o que o torna adequado para auditoria e para levar a uma negociação com cliente.</p>
+
+  <div class="warn">
+    <span class="label">Sem tela no sistema</span>
+    <p>Na versão analisada, esse relatório <b>não tem tela</b>: ele existe no servidor e é acessível apenas por integração técnica (endpoints <span class="kbd">/relatorios/producao</span> e <span class="kbd">/relatorios/producao/dados</span>). Para o uso diário, utilize a lista de OPs, o detalhe da OP e a análise individual. Se a sua operação precisa desse PDF periódico, solicite a liberação da tela ao suporte.</p>
+  </div>
+
+  <h2><span class="n">9.6</span>Escolhendo o relatório certo</h2>
+  <table>
+    <thead><tr><th style="width:50mm">Pergunta</th><th>Relatório</th></tr></thead>
+    <tbody>
+      <tr><td>“O que temos para entregar esta semana?”</td><td>Lista de OPs filtrada por status.</td></tr>
+      <tr><td>“Onde esta OP está travada?”</td><td>Estatísticas da OP, pipeline de etapas.</td></tr>
+      <tr><td>“Como a Maria está este mês?”</td><td>Análise individual, com comparação ao período anterior.</td></tr>
+      <tr><td>“Preciso de um documento com a fórmula e os totais do mês.”</td><td>Relatório de produção do servidor (via suporte/integração).</td></tr>
+      <tr><td>“Quero conferir o que foi lançado hoje.”</td><td>Apontamento, exportação PDF/Excel; Dashboard do dia.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Lista de OPs com PDF <span class="st st-ok">disponível</span> · detalhe da OP com PDF/Excel <span class="st st-ok">disponível</span> · análise individual com gráficos <span class="st st-ok">disponível</span> · relatório de produção <span class="st st-api">somente API</span>.</p>
+  </div>
+</section>

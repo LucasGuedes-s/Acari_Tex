@@ -454,7 +454,12 @@ const etapasFinaisPorOp = montarEtapasFinaisPorOp({ opsComEtapas, pecaFinalConfi
 
   const refsJoaoPorEtapa = new Map([[10, refsJoao]])
 
+  // O relatório padrão mantém o critério histórico 'menor'.
   const relatorio = analisarLancamentos(producoes, { etapasReferenciaMap, opsMap })
+
+  // A análise individual NÃO pede critério de comparação: usa a resolução
+  // da fonte única, em que a referência individual prevalece e o padrão é
+  // apenas fallback.
   const analise = agregarProducoes(producoes, {
     referenciasPorEtapa: refsJoaoPorEtapa,
     funcionarioEmail: 'joao@x.com',
@@ -466,17 +471,34 @@ const etapasFinaisPorOp = montarEtapasFinaisPorOp({ opsComEtapas, pecaFinalConfi
   const joaoRel = relatorio.funcionarios.find(f => f.email === 'joao@x.com')
 
   verificar('CONS: produção do João igual nos dois serviços', joaoRel.producaoRegistrada, analise.resumo.producaoTotal)
-  verificar('CONS: eficiência Tempo Fábrica do João igual nos dois serviços', joaoRel.eficienciaReferencia, analise.resumo.eficienciaReferencia)
-  verificar('CONS: eficiência Ficha do João igual nos dois serviços', joaoRel.eficienciaFicha, analise.resumo.eficienciaFicha)
 
-  // Tempo Fábrica do João: 100×0.5 + 50×0.6 = 80 nos dois. A análise expõe
-  // o tempo ponderado por OP+etapa (producao × tempoReferenciaIndividual);
-  // somamos as linhas para comparar com o total do relatório.
-  const tfJoao = analise.porOp.reduce(
-    (s, o) => s + o.producao * o.tempoReferenciaIndividual,
-    0
+  // Referências: OP 100 → 0,5 e etapa (sem OP) → 0,6; padrão 1.
+  // Referência prevalece: 100 × 0,5 + 50 × 0,6 = 80.
+  verificar('CONS: análise usa a referência em cada etapa (80)', analise.resumo.tempoNecessario, 80)
+  verificar(
+    'CONS: rota arredonda para 1 casa (76.2)',
+    analise.resumo.eficienciaReferencia,
+    Math.round((80 / 105) * 1000) / 10
   )
-  verificar('CONS: Tempo Fábrica do João igual nos dois serviços (80)', joaoRel.tempoReferencia, tfJoao)
+  verificar(
+    'CONS: relatório padrão mantém o critério menor (80)',
+    joaoRel.tempoReferencia,
+    80
+  )
+
+  // Caso em que os critérios DIVERGEM: referência 1,5 > padrão 1.
+  // A referência continua prevalecendo na análise; o relatório (menor)
+  // ficaria com o padrão. Isso é o contrato, não coincidência.
+  const refsCaros = new Map([
+    [10, [{ id: 9, id_funcionario: 'joao@x.com', id_da_funcao: 10, opId: null, tempo_minutos: 1.5, tempo_por_peca: null, criadoEm: dia(2026, 9, 1), data_medicao: dia(2026, 9, 1) }]],
+  ])
+  const analiseCara = agregarProducoes(
+    [lancamento({ id: 1, email: 'joao@x.com', nome: 'João', op: 100, etapa: 10, qtd: 100, tempo: 60, data: dia(2026, 9, 10) })],
+    { referenciasPorEtapa: refsCaros, funcionarioEmail: 'joao@x.com', opsMap }
+  )
+  verificar('CONS: referência prevalece sobre o padrão (100 × 1,5 = 150)', analiseCara.resumo.tempoNecessario, 150)
+  verificar('CONS: critério exposto por etapa', analiseCara.porOp[0].criterioTempo, 'referencia')
+  verificar('CONS: padrão continua exposto como ficha (100 × 1 = 100)', analiseCara.resumo.tempoPadraoTotal, 100)
 
   // SAM por lançamento idêntico (mesma função compartilhada):
   const samRel = resolverSAMPorProducao({
@@ -487,6 +509,7 @@ const etapasFinaisPorOp = montarEtapasFinaisPorOp({ opsComEtapas, pecaFinalConfi
     tempoPadrao: 1,
   })
   verificar('CONS: SAM do João na OP 100 idêntico (0.5)', samRel.tempo, 0.5)
+  verificar('CONS: critério do SAM na OP 100', samRel.criterioTempo, 'referencia')
 
   // Dedupe idêntico (mesma função compartilhada).
   verificar('CONS: dedupe é a mesma função', removerProducoesDuplicadas.name, 'removerProducoesDuplicadas')

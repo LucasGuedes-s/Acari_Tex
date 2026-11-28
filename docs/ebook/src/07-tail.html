@@ -1,0 +1,199 @@
+<!-- ══════════════════ GLOSSÁRIO ══════════════════ -->
+<section class="sheet front">
+  <h1>Glossário</h1>
+  <p class="small">Os termos usados na fábrica e no sistema, explicados sem jargão técnico.</p>
+
+  <dl class="gloss">
+    <dt>Apontamento</dt>
+    <dd>Registro da produção: quem fez, em qual etapa de qual OP, em qual hora e em quantos minutos. É o dado de entrada de todo o sistema.</dd>
+
+    <dt>Ausência</dt>
+    <dd>Registro de falta do profissional, no dia inteiro ou em parte dele, com período e observação. Desconta tempo disponível e bloqueia lançamento no horário.</dd>
+
+    <dt>Capacidade</dt>
+    <dd>Quantas peças caberiam no tempo trabalhado, segundo o tempo padrão. Calculada como tempo trabalhado dividido pelo SAM.</dd>
+
+    <dt>CNPJ</dt>
+    <dd>Identificador do estabelecimento no sistema. Separa os dados de cada fábrica cliente.</dd>
+
+    <dt>Cronoanálise</dt>
+    <dd>Medição do tempo real de uma operação, com cronômetro, fator de ritmo e tolerância. Gera o tempo de referência do profissional.</dd>
+
+    <dt>CycleCount</dt>
+    <dd>Módulo de contagem automática por visão computacional. Recebe eventos de um equipamento externo e os converte em lançamentos de produção.</dd>
+
+    <dt>Eficiência</dt>
+    <dd>Relação entre o tempo que a produção deveria levar (tempo padrão) e o tempo realmente gasto. Acima de 100% significa produzir mais rápido que o padrão.</dd>
+
+    <dt>Eficiência Ficha</dt>
+    <dd>Eficiência calculada com o tempo padrão da etapa, sem considerar tempos específicos da OP. Mostra a aderência à ficha técnica.</dd>
+
+    <dt>Eficiência Referência</dt>
+    <dd>Eficiência calculada com o tempo de referência do próprio profissional. Disponível no modo “fábrica”.</dd>
+
+    <dt>Equipe (grupo)</dt>
+    <dd>Agrupamento de profissionais usado para filtrar listas e organizar a produção. Gerenciado no quadro “Minhas Equipes”.</dd>
+
+    <dt>Estabelecimento</dt>
+    <dd>A fábrica cliente: nome, CNPJ, jornada, peça final e identidade visual. Todo dado do sistema pertence a um estabelecimento.</dd>
+
+    <dt>Etapa produtiva</dt>
+    <dd>Uma operação do fluxo (cortar, costurar, revisar). Tem descrição, tempo padrão e pode ter tempos de referência por profissional.</dd>
+
+    <dt>Etapa final</dt>
+    <dd>Etapa que representa a peça pronta. Definida pelo nome configurado como “Peça Final”, por palavras-chave ou pela última etapa final do fluxo.</dd>
+
+    <dt>Ficha técnica</dt>
+    <dd>Conjunto de tempos padrão das etapas de uma peça. No sistema, corresponde aos tempos cadastrados nas etapas e na OP.</dd>
+
+    <dt>Insight</dt>
+    <dd>Frase gerada automaticamente a partir dos números do dia (melhor etapa, destaque, comparação com a média). Não é análise de inteligência artificial.</dd>
+
+    <dt>Jornada</dt>
+    <dd>Minutos disponíveis por profissional em um dia. Definida nas Configurações e usada nos cálculos de capacidade e nos relatórios consolidados.</dd>
+
+    <dt>Meta do dia</dt>
+    <dd>Quantidade que se espera produzir de uma OP em um dia específico. Gravada no servidor e exibida nas barras de progresso.</dd>
+
+    <dt>Minutos lançados</dt>
+    <dd>Tempo efetivamente dedicado a uma etapa, digitado na célula do apontamento. É o denominador da eficiência.</dd>
+
+    <dt>Modo fábrica</dt>
+    <dd>Configuração do estabelecimento que habilita a eficiência de referência e as colunas comparativas no painel.</dd>
+
+    <dt>OP (ordem de produção)</dt>
+    <dd>Pedido de peças: descrição, quantidade, valor, prazo e a sequência de etapas pelas quais a peça passa.</dd>
+
+    <dt>Painel de TV</dt>
+    <dd>Tela de apresentação automática, com resumo, ranking, OPs e etapas sem produção, para monitor na fábrica.</dd>
+
+    <dt>PWA</dt>
+    <dd>Aplicação web instalável como atalho no celular ou desktop, sem loja de aplicativos.</dd>
+
+    <dt>SAM</dt>
+    <dd>Tempo usado para valorar uma peça. Resolvido em camadas: referência do profissional para a OP e etapa, referência para a etapa, tempo padrão da etapa.</dd>
+
+    <dt>Tempo de referência</dt>
+    <dd>Tempo medido de um profissional específico em uma etapa. Tem prioridade sobre o tempo padrão nos cálculos do painel e da análise individual.</dd>
+
+    <dt>Tempo improdutivo</dt>
+    <dd>Parada registrada (material, manutenção, reunião). Desconta tempo disponível e explica queda de eficiência.</dd>
+
+    <dt>Tempo padrão</dt>
+    <dd>Tempo esperado para fazer uma peça em uma etapa. Base da ficha técnica e da eficiência oficial.</dd>
+
+    <dt>Tempo trabalhado</dt>
+    <dd>Soma dos minutos lançados no período. É o denominador de todas as eficiências.</dd>
+
+    <dt>Tipo de produção</dt>
+    <dd>Marca se o lançamento é principal ou extra. “Extra” apenas identifica uma segunda linha do mesmo profissional na mesma hora — não é hora extra.</dd>
+  </dl>
+</section>
+
+<!-- ══════════════════ APÊNDICE A ══════════════════ -->
+<section class="sheet front">
+  <h1>Apêndice A — Matriz de verificação funcional</h1>
+  <p class="small">Cada funcionalidade descrita neste manual, o módulo que a implementa, como se chega até ela e o status real na versão analisada. <b>Disponível</b>: funciona pela interface. <b>Parcial</b>: funciona com limitação declarada. <b>Somente API</b>: existe no servidor, sem tela. <b>Indisponível na interface</b>: código presente, sem acesso pela navegação.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:32mm">Funcionalidade</th><th style="width:38mm">Arquivo / módulo</th><th style="width:34mm">Tela / caminho</th><th>O que faz</th><th style="width:22mm">Status</th></tr></thead>
+    <tbody>
+      <tr><td>Página inicial pública</td><td>router (<span class="kbd">/</span>) + view pública</td><td><span class="kbd">/</span></td><td>Apresentação do produto e botão de acesso.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Login</td><td>UserController / User.services</td><td><span class="kbd">/login</span></td><td>Autentica por e-mail e senha, emite sessão de 24 h.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Recuperação de senha</td><td>UserController (solicitar/alterar)</td><td><span class="kbd">/solicitar/alterar-senha</span>, <span class="kbd">/alterar-senha</span></td><td>Envia e-mail e grava nova senha.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Tela de não autorizado</td><td>router + guarda de rota</td><td><span class="kbd">/nao-autorizado</span></td><td>Bloqueia telas para as quais o perfil não tem permissão.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Menu lateral condicional</td><td>Sidebar.vue</td><td>Todas as telas internas</td><td>Exibe itens conforme a permissão do usuário; Configurações é condicional.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Configurações — leitura</td><td>ConfiguracoesEmpresaView + <span class="kbd">GET /empresa</span></td><td><span class="kbd">/configuracoes</span></td><td>Carrega dados da fábrica, jornada, logo e preferências.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Configurações — gravação</td><td>ConfiguracoesEmpresaView (<span class="kbd">PUT /empresa</span>)</td><td><span class="kbd">/configuracoes</span></td><td>Botão “Salvar Alterações” sem rota correspondente no servidor.</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Preferências de notificação</td><td>ConfiguracoesEmpresaView</td><td><span class="kbd">/configuracoes</span></td><td>Interruptores sem persistência nem rotina de envio.</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Lista de profissionais</td><td>EquipeView + <span class="kbd">GET /funcionarios</span></td><td><span class="kbd">/MinhaEquipe</span></td><td>Lista ativos com busca e filtro por grupo.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Cadastro de profissional</td><td>AdicionarProfissionalView + <span class="kbd">POST /funcionarios</span></td><td><span class="kbd">/adicionar-profissional</span></td><td>Nome, e-mail, função, permissão e foto.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Edição de profissional</td><td>EquipeView + <span class="kbd">PUT /funcionarios</span></td><td>Modal em <span class="kbd">/MinhaEquipe</span></td><td>Telefone, CPF, identidade, funções, equipe, notas.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Equipes em kanban</td><td>EquipesView / <span class="kbd">/equipes</span></td><td><span class="kbd">/minha-equipe</span></td><td>Cria equipes e move profissionais por arrastar e soltar.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Cadastro de OP</td><td>AdicionarPecaView + OP.services</td><td><span class="kbd">/adicionar-peca</span></td><td>Assistente de três etapas com revisão final.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Importação de OP por planilha</td><td><span class="kbd">POST /pecas/upload</span></td><td>Modal em <span class="kbd">/adicionar-peca</span></td><td>Cria OP, etapas e tempos de referência a partir de .xlsx.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Importação de OP por PDF</td><td>Análise de PDF no servidor</td><td>Modal em <span class="kbd">/adicionar-peca</span></td><td>Extrai campos e etapas para conferência; não cria a OP.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Quadro de OPs por status</td><td>ProducaoView</td><td><span class="kbd">/Producao</span></td><td>Quatro colunas com arrastar e soltar para mudar status.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Duplicar OP</td><td>OP.services.duplicarOP</td><td>Relatórios</td><td>Copia dados e etapas com novo nome e quantidade.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Excluir OP</td><td>OP.services</td><td>Relatórios</td><td>Remove a OP (alerta: afeta histórico).</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Etapas e tempo padrão</td><td>EtapasEmpresaView</td><td><span class="kbd">/etapas</span></td><td>Cards por etapa, grupos, tempos de referência.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Cronoanálise</td><td><span class="kbd">/cronoanalise</span>, <span class="kbd">/tempo-referencia</span></td><td>Modal em <span class="kbd">/etapas</span></td><td>Métodos contínua/repetitiva/UPH, TC/TN/TP e cronômetro.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Importação de etapas por planilha</td><td><span class="kbd">POST /etapas/upload</span></td><td>Modal em <span class="kbd">/etapas</span></td><td>Cria etapas e tempos de referência em lote.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Apontamento diário</td><td>RegistroDeProducao.vue</td><td><span class="kbd">/producao-funcionarios</span></td><td>Grade por hora, OP e etapa, com minutos e quantidades.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Salvamento automático</td><td>producao.socket.services + socket</td><td>Apontamento</td><td>Evento <span class="kbd">salvar-producao</span> com confirmação.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Regra dos 60 minutos</td><td>RegistroDeProducao.vue</td><td>Apontamento</td><td>Redistribui minutos excedentes na mesma hora.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Ausências</td><td><span class="kbd">/registrar-faltas</span>, <span class="kbd">/buscar-faltas</span></td><td>Apontamento</td><td>Dia inteiro ou parcial, com bloqueio de horário.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Fila offline</td><td>RegistroDeProducao.vue (IndexedDB/localStorage)</td><td>Apontamento</td><td>Reenvia lançamentos após queda de conexão.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Exportação do apontamento</td><td>RegistroDeProducao.vue</td><td>Apontamento</td><td>PDF e Excel do dia.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Meta do dia</td><td>metaDia.service + socket</td><td>Apontamento / Dashboard</td><td>Meta por OP; grava sempre com a data atual do servidor.</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Dashboard do dia</td><td>DashboardView + ProducaoDia</td><td><span class="kbd">/dashboard</span></td><td>Eficiência, peças, ranking, detalhe por OP e insights.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Eficiência oficial e de ficha</td><td>producaoCalculos.js</td><td>Dashboard / Análise</td><td>Fórmula única com arredondamento inteiro.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Eficiência de referência</td><td>producaoCalculos.js + tipo de produção</td><td>Dashboard (modo fábrica)</td><td>Tempo do profissional como padrão comparativo.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Tempo improdutivo</td><td>DashboardView</td><td>Dashboard</td><td>Registra paradas com motivo, setor e período.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Notificações</td><td>DashboardView + serviços</td><td>Sino no menu</td><td>Alertas de produção e avisos administrativos.</td><td><span class="st st-ok">Disponível</span></td></tr>
+            <tr><td>Lista de OPs e PDF</td><td>RelatoriosView</td><td><span class="kbd">/relatorios</span></td><td>Filtros por descrição/status e PDF no navegador.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Estatísticas da OP</td><td>EstatisticaPorPecaView</td><td><span class="kbd">/pecas/:id</span></td><td>Progresso, eficiência por profissional, pipeline, PDF/Excel.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Adicionar etapa à OP</td><td>OP.services</td><td>Estatísticas da OP</td><td>Inclui etapa no fim do fluxo.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Análise individual</td><td>AnaliseProfissionalView</td><td><span class="kbd">/equipe/profissional/:id</span></td><td>Seis indicadores, cinco gráficos, tabela por OP/dia.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Relatório de produção</td><td>relatorioProducaoService + <span class="kbd">/relatorios/producao</span></td><td>Sem tela</td><td>JSON auditável e PDF com resumo e fórmula.</td><td><span class="st st-api">Somente API</span></td></tr>
+      <tr><td>Painel de TV</td><td>SlidesProducaoView + <span class="kbd">/producao/painel</span></td><td><span class="kbd">/slides-producao</span></td><td>Slides automáticos para monitor.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Chatbot de análise</td><td>View do Chatbot + <span class="kbd">/analise-producao</span>, <span class="kbd">/pergunta</span></td><td><span class="kbd">/eficiencia</span></td><td>Análise em linguagem natural com histórico.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Indicação de profissionais</td><td><span class="kbd">/indicar-profissionais</span></td><td>Revisão do cadastro de OP</td><td>Sugere profissional por eficiência na etapa.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>CycleCount</td><td>CycleCount.vue + CycleCount.services</td><td><span class="kbd">/cyclecount</span></td><td>Sessões, estações, eventos, ajustes auditáveis.</td><td><span class="st st-partial">Parcial</span></td></tr>
+            <tr><td>Financeiro</td><td>FinanceiroFabricaView</td><td><span class="kbd">/financeiro</span></td><td>Fluxo de caixa com receitas, despesas e saldo.</td><td><span class="st st-off">Indisponível na interface</span></td></tr>
+      <tr><td>Central de Ajuda</td><td>FaqDuvidas</td><td><span class="kbd">/duvidas</span></td><td>33 artigos em 8 categorias com busca.</td><td><span class="st st-ok">Disponível</span></td></tr>
+            <tr><td>Conclusão automática de OPs</td><td>opStatusCron.js</td><td>Rotina diária (19h, dias úteis)</td><td>Conclui OPs com 98% na etapa final.</td><td><span class="st st-ok">Disponível</span></td></tr>
+                </tbody>
+  </table>
+
+  <p class="small">Verificação feita por leitura do código-fonte do frontend, do backend, das rotas e dos serviços de cálculo, em novembro de 2026. Este apêndice é a lista de conferência prometida na introdução: cada linha liga uma funcionalidade ao módulo que a implementa e ao caminho de acesso.</p>
+</section>
+
+<!-- ══════════════════ APÊNDICE B ══════════════════ -->
+<section class="sheet front">
+  <h1>Apêndice B — Índice das capturas</h1>
+  <p>As doze capturas deste manual foram obtidas no sistema em funcionamento, com a base de demonstração. Esta lista permite localizar rapidamente a tela que ilustra cada assunto.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:12mm">Nº</th><th style="width:52mm">Tela</th><th>O que mostra</th><th style="width:22mm">Capítulo</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Página inicial</td><td>Apresentação do produto e botão de acesso.</td><td>2</td></tr>
+      <tr><td>2</td><td>Acesso</td><td>Campos de e-mail e senha, recuperação de senha.</td><td>2</td></tr>
+      <tr><td>3</td><td>Recuperação de senha</td><td>Solicitação de alteração por e-mail.</td><td>2</td></tr>
+      <tr><td>4</td><td>Relatórios e menu</td><td>Menu completo do administrador e lista de OPs.</td><td>2 e 9</td></tr>
+      <tr><td>5</td><td>Novo funcionário</td><td>Formulário de cadastro e níveis de permissão.</td><td>4</td></tr>
+      <tr><td>6</td><td>Adicionar OP — etapa 1</td><td>Dados do pedido e atalhos de importação.</td><td>5</td></tr>
+      <tr><td>7</td><td>Produção geral</td><td>Quadro de OPs por situação.</td><td>5</td></tr>
+      <tr><td>8</td><td>Registrar Prod.</td><td>Configuração do dia, horários e grade preenchida.</td><td>6</td></tr>
+      <tr><td>9</td><td>Dashboard</td><td>Indicadores do dia e ações do painel.</td><td>7</td></tr>
+      <tr><td>10</td><td>Gerenciar Etapas</td><td>Tempo padrão e tempos de referência por profissional.</td><td>8</td></tr>
+      <tr><td>11</td><td>Estatísticas da OP</td><td>Progresso, eficiência da peça e por funcionário.</td><td>9</td></tr>
+      <tr><td>12</td><td>Central de Ajuda</td><td>Artigos, busca e fórmula oficial da eficiência.</td><td>11</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <span class="label">Sobre dados de demonstração</span>
+    <p>A base usada nas capturas é de teste. Nomes de usuário no cabeçalho e e-mails de profissionais foram ocultados. Ao produzir novas capturas para a sua fábrica, use dados fictícios e oculte informações pessoais antes de compartilhar o material.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CONCLUSÃO / CONTRACAPA ══════════════════ -->
+<section class="end">
+  <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:8pt; letter-spacing:.3em; text-transform:uppercase; color:#a9cbb6; margin-bottom:6mm;">Conclusão</div>
+  <h1>O que o Linha Tex entrega hoje</h1>
+
+  <p style="font-size:11.5pt; line-height:1.6; max-width:150mm;">O Linha Tex resolve um problema específico e difícil: transformar o que acontece no chão de costura em um número confiável, no mesmo dia. Ele faz isso com uma grade de apontamento simples, uma fórmula única de eficiência e relatórios que mostram de onde cada resultado veio.</p>
+
+  <p style="font-size:11.5pt; line-height:1.6; max-width:150mm;">O sistema não é onipotente. Depende de apontamento completo, de tempos calibrados e de alguém que leia o painel todos os dias. Também tem limites claros nesta versão — a gravação das configurações, a meta retroativa, o relatório de produção sem tela e o financeiro fora do menu. Documentá-los é parte de usá-lo bem.</p>
+
+  <p style="font-size:11.5pt; line-height:1.6; max-width:150mm;">Para começar: cadastre as etapas com tempo padrão, cadastre a equipe, crie uma OP real e lance um dia inteiro de produção. No fim do dia, abra o Dashboard e confira se o número corresponde ao que aconteceu na fábrica. Quando corresponder, o sistema deixou de ser uma ferramenta e passou a ser a memória da produção.</p>
+
+  <div style="border-top:1px solid rgba(255,255,255,.3); margin-top:14mm; padding-top:5mm; display:flex; justify-content:space-between; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:8.4pt; color:#bfdcc9;">
+    <div>LINHA TEX · Manual oficial do sistema<div style="color:#8fb8a0; font-size:7.6pt; margin-top:1mm;">Edição de novembro de 2026</div></div>
+    <div style="text-align:right;">Documento baseado na análise do código-fonte<div style="color:#8fb8a0; font-size:7.6pt; margin-top:1mm;">Uso interno e treinamento</div></div>
+  </div>
+</section>
+
+</body>
+</html>

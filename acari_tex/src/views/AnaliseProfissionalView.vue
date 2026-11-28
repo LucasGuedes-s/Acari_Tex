@@ -90,7 +90,12 @@
             <div class="card-indicador destaque">
               <span class="card-label">Produção total</span>
               <span class="card-valor">{{ fmtInt(resumo.producaoTotal) }}</span>
-              <span class="card-sub">peças</span>
+              <span class="card-sub">
+                peças processadas
+                <template v-if="resumo.pecasUnicas != null">
+                  · {{ fmtInt(resumo.pecasUnicas) }}{{ resumo.pecasUnicasParcial ? '+' : '' }} únicas
+                </template>
+              </span>
             </div>
             <div class="card-indicador">
               <span class="card-label">Horas trabalhadas</span>
@@ -303,6 +308,15 @@
                             </span>
                             <span>
                               <strong>Tempo Fábrica:</strong> {{ fmtNum2(linha.tempoReferenciaIndividual) }} min/peça
+                            </span>
+                            <span>
+                              <strong>Critério:</strong>
+                              {{ labelCriterioTempo(linha.criterioTempo) }}
+                              <template v-if="linha.tempoReferenciaOriginalIndividual != null">
+                                (referência
+                                {{ fmtNum2(linha.tempoReferenciaOriginalIndividual) }}
+                                · padrão {{ fmtNum2(linha.tempoPadrao) }})
+                              </template>
                             </span>
                           </div>
                           <div class="table-scroll">
@@ -678,17 +692,28 @@ export default {
               data: d.data,
               producao: 0,
               tempoTrabalhado: 0,
-              tempoReferencia: 0,
-              tempoFicha: 0,
+              tempoNecessario: 0,
+              tempoPadraoTotal: 0,
             })
           }
 
           const dia = mapa.get(d.data)
 
+          // Usa os valores SEM arredondamento enviados pelo backend.
+          // Os campos arredondados existem apenas como fallback.
           dia.producao += Number(d.producao) || 0
-          dia.tempoTrabalhado += Number(d.tempoTrabalhado) || 0
-          dia.tempoReferencia += Number(d.tempoReferencia) || 0
-          dia.tempoFicha += Number(d.tempoFicha) || 0
+          dia.tempoTrabalhado +=
+            Number(
+              d.tempoTrabalhadoMin ?? d.tempoTrabalhado
+            ) || 0
+          dia.tempoNecessario +=
+            Number(
+              d.tempoNecessario ?? d.tempoReferencia
+            ) || 0
+          dia.tempoPadraoTotal +=
+            Number(
+              d.tempoPadraoTotal ?? d.tempoFicha
+            ) || 0
         })
       })
 
@@ -698,17 +723,25 @@ export default {
           data: d.data,
           producao: d.producao,
           tempoTrabalhado: d.tempoTrabalhado,
+          tempoNecessario: d.tempoNecessario,
+          tempoReferencia: d.tempoNecessario,
+          tempoFicha: d.tempoPadraoTotal,
 
+          // Mesma fórmula do backend (calculosProducao): 1 casa decimal.
           eficienciaReferencia: d.tempoTrabalhado
             ? Math.round(
-                (d.tempoReferencia / d.tempoTrabalhado) * 10000
-              ) / 100
+                (d.tempoNecessario /
+                  d.tempoTrabalhado) *
+                  1000
+              ) / 10
             : 0,
 
           eficienciaFicha: d.tempoTrabalhado
             ? Math.round(
-                (d.tempoFicha / d.tempoTrabalhado) * 10000
-              ) / 100
+                (d.tempoPadraoTotal /
+                  d.tempoTrabalhado) *
+                  1000
+              ) / 10
             : 0,
 
           tempoMedioPorPeca:
@@ -721,7 +754,7 @@ export default {
           tempoReferenciaMedio:
             d.producao > 0
               ? Math.round(
-                  (d.tempoReferencia / d.producao) * 100
+                  (d.tempoNecessario / d.producao) * 100
                 ) / 100
               : 0,
         }))
@@ -1373,6 +1406,22 @@ export default {
       }
 
       return mapa[origem] || '—'
+    },
+
+    /**
+     * Critério do tempo considerado na etapa (campo `criterioTempo` do
+     * backend). A escolha é feita etapa a etapa entre padrão e referência.
+     */
+    labelCriterioTempo(criterio) {
+      const mapa = {
+        referencia: 'Tempo de Referência do profissional',
+        padrao: 'Tempo Padrão da etapa',
+        iguais: 'Padrão e referência iguais',
+        misto: 'Misto ao longo do período',
+        indisponivel: 'Sem tempo disponível',
+      }
+
+      return mapa[criterio] || '—'
     },
 
     chaveLinha(linha) {

@@ -1,0 +1,393 @@
+<!-- ══════════════════ CAPÍTULO 6 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 06</div>
+    <h1>Apontamento diário de produção</h1>
+    <p class="dek">A tela onde o dado nasce: grade por hora, por profissional e por etapa, com salvamento automático, ausências e funcionamento offline.</p>
+  </div>
+
+  <p class="lead">O apontamento é o coração operacional do Linha Tex. É nesta tela que a fábrica transforma o que aconteceu no chão de produção em números que o sistema consegue medir. Tudo o que aparece no Dashboard, nos relatórios e na análise individual vem daqui.</p>
+
+  <h2><span class="n">6.1</span>A tela Registrar Prod.</h2>
+  <p>O item <b>Registrar Prod.</b> (endereço <span class="kbd">/producao-funcionarios</span>) abre em duas áreas:</p>
+  <ul>
+    <li><b>À esquerda, a Configuração do Dia:</b> a data de referência, as OPs que serão trabalhadas, a meta de cada uma e o progresso do dia.</li>
+    <li><b>À direita, a grade de apontamento:</b> uma linha por profissional (e por etapa, quando o profissional atua em mais de uma), uma coluna por hora do expediente.</li>
+  </ul>
+
+  <div class="note">
+    <span class="label">A data de referência é o dia do apontamento</span>
+    <p>A tela sempre trabalha com um dia. O seletor de data no topo define qual dia está sendo lançado, e essa escolha fica guardada no navegador — ao reabrir a tela, você volta para o mesmo dia. Se a produção for de ontem, mude a data <b>antes</b> de lançar.</p>
+  </div>
+
+  <h2><span class="n">6.2</span>Configuração do Dia</h2>
+  <p>Antes de lançar, a fábrica precisa dizer <i>o que</i> está sendo produzido naquele dia.</p>
+  <ol class="steps">
+    <li><b>Escolha a data</b> do apontamento no topo da tela.</li>
+    <li><b>Selecione as OPs do dia</b> na lista da esquerda. Cada OP marcada passa a aparecer nas opções de lançamento da grade.</li>
+    <li><b>Defina a meta do dia</b> de cada OP — quanto se espera produzir hoje, que costuma ser menor que a quantidade total do pedido.</li>
+    <li><b>Acompanhe a barra de progresso</b>: ela compara o que já foi apontado com a meta, OP por OP, e no total.</li>
+  </ol>
+
+  <p>A meta do dia é um dado do sistema, não um rascunho: ela é gravada no servidor e usada no painel para calcular o quanto falta. O botão <b>Adicionar meta</b> do Dashboard faz exatamente a mesma coisa, por outro caminho.</p>
+
+  <div class="warn">
+    <span class="label">Limitação conhecida da meta do dia</span>
+    <p>A meta é gravada pelo servidor sempre com a <b>data do dia em que o lançamento é feito</b>. Se você mudar a data de referência para um dia passado e definir uma meta, ela será registrada no dia atual. Para metas, use sempre a data de hoje.</p>
+  </div>
+
+  <h2><span class="n">6.3</span>Como lançar produção</h2>
+  <p>Cada célula da grade representa <b>um profissional, uma etapa da OP e uma hora do dia</b>. Nela você digita dois números:</p>
+  <table>
+    <thead><tr><th style="width:30mm">Campo</th><th>O que é</th><th style="width:60mm">Como o sistema usa</th></tr></thead>
+    <tbody>
+      <tr><td><b>Quantidade</b></td><td>Quantas peças foram feitas naquela hora.</td><td>Multiplicada pelo tempo padrão da etapa, gera o tempo padrão produzido.</td></tr>
+      <tr><td><b>Minutos</b></td><td>Quantos minutos daquela hora foram dedicados àquela etapa.</td><td>É o denominador da eficiência. A soma por hora não pode passar de 60.</td></tr>
+    </tbody>
+  </table>
+
+  <ol class="steps">
+    <li>Localize a linha do profissional e a coluna da hora.</li>
+    <li>Escolha a <b>OP</b> e a <b>etapa</b> na célula (quando o profissional tem mais de uma opção).</li>
+    <li>Digite a <b>quantidade</b> de peças.</li>
+    <li>Digite os <b>minutos</b> trabalhados naquela hora — normalmente 60.</li>
+    <li>Pressione <span class="kbd">Tab</span> ou clique fora. O valor é enviado automaticamente.</li>
+    <li>Repita para cada hora trabalhada.</li>
+  </ol>
+
+  <h3>Quando o profissional faz mais de uma coisa na mesma hora</h3>
+  <p>Se ele costurou duas etapas diferentes dentro da mesma hora, divida os minutos entre elas: 35 minutos em uma etapa e 25 na outra, por exemplo. A soma continua sendo 60. O sistema permite abrir uma segunda linha para o mesmo profissional na mesma hora — inclusive marcada como <b>produção extra</b>, que serve apenas para identificar essa segunda linha, não para pagar hora extra.</p>
+
+  <h3>A regra dos 60 minutos</h3>
+  <p>Cada hora tem 60 minutos e o sistema não aceita mais que isso. Se você digitar 70 minutos em uma hora, o sistema redistribui proporcionalmente as minutos entre as linhas daquela hora, mantendo o total em 60, e avisa o que fez. O mesmo vale quando a soma de duas linhas ultrapassa 60.</p>
+
+  <div class="tip">
+    <span class="label">Na dúvida, preencha os minutos</span>
+    <p>Quantidade sem minutos gera eficiência distorcida. Se você não sabe exatamente quanto tempo levou, use 60 para uma hora cheia e proporcione nas horas parciais. É melhor um número aproximado e coerente do que uma célula vazia.</p>
+  </div>
+
+  <figure>
+    <img src="img/11-apontamento.png" alt="Tela de apontamento com a grade por hora preenchida">
+    <figcaption><b>Captura real 8 — Registrar Prod. com a grade do dia.</b> No topo, o indicador <i>Online</i>, a data de referência e as exportações. A Configuração do Dia mostra a OP e a meta; abaixo, as faixas de horário e a grade por funcionário, com quantidade, minutos, eficiência de cada hora e eficiência do dia.</figcaption>
+  </figure>
+
+  <h3>Como ler a grade depois de lançada</h3>
+  <p>Cada célula preenchida mostra três informações: a <b>quantidade</b>, os <b>minutos</b> e a <b>eficiência daquela hora</b>. Ao lado da linha, o sistema soma o dia do profissional — peças, horas e a eficiência do dia. Na Captura real 8, por exemplo, o primeiro profissional lançou 10 peças às 08:00 e 30 peças às 09:00, com 60 minutos em cada hora, em uma etapa de tempo de referência 0,31 min. O cálculo da primeira hora é 10 × 0,31 = 3,1 minutos de tempo padrão contra 60 minutos trabalhados, ou seja, 5,2%. No dia, 40 peças em 2 horas resultam em 10,3%.</p>
+  <p>Esse número baixo não significa necessariamente baixo rendimento: significa que a etapa tem tempo padrão muito curto para uma hora inteira de trabalho, ou que a pessoa produziu pouco naquela hora. A leitura correta é sempre <b>quantidade × tempo padrão</b> contra <b>minutos lançados</b>. Se a etapa realmente leva 0,31 min por peça, uma hora cheia deveria render cerca de 193 peças — e é isso que o painel vai cobrar.</p>
+
+  <h2><span class="n">6.4</span>Salvamento automático</h2>
+  <p>Não existe botão “Salvar” na grade — e isso é intencional. Cada célula preenchida é enviada ao servidor por uma conexão permanente (WebSocket), com um atraso de meio segundo para agrupar digitações rápidas. Depois do envio, o sistema aguarda a confirmação do servidor por até 8 segundos.</p>
+
+  <p>No topo da grade, um indicador mostra a situação da conexão:</p>
+  <ul>
+    <li><b>Online</b> — conectado, lançamentos sendo gravados na hora.</li>
+    <li><b>Offline</b> — sem conexão com o servidor.</li>
+    <li><b>Pendentes</b> — quantos lançamentos estão na fila aguardando confirmação.</li>
+  </ul>
+
+  <p>Enquanto houver pendências, a tela mantém os dados em uma fila local, no próprio navegador. Ao reconectar, a fila é reenviada. Se você fechar a aba com pendências, o sistema avisa antes de sair.</p>
+
+  <div class="note">
+    <span class="label">Produção e internet instável</span>
+    <p>Como a fila fica no navegador, o apontamento continua funcionando durante quedas de conexão — mas os dados só chegam ao servidor quando a conexão volta. Se o computador for desligado com a fila cheia, os lançamentos pendentes podem ser perdidos. Confira o indicador antes de fechar.</p>
+  </div>
+
+  <h2><span class="n">6.5</span>Corrigir um lançamento</h2>
+  <p>Basta digitar por cima. O sistema reconhece que aquele profissional, aquela etapa, aquela OP e aquela hora já existem e <b>atualiza</b> o valor em vez de criar uma duplicata. Digitar <b>zero</b> na quantidade remove o lançamento daquela célula.</p>
+
+  <p>As regras de unicidade são o que garantem isso: um lançamento é identificado pela combinação de estabelecimento, data, hora, profissional, OP, etapa e tipo de produção. Por isso, nunca existem duas linhas iguais para o mesmo minuto do dia.</p>
+
+  <h2><span class="n">6.6</span>Ausências e faltas</h2>
+  <p>Ao lado do nome do profissional há o botão <b>Ausência</b>. Ele abre uma janela para registrar que a pessoa não trabalhou — no dia inteiro ou em apenas parte dele.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:40mm">Tipo</th><th>Como preencher</th><th>Efeito</th></tr></thead>
+    <tbody>
+      <tr><td><b>Dia inteiro</b></td><td>Escolha a data e marque a opção.</td><td>O dia é desconsiderado no cálculo de tempo disponível do profissional.</td></tr>
+      <tr><td><b>Parcial</b></td><td>Informe um ou mais períodos (início e fim).</td><td>O tempo do período é descontado e o lançamento naqueles horários é bloqueado.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Cada ausência aceita uma observação (atestado, folga, atraso). As ausências do dia e do período são carregadas junto com o apontamento, de modo que a tela já abre com o histórico marcado.</p>
+
+  <h2><span class="n">6.7</span>Detalhes, exportação e lembretes</h2>
+  <p>Cada linha da grade tem um botão de <b>detalhes</b>, que abre um painel com o resumo do profissional no dia: minutos lançados, peças por etapa, eficiência e a linha do tempo das horas. É útil para conferir antes de fechar o dia.</p>
+  <p>No topo da tela, dois botões exportam o apontamento: <b>PDF</b>, para impressão e arquivo, e <b>Excel</b>, para conferência em planilha.</p>
+  <p>O sistema também exibe lembretes de lançamento: quando o período da manhã ou da tarde termina e ainda há horas sem produção registrada, aparece um aviso para lembrar o apontador. É um apoio operacional, não um bloqueio.</p>
+
+  <div class="pb"></div>
+  <figure class="fig-break">
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <defs><marker id="ar3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4b7d63"/></marker></defs>
+        <rect width="760" height="300" fill="#f6faf7"/>
+        <!-- timeline -->
+        <line x1="40" y1="60" x2="720" y2="60" stroke="#c9ded2" stroke-width="1.5"/>
+        <g font-size="9" fill="#5b6f64" text-anchor="middle">
+          <text x="60" y="48">07h</text><text x="160" y="48">09h</text><text x="260" y="48">11h</text>
+          <text x="360" y="48">13h</text><text x="460" y="48">15h</text><text x="560" y="48">17h</text><text x="660" y="48">19h</text>
+        </g>
+        <g fill="#dfe8e2">
+          <rect x="45" y="54" width="195" height="12" rx="2"/>
+          <rect x="255" y="54" width="195" height="12" rx="2"/>
+          <rect x="465" y="54" width="195" height="12" rx="2"/>
+        </g>
+        <text x="40" y="90" font-size="10" font-weight="bold" fill="#0d3927">Grade do dia</text>
+
+        <!-- rows -->
+        <g font-size="9.5" fill="#1c2b23">
+          <text x="40" y="122">Ana · Fechar lateral</text>
+          <text x="40" y="152">Ana · Pregar bolso</text>
+          <text x="40" y="182">Rafael · Revisão Final</text>
+        </g>
+        <g fill="#e8f2ec" stroke="#cfe0d6">
+          <rect x="220" y="108" width="44" height="20"/><rect x="266" y="108" width="44" height="20"/><rect x="312" y="108" width="44" height="20"/>
+          <rect x="220" y="138" width="44" height="20"/>
+          <rect x="312" y="168" width="44" height="20"/><rect x="358" y="168" width="44" height="20"/>
+        </g>
+        <g font-size="8" fill="#0d3927" text-anchor="middle">
+          <text x="242" y="122">60/60</text><text x="288" y="122">60/60</text><text x="334" y="122">45/60</text>
+          <text x="242" y="152">15/60</text>
+          <text x="334" y="182">60/60</text><text x="380" y="182">60/60</text>
+        </g>
+
+        <!-- side panel -->
+        <rect x="470" y="104" width="250" height="96" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="486" y="126" font-size="10" font-weight="bold" fill="#0d3927">Cálculo da hora</text>
+        <text x="486" y="146" font-size="9" fill="#164B33">peças × tempo padrão = tempo produzido</text>
+        <text x="486" y="162" font-size="9" fill="#164B33">tempo produzido ÷ minutos = eficiência</text>
+        <text x="486" y="182" font-size="9" fill="#7a5b12">soma de minutos na hora ≤ 60</text>
+
+        <!-- save flow -->
+        <g>
+          <rect x="40" y="228" width="150" height="44" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="115" y="248" font-size="9.5" font-weight="bold" fill="#0d3927" text-anchor="middle">Célula preenchida</text>
+          <text x="115" y="263" font-size="8.5" fill="#5b6f64" text-anchor="middle">atraso de 0,5 s</text>
+        </g>
+        <g>
+          <rect x="230" y="228" width="170" height="44" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="315" y="248" font-size="9.5" font-weight="bold" fill="#0d3927" text-anchor="middle">Envio por conexão</text>
+          <text x="315" y="263" font-size="8.5" fill="#5b6f64" text-anchor="middle">confirmação em até 8 s</text>
+        </g>
+        <g>
+          <rect x="440" y="228" width="140" height="44" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="510" y="248" font-size="9.5" font-weight="bold" fill="#0d3927" text-anchor="middle">Gravado</text>
+          <text x="510" y="263" font-size="8.5" fill="#5b6f64" text-anchor="middle">painel atualizado</text>
+        </g>
+        <g>
+          <rect x="620" y="228" width="100" height="44" rx="4" fill="#fdf6e3" stroke="#e8d9a8"/>
+          <text x="670" y="248" font-size="9" font-weight="bold" fill="#7a5b12" text-anchor="middle">Offline</text>
+          <text x="670" y="263" font-size="8" fill="#7a5b12" text-anchor="middle">fila local</text>
+        </g>
+        <g stroke="#4b7d63" stroke-width="1.2" fill="none" marker-end="url(#ar3)">
+          <path d="M194 250 L226 250"/><path d="M404 250 L436 250"/>
+        </g>
+        <path d="M620 250 L606 250" stroke="#c9a227" stroke-width="1.2" fill="none" stroke-dasharray="3 3"/>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 4 — Ciclo do apontamento.</b> O lançamento nasce na célula, é agrupado por meio segundo, enviado pela conexão permanente e confirmado pelo servidor; sem conexão, fica na fila local até reconectar.</figcaption>
+  </figure>
+
+  <h2><span class="n">6.8</span>Erros comuns e como resolver</h2>
+  <table>
+    <thead><tr><th style="width:58mm">Sintoma</th><th>Causa provável e solução</th></tr></thead>
+    <tbody>
+      <tr><td>O valor “volta” para o anterior</td><td>O servidor recusou o envio. Confira o indicador de conexão, aguarde reconectar e lance de novo.</td></tr>
+      <tr><td>A célula não aceita a OP</td><td>A OP não está marcada na Configuração do Dia. Marque-a na lista da esquerda.</td></tr>
+      <tr><td>Minutos somem e viram 60</td><td>Você passou do limite da hora. O sistema redistribuiu; confira as linhas daquela hora.</td></tr>
+      <tr><td>A produção aparece no dia errado</td><td>A data de referência estava diferente da data real. Corrija a data e lance novamente; o lançamento antigo precisa ser zerado.</td></tr>
+      <tr><td>Profissional não aparece na grade</td><td>Ele não está ativo ou está em outra equipe/filtro. Confira o cadastro em Funcionários.</td></tr>
+      <tr><td>“Pendentes” não diminui</td><td>Sem conexão com o servidor. Verifique a internet; a fila é reenviada automaticamente.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Grade por hora <span class="st st-ok">disponível</span> · salvamento automático <span class="st st-ok">disponível</span> · regra de 60 min <span class="st st-ok">disponível</span> · ausências <span class="st st-ok">disponível</span> · exportação PDF/Excel <span class="st st-ok">disponível</span> · fila offline <span class="st st-ok">disponível</span> · meta do dia sempre no dia atual <span class="st st-partial">parcial</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 7 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 07</div>
+    <h1>Dashboard e indicadores</h1>
+    <p class="dek">Como ler o painel do dia: eficiência oficial e de ficha, ranking, peça do dia, detalhe por OP, metas e tempo improdutivo.</p>
+  </div>
+
+  <h2><span class="n">7.1</span>O que o painel responde</h2>
+  <p>O Dashboard é o primeiro item do menu e a tela que o gestor deve abrir no início e no fim do dia. Ele responde a quatro perguntas:</p>
+  <ul>
+    <li><b>Estamos rendendo o esperado?</b> — eficiência geral do dia.</li>
+    <li><b>Quem está puxando e quem está travando?</b> — ranking e detalhe por profissional.</li>
+    <li><b>Qual OP está atrasada?</b> — detalhe por OP com progresso e eficiência.</li>
+    <li><b>O que aconteceu de anormal?</b> — notificações, tempo improdutivo e insights automáticos.</li>
+  </ul>
+
+  <p>O painel é montado com quatro blocos: os cartões de indicadores, o acompanhamento de produção do dia, os gráficos de intercorrências e o painel lateral de detalhes. No topo ficam os botões <b>Exportar PDF</b>, <b>Abrir slides</b>, <b>Adicionar meta</b> e <b>Tempo improdutivo</b>.</p>
+
+  <figure>
+    <img src="img/10-dashboard.png" alt="Dashboard do Linha Tex com indicadores do dia">
+    <figcaption><b>Captura real 9 — Dashboard.</b> Indicadores de Produção com a data de referência destacada e as quatro ações do topo: <i>Exportar PDF</i>, <i>Abrir slides</i>, <i>Adicionar meta</i> e <i>Tempo improdutivo</i>.</figcaption>
+  </figure>
+
+  <h2><span class="n">7.2</span>Eficiência Geral: a fórmula oficial</h2>
+  <p>Existe uma única fórmula de eficiência no Linha Tex, aplicada no painel, nos relatórios e na análise individual:</p>
+
+  <div class="formula">
+    <div class="fx">Eficiência (%) = <span class="frac"><span class="num">Σ (quantidade × tempo padrão da etapa)</span><span class="den">tempo trabalhado (minutos)</span></span> × 100</div>
+    <p class="fx-note">O numerador é o <b>tempo padrão produzido</b>: quanto a fábrica deveria ter levado para fazer aquelas peças. O denominador é o <b>tempo realmente trabalhado</b>: a soma dos minutos lançados no período.</p>
+  </div>
+
+  <p>Exemplo prático: uma profissional produziu 50 peças de uma etapa com tempo padrão de 2 minutos, em 120 minutos lançados.</p>
+  <ul>
+    <li>Tempo padrão produzido: 50 × 2 = <b>100 minutos</b>.</li>
+    <li>Eficiência: 100 ÷ 120 × 100 = <b>83,3%</b>.</li>
+  </ul>
+
+  <p>O resultado é arredondado para inteiro na exibição. O painel mostra também a fórmula aberta, com os números do dia, para que qualquer pessoa possa conferir a conta.</p>
+
+  <div class="note">
+    <span class="label">Eficiência acima de 100% é normal</span>
+    <p>Se o tempo padrão foi cadastrado com folga, ou se o profissional é muito rápido, a eficiência passa de 100%. Isso não é erro: significa que a fábrica produz mais rápido do que a ficha prevê. Se o indicador vive muito acima de 100%, o tempo padrão provavelmente está inflado — e a meta perde o sentido.</p>
+  </div>
+
+  <h2><span class="n">7.3</span>Ficha e Referência: dois jeitos de comparar</h2>
+  <p>O painel apresenta três leituras de eficiência, e a diferença entre elas é a origem do tempo padrão:</p>
+
+  <table>
+    <thead><tr><th style="width:36mm">Indicador</th><th>Tempo padrão usado</th><th>Para que serve</th></tr></thead>
+    <tbody>
+      <tr><td><b>Eficiência Geral</b></td><td>O tempo oficial da etapa (com prioridade para o tempo específico daquela OP, quando existe).</td><td>É o número “oficial” da fábrica: compara com a ficha técnica do produto.</td></tr>
+      <tr><td><b>Eficiência Ficha</b></td><td>O tempo padrão da etapa, sem considerar tempos específicos da OP.</td><td>Mostra a aderência ao cadastro base; útil para auditar a ficha.</td></tr>
+      <tr><td><b>Eficiência Referência</b></td><td>O tempo de referência do <b>próprio profissional</b> naquela etapa (cronoanálise).</td><td>Compara o rendimento real com o tempo que aquela pessoa costuma levar. Só aparece no modo “fábrica”.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Quando não há tempo de referência do profissional, o sistema usa o tempo oficial como reserva — e sinaliza isso no detalhe. Quando não há tempo algum cadastrado, a produção entra no volume, mas não gera eficiência; é o caso mais comum de “eficiência baixa sem motivo aparente”.</p>
+
+  <h2><span class="n">7.4</span>Os cartões do dia</h2>
+  <p>A fileira superior do painel resume o dia:</p>
+  <table class="compact">
+    <thead><tr><th style="width:46mm">Cartão</th><th>O que mostra</th></tr></thead>
+    <tbody>
+      <tr><td><b>Eficiência Geral</b></td><td>Percentual do dia com a fórmula aberta e a quantidade de profissionais considerados.</td></tr>
+      <tr><td><b>Peças entregues</b></td><td>Total apontado no dia, com a produção da etapa final destacada quando disponível.</td></tr>
+      <tr><td><b>Funcionários</b></td><td>Quantos profissionais tiveram lançamento no dia, sobre o total ativo.</td></tr>
+      <tr><td><b>Peça do dia</b></td><td>A OP com maior volume produzido no dia, com progresso em relação à meta.</td></tr>
+      <tr><td><b>Insights</b></td><td>Frases geradas a partir dos próprios números — melhor etapa, pior etapa, destaque individual, comparação com a média.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="tip">
+    <span class="label">Insights são leitura automática, não IA</span>
+    <p>Os textos de insight são montados por regras sobre os dados do dia (maior eficiência, etapa com mais tempo, profissional destaque). Eles ajudam a contar a história do dia em reunião, mas não substituem a análise. A análise escrita por inteligência artificial fica no Chatbot (Capítulo 10).</p>
+  </div>
+
+  <h2><span class="n">7.5</span>Ranking e detalhe por OP</h2>
+  <p>Abaixo dos cartões, o painel “Acompanhamento de Produção” lista os profissionais do dia com produção, minutos e eficiência, em ordem decrescente. É possível:</p>
+  <ul>
+    <li><b>Filtrar por faixa de eficiência</b> (por exemplo, abaixo de 60%, entre 60% e 80%, acima de 80%).</li>
+    <li><b>Filtrar por OP</b> para ver apenas quem trabalhou naquela ordem.</li>
+    <li><b>Ordenar</b> por produção, eficiência ou nome.</li>
+    <li><b>Abrir o detalhe</b> de uma OP, com a produção por etapa e os tempos de cada profissional.</li>
+  </ul>
+
+  <p>Quando o estabelecimento está no modo “fábrica”, aparecem também colunas de eficiência de referência, a diferença entre real e referência e a ordenação por esse critério.</p>
+
+  <h2><span class="n">7.6</span>Meta do dia e tempo improdutivo</h2>
+  <h3>Adicionar meta</h3>
+  <p>O botão <b>Adicionar meta</b> abre uma janela para escolher a OP e informar a quantidade esperada para o dia. A meta aparece na Configuração do Dia do apontamento e nas barras de progresso do painel.</p>
+
+  <h3>Tempo improdutivo</h3>
+  <p>O botão <b>Tempo improdutivo</b> registra paradas que consomem jornada sem gerar peça: falta de material, manutenção, troca de agulha, reunião, limpeza. A janela pede o motivo, o setor, o período e, se quiser, uma observação. O tempo registrado é descontado do tempo disponível e aparece nos gráficos de intercorrências.</p>
+
+  <div class="note">
+    <span class="label">Por que registrar paradas</span>
+    <p>Sem o registro de paradas, a eficiência baixa parece problema de ritmo. Com o registro, ela vira explicação: “a célula parou 90 minutos por falta de tecido”. É a diferença entre cobrar a pessoa e resolver o processo.</p>
+  </div>
+
+  <h2><span class="n">7.7</span>Notificações</h2>
+  <p>O sino no rodapé do menu reúne os avisos da fábrica. As notificações são geradas pelo próprio sistema durante o apontamento — por exemplo, quando a produção do dia fica muito abaixo do esperado — e por avisos administrativos enviados pelo time Linha Tex. Cada notificação tem título, mensagem, data e indicação de leitura.</p>
+
+  <h2><span class="n">7.8</span>Exportar PDF e abrir slides</h2>
+  <ul>
+    <li><b>Exportar PDF</b> gera um documento do painel com os indicadores do dia, para imprimir ou enviar por mensagem.</li>
+    <li><b>Abrir slides</b> leva ao painel de TV (Capítulo 9), que se atualiza sozinho e alterna entre resumo, ranking, OPs e eficiência por etapa.</li>
+  </ul>
+
+  <h2><span class="n">7.9</span>Como ler o painel em cinco minutos</h2>
+  <ol class="steps">
+    <li><b>Olhe a eficiência geral.</b> Abaixo de 70% com todos os profissionais lançados: problema de ritmo, ficha ou parada não registrada.</li>
+    <li><b>Veja o ranking.</b> Procure alguém muito abaixo dos colegas na mesma etapa — pode ser dificuldade individual ou etapa mal cadastrada.</li>
+    <li><b>Abra a OP mais atrasada.</b> Compare a produção por etapa: o gargalo costuma aparecer na etapa com maior acúmulo e menor avanço.</li>
+    <li><b>Confira as notificações e as paradas.</b> Elas explicam parte do que os números mostram.</li>
+    <li><b>Feche o dia</b> conferindo se todas as horas foram lançadas — horas vazias derrubam a eficiência e escondem produção.</li>
+  </ol>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <rect width="760" height="300" fill="#f6faf7"/>
+        <!-- cards -->
+        <g>
+          <rect x="24" y="28" width="170" height="64" rx="4" fill="#0d3927"/>
+          <text x="40" y="50" font-size="8.5" fill="#a9cbb8">EFICIÊNCIA GERAL</text>
+          <text x="40" y="78" font-size="22" font-weight="bold" fill="#fff">83%</text>
+          <text x="118" y="78" font-size="8" fill="#cfe6d8">do dia</text>
+        </g>
+        <g>
+          <rect x="206" y="28" width="150" height="64" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="220" y="50" font-size="8.5" fill="#5b6f64">PEÇAS ENTREGUES</text>
+          <text x="220" y="78" font-size="22" font-weight="bold" fill="#0d3927">412</text>
+        </g>
+        <g>
+          <rect x="368" y="28" width="150" height="64" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="382" y="50" font-size="8.5" fill="#5b6f64">PROFISSIONAIS</text>
+          <text x="382" y="78" font-size="22" font-weight="bold" fill="#0d3927">14</text>
+        </g>
+        <g>
+          <rect x="530" y="28" width="206" height="64" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="544" y="50" font-size="8.5" fill="#5b6f64">PEÇA DO DIA</text>
+          <text x="544" y="70" font-size="10" font-weight="bold" fill="#0d3927">Camisa Polo — OP 118</text>
+          <text x="544" y="84" font-size="8.5" fill="#5b6f64">180 de 300 peças</text>
+        </g>
+
+        <!-- ranking table -->
+        <rect x="24" y="112" width="460" height="160" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="40" y="134" font-size="10" font-weight="bold" fill="#0d3927">Acompanhamento de Produção</text>
+        <g font-size="8.5" fill="#7a8f83">
+          <text x="40" y="156">PROFISSIONAL</text><text x="220" y="156">PEÇAS</text><text x="300" y="156">MIN</text><text x="360" y="156">EFIC.</text><text x="430" y="156">FAIXA</text>
+        </g>
+        <g stroke="#eef4f0"><path d="M36 164 H472"/><path d="M36 190 H472"/><path d="M36 216 H472"/><path d="M36 242 H472"/></g>
+        <g font-size="8.5" fill="#1c2b23">
+          <text x="40" y="182">Ana Souza</text><text x="220" y="182">98</text><text x="300" y="182">240</text><text x="360" y="182">102%</text>
+          <text x="40" y="208">Rafael Lima</text><text x="220" y="208">74</text><text x="300" y="208">240</text><text x="360" y="208">77%</text>
+          <text x="40" y="234">Joana Alves</text><text x="220" y="234">51</text><text x="300" y="234">180</text><text x="360" y="234">57%</text>
+        </g>
+        <g fill="#e8f2ec"><rect x="404" y="173" width="52" height="13" rx="6"/><rect x="404" y="199" width="52" height="13" rx="6"/></g>
+        <rect x="404" y="225" width="52" height="13" rx="6" fill="#fdf0d8"/>
+        <g font-size="7.5" text-anchor="middle"><text x="430" y="183" fill="#0d3927">alta</text><text x="430" y="209" fill="#0d3927">média</text><text x="430" y="235" fill="#7a5b12">baixa</text></g>
+
+        <!-- right panel -->
+        <rect x="500" y="112" width="236" height="160" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="516" y="134" font-size="10" font-weight="bold" fill="#0d3927">Ações do painel</text>
+        <g font-size="8.5" fill="#164B33">
+          <text x="516" y="156">• Exportar PDF do dia</text>
+          <text x="516" y="174">• Abrir slides (painel de TV)</text>
+          <text x="516" y="192">• Adicionar meta por OP</text>
+          <text x="516" y="210">• Registrar tempo improdutivo</text>
+          <text x="516" y="228">• Ver notificações</text>
+          <text x="516" y="246">• Detalhar OP e etapa</text>
+        </g>
+        <text x="24" y="290" font-size="8.5" fill="#4b7d63">Os cartões se atualizam a cada lançamento confirmado no apontamento.</text>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 5 — Leitura do Dashboard.</b> Cartões de indicadores, ranking do dia com faixas de eficiência e ações disponíveis no topo do painel.</figcaption>
+  </figure>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Eficiência geral <span class="st st-ok">disponível</span> · ficha e referência <span class="st st-ok">disponível</span> · ranking e filtros <span class="st st-ok">disponível</span> · metas do dia <span class="st st-ok">disponível</span> · tempo improdutivo <span class="st st-ok">disponível</span> · notificações <span class="st st-ok">disponível</span> · exportação PDF <span class="st st-ok">disponível</span>.</p>
+  </div>
+</section>

@@ -19,6 +19,11 @@
  *       2. Tempo de Referência do profissional + etapa (qualquer OP);
  *       3. Tempo Padrão da etapa (padrao_ficha).
  *
+ *     TEMPO UTILIZADO:
+ *       sem opção de comparação (análise individual de profissional), vale
+ *       o resultado da hierarquia SAM: a REFERÊNCIA prevalece e o Tempo
+ *       Padrão só entra quando não existe referência válida.
+ *
  *     TEMPO UTILIZADO (opção `usarMenorTempo`):
  *       quando habilitado (relatórios de produção), o tempo aplicado é o
  *       MENOR entre o Tempo Padrão válido da etapa e o Tempo de Referência
@@ -187,9 +192,40 @@ function tempoValido(valor) {
 /**
  * Origens possíveis do tempo utilizado (auditoria).
  */
+/** Critério (rótulo) do tempo escolhido por etapa — exposto no JSON. */
+const CRITERIOS_TEMPO = Object.freeze({
+  REFERENCIA: 'referencia',
+  PADRAO: 'padrao',
+  IGUAIS: 'iguais',
+  INDISPONIVEL: 'indisponivel',
+})
+
+/**
+ * Traduz a origem interna (`origemTempoUtilizado`) para o critério usado na
+ * etapa: 'referencia', 'padrao', 'iguais' ou 'indisponivel'.
+ */
+function criterioTempoDeOrigem(origem) {
+  switch (origem) {
+    case ORIGENS_TEMPO_UTILIZADO.REFERENCIA_MENOR:
+    case ORIGENS_TEMPO_UTILIZADO.REFERENCIA_MAIOR:
+    case ORIGENS_TEMPO_UTILIZADO.SOMENTE_REFERENCIA:
+      return CRITERIOS_TEMPO.REFERENCIA
+    case ORIGENS_TEMPO_UTILIZADO.PADRAO_MENOR:
+    case ORIGENS_TEMPO_UTILIZADO.PADRAO_MAIOR:
+    case ORIGENS_TEMPO_UTILIZADO.SOMENTE_PADRAO:
+      return CRITERIOS_TEMPO.PADRAO
+    case ORIGENS_TEMPO_UTILIZADO.IGUAIS:
+      return CRITERIOS_TEMPO.IGUAIS
+    default:
+      return CRITERIOS_TEMPO.INDISPONIVEL
+  }
+}
+
 const ORIGENS_TEMPO_UTILIZADO = Object.freeze({
   REFERENCIA_MENOR: 'referencia_menor',
   PADRAO_MENOR: 'padrao_menor',
+  REFERENCIA_MAIOR: 'referencia_maior',
+  PADRAO_MAIOR: 'padrao_maior',
   IGUAIS: 'iguais',
   SOMENTE_REFERENCIA: 'somente_referencia',
   SOMENTE_PADRAO: 'somente_padrao',
@@ -199,10 +235,22 @@ const ORIGENS_TEMPO_UTILIZADO = Object.freeze({
 /**
  * FONTE ÚNICA da comparação Tempo Padrão × Tempo de Referência.
  *
- * Regra: usar sempre o MENOR tempo válido entre os dois.
+ * `criterio` escolhe qual dos dois tempos válidos prevalece:
  *
+ *   'menor' (padrão histórico, relatórios) → MENOR tempo válido
+ *   'maior' (análise individual)            → MAIOR tempo válido
+ *
+ * Regras (criterio = 'menor'):
  *   referência < padrão  → referência   ('referencia_menor')
  *   referência > padrão  → padrão       ('padrao_menor')
+ *   referência = padrão  → mesmo valor  ('iguais')
+ *   sem referência       → padrão       ('somente_padrao')
+ *   sem padrão           → referência   ('somente_referencia')
+ *   sem nenhum           → 0            ('indisponivel')
+ *
+ * Regras (criterio = 'maior'):
+ *   referência > padrão  → referência   ('referencia_maior')
+ *   referência < padrão  → padrão       ('padrao_maior')
  *   referência = padrão  → mesmo valor  ('iguais')
  *   sem referência       → padrão       ('somente_padrao')
  *   sem padrão           → referência   ('somente_referencia')
@@ -213,24 +261,29 @@ const ORIGENS_TEMPO_UTILIZADO = Object.freeze({
  *
  * @returns {{ tempo: number, origem: string, tempoPadrao: number, tempoReferencia: number }}
  */
-function selecionarTempoUtilizado({ tempoPadrao, tempoReferencia } = {}) {
+function selecionarTempoUtilizado({ tempoPadrao, tempoReferencia, criterio = 'menor' } = {}) {
   const padrao = tempoValido(tempoPadrao)
   const referencia = tempoValido(tempoReferencia)
+  const usarMaior = criterio === 'maior'
 
   if (padrao > 0 && referencia > 0) {
-    if (referencia < padrao) {
+    if (referencia === padrao) {
       return {
-        tempo: referencia,
-        origem: ORIGENS_TEMPO_UTILIZADO.REFERENCIA_MENOR,
+        tempo: padrao,
+        origem: ORIGENS_TEMPO_UTILIZADO.IGUAIS,
         tempoPadrao: padrao,
         tempoReferencia: referencia,
       }
     }
 
-    if (padrao < referencia) {
+    const referenciaVence = usarMaior ? referencia > padrao : referencia < padrao
+
+    if (referenciaVence) {
       return {
-        tempo: padrao,
-        origem: ORIGENS_TEMPO_UTILIZADO.PADRAO_MENOR,
+        tempo: referencia,
+        origem: usarMaior
+          ? ORIGENS_TEMPO_UTILIZADO.REFERENCIA_MAIOR
+          : ORIGENS_TEMPO_UTILIZADO.REFERENCIA_MENOR,
         tempoPadrao: padrao,
         tempoReferencia: referencia,
       }
@@ -238,7 +291,9 @@ function selecionarTempoUtilizado({ tempoPadrao, tempoReferencia } = {}) {
 
     return {
       tempo: padrao,
-      origem: ORIGENS_TEMPO_UTILIZADO.IGUAIS,
+      origem: usarMaior
+        ? ORIGENS_TEMPO_UTILIZADO.PADRAO_MAIOR
+        : ORIGENS_TEMPO_UTILIZADO.PADRAO_MENOR,
       tempoPadrao: padrao,
       tempoReferencia: referencia,
     }
@@ -429,6 +484,33 @@ function calcularEficiencia({
 }
 
 /**
+ * Núcleo da fórmula SEM arredondamento — idêntico a `calcularEficienciaExata`
+ * de `acari_tex/src/utils/calculosProducao.js`.
+ *
+ * Use esta versão em qualquer conta intermediária (médias, comparações).
+ */
+function calcularEficienciaExata({
+  producaoPonderada = 0,
+  funcionarios = 1,
+  tempoTrabalhado = 0,
+} = {}) {
+  const divisor = (Number(funcionarios) || 0) * (Number(tempoTrabalhado) || 0)
+  if (!divisor) return 0
+  return ((Number(producaoPonderada) || 0) * 100) / divisor
+}
+
+/**
+ * Versão de APRESENTAÇÃO com 1 casa decimal — idêntica a `calcularEficiencia`
+ * do frontend, que arredonda para 1 casa (`Math.round(x * 10) / 10`).
+ *
+ * A análise individual usa esta versão para que a tela mostre exatamente o
+ * mesmo número que o apontamento/PDF mostrariam para os mesmos dados.
+ */
+function calcularEficienciaDecimal(params) {
+  return Math.round(calcularEficienciaExata(params) * 10) / 10
+}
+
+/**
  * Os TRÊS critérios de eficiência + o indicador geral de um agrupamento.
  *
  * Cada critério é calculado de forma INDEPENDENTE a partir dos totais
@@ -577,14 +659,25 @@ function escolherReferenciaPorData(refs, dataConsulta) {
  *
  * `usarMenorTempo` (usado pelos relatórios de produção) aplica a regra do
  * menor tempo válido entre Tempo Padrão e Tempo de Referência — ver
- * `selecionarTempoUtilizado`. Sem a opção, preserva o comportamento
- * histórico (referência quando existir; senão padrão).
+ * `selecionarTempoUtilizado`.
+ *
+ * `usarMaiorTempo` (usado pela análise individual) aplica a regra do MAIOR
+ * tempo válido entre os dois, mantendo os mesmos fallbacks.
+ *
+ * Sem nenhuma das opções, preserva o comportamento histórico (referência
+ * quando existir; senão padrão) — é a regra usada pela análise individual
+ * de profissional. Nesse caminho o critério do tempo escolhido é devolvido
+ * em `criterioTempo` ('referencia' | 'iguais' | 'padrao').
  */
-function montarResultadoSAM(ref, origem, tempoPadrao, { usarMenorTempo = false } = {}) {
+function montarResultadoSAM(ref, origem, tempoPadrao, { usarMenorTempo = false, usarMaiorTempo = false } = {}) {
   const tempoReferencia = tempoDaReferencia(ref)
 
-  if (usarMenorTempo) {
-    const selecao = selecionarTempoUtilizado({ tempoPadrao, tempoReferencia })
+  if (usarMenorTempo || usarMaiorTempo) {
+    const selecao = selecionarTempoUtilizado({
+      tempoPadrao,
+      tempoReferencia,
+      criterio: usarMaiorTempo ? 'maior' : 'menor',
+    })
     const temReferencia = tempoReferencia > 0
 
     return {
@@ -603,6 +696,9 @@ function montarResultadoSAM(ref, origem, tempoPadrao, { usarMenorTempo = false }
     return {
       tempo: tempoReferencia,
       origem,
+      criterioTempo: tempoValido(tempoPadrao) === tempoReferencia ? 'iguais' : 'referencia',
+      tempoPadrao: tempoValido(tempoPadrao),
+      tempoReferencia,
       referenciaId: ref?.id ?? null,
       dataReferencia: extrairDataReferencia(ref),
       opId: ref?.opId ?? null,
@@ -612,6 +708,9 @@ function montarResultadoSAM(ref, origem, tempoPadrao, { usarMenorTempo = false }
   return {
     tempo: Number(tempoPadrao) || 0,
     origem: 'padrao_ficha',
+    criterioTempo: 'padrao',
+    tempoPadrao: tempoValido(tempoPadrao),
+    tempoReferencia: 0,
     referenciaId: null,
     dataReferencia: null,
     opId: null,
@@ -636,6 +735,7 @@ function montarResultadoSAM(ref, origem, tempoPadrao, { usarMenorTempo = false }
  * @param {string} params.dataProducao   YYYY-MM-DD do lançamento
  * @param {number} params.tempoPadrao    Tempo padrão da etapa
  * @param {boolean} [params.usarMenorTempo] Menor tempo válido (padrão × referência)
+ * @param {boolean} [params.usarMaiorTempo] Maior tempo válido (padrão × referência)
  */
 function resolverSAMPorProducao({
   refs,
@@ -644,8 +744,10 @@ function resolverSAMPorProducao({
   dataProducao,
   tempoPadrao,
   usarMenorTempo = false,
+  usarMaiorTempo = false,
 }) {
-  const montar = (ref, origem) => montarResultadoSAM(ref, origem, tempoPadrao, { usarMenorTempo })
+  const montar = (ref, origem) =>
+    montarResultadoSAM(ref, origem, tempoPadrao, { usarMenorTempo, usarMaiorTempo })
   const lista = Array.isArray(refs) ? refs : []
   const email = funcionarioEmail == null ? '' : String(funcionarioEmail)
 
@@ -706,13 +808,20 @@ function agruparReferenciasPorEtapa(tempoReferencia) {
  *   - Estornos (quantidade_pecas < 0) NUNCA são descartados.
  *   - Entre duplicatas mantém o registro de MAIOR id (mais recente).
  *
+ * `separarPorTipoRegistro` (padrão `true`, comportamento dos relatórios)
+ * mantém 'principal' e 'extra' como lançamentos distintos. Quando `false`,
+ * a MESMA célula (funcionário + OP + etapa + dia + hora) é considerada um
+ * único apontamento, independentemente do tipo: a tela de registro só
+ * permite uma célula por combinação, então uma segunda linha com outro
+ * tipo é reenvio/duplicidade — não produção adicional.
+ *
  * @returns {{ producoes: Array, removidos: number }}
  */
-function removerProducoesDuplicadas(producoes) {
+function removerProducoesDuplicadas(producoes, { separarPorTipoRegistro = true } = {}) {
   const melhores = new Map()
 
-  const chaveDe = prod =>
-    [
+  const chaveDe = prod => {
+    const chave = [
       prod.id_funcionario,
       prod.id_da_op,
       prod.id_da_funcao,
@@ -722,8 +831,12 @@ function removerProducoesDuplicadas(producoes) {
           ? dateToSP(prod.data_inicio)
           : '',
       prod.hora_registro ?? '',
-      prod.tipoRegistro ?? 'principal',
-    ].join('|')
+    ]
+
+    if (separarPorTipoRegistro) chave.push(prod.tipoRegistro ?? 'principal')
+
+    return chave.join('|')
+  }
 
   for (const prod of producoes || []) {
     // Estorno: preservar sempre.
@@ -741,7 +854,7 @@ function removerProducoesDuplicadas(producoes) {
     if (Number(p.quantidade_pecas || 0) < 0) return true // estorno: preservar
     return melhores.get(chaveDe(p)) === p
   })
-
+  console.log(`[removerProducoesDuplicadas] ${producoes?.length || 0} lançamentos → ${filtradas?.length || 0} únicos`)
   return { producoes: filtradas, removidos: (producoes || []).length - filtradas.length }
 }
 
@@ -829,6 +942,7 @@ function analisarLancamentos(
     metasPorDia = new Map(),
     incluirDetalhes = false,
     usarMenorTempo = false,
+    usarMaiorTempo = false,
   } = {}
 ) {
   const diasMap = new Map()
@@ -947,6 +1061,7 @@ function analisarLancamentos(
       dataProducao: diaStr,
       tempoPadrao: etapaTempoPadrao,
       usarMenorTempo,
+      usarMaiorTempo,
     })
     const sam = Number(samRes?.tempo) || 0
 
@@ -1340,6 +1455,8 @@ module.exports = {
   tempoDaReferencia,
   tempoValido,
   ORIGENS_TEMPO_UTILIZADO,
+  CRITERIOS_TEMPO,
+  criterioTempoDeOrigem,
   selecionarTempoUtilizado,
   parseDataUTC,
   dataISOValida,
@@ -1352,6 +1469,8 @@ module.exports = {
   // Fórmulas oficiais
   round2,
   calcularEficiencia,
+  calcularEficienciaExata,
+  calcularEficienciaDecimal,
   montarEficienciasPorCriterio,
   calcularCapacidade,  tempoTrabalhadoDoLancamento,
 

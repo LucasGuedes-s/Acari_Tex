@@ -1,0 +1,111 @@
+<!-- ══════════════════ CAPÍTULO 10 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 10</div>
+    <h1>Recursos adicionais</h1>
+    <p class="dek">Chatbot, painel de TV, CycleCount e financeiro: o que cada recurso faz, para quem serve e o que depende de configuração externa.</p>
+  </div>
+
+  <h2><span class="n">10.1</span>Chatbot de análise da produção</h2>
+  <p>O item <b>Chatbot</b> do menu (endereço <span class="kbd">/eficiencia</span>) abre um assistente que lê os dados de produção de um período e escreve uma análise em linguagem natural.</p>
+
+  <h3>Como usar</h3>
+  <ol class="steps">
+    <li>Abra <b>Chatbot</b> no menu.</li>
+    <li>Escolha o <b>período</b> que será analisado.</li>
+    <li>Faça a pergunta ou peça a análise. O sistema envia os dados consolidados do período e a instrução para a inteligência artificial.</li>
+    <li>Leia a resposta na tela. Ela cita números, aponta destaques e sugere pontos de atenção.</li>
+    <li>As análises ficam em um <b>histórico</b>, para consulta posterior, e podem ser apagadas.</li>
+  </ol>
+
+  <h3>O que o Chatbot faz e não faz</h3>
+  <table class="compact">
+    <thead><tr><th style="width:34mm">Faz</th><th>Não faz</th></tr></thead>
+    <tbody>
+      <tr><td>Resume o período em texto corrido.</td><td>Não altera nenhum dado de produção.</td></tr>
+      <tr><td>Compara profissionais, etapas e OPs.</td><td>Não substitui o relatório formal nem a auditoria.</td></tr>
+      <tr><td>Aponta tendências e possíveis causas.</td><td>Não acessa informações fora do período enviado.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="warn">
+    <span class="label">Depende de configuração do servidor</span>
+    <p>O Chatbot usa um serviço de inteligência artificial configurado no servidor do Linha Tex. Se essa configuração não estiver ativa no ambiente, a tela abre mas a análise retorna erro. Nesse caso, acione o suporte. As respostas são geradas automaticamente: confira os números antes de usá-los em decisão ou documento oficial.</p>
+  </div>
+
+  <h2><span class="n">10.2</span>Painel de TV</h2>
+  <p>O botão <b>Abrir slides</b>, no Dashboard, leva ao painel de TV (endereço <span class="kbd">/slides-producao</span>). É uma tela feita para ficar em um monitor na fábrica, visível para toda a equipe.</p>
+
+  <p>Os slides se alternam automaticamente e cobrem:</p>
+  <ul>
+    <li><b>Resumo do dia</b> — eficiência geral, peças e profissionais.</li>
+    <li><b>Eficiência por etapa</b> — onde o fluxo está rendendo mais e menos.</li>
+    <li><b>Destaque</b> — o profissional com melhor desempenho.</li>
+    <li><b>Ranking</b> — a lista dos profissionais do dia.</li>
+    <li><b>OPs em andamento</b> — o que está em produção e o progresso.</li>
+    <li><b>Etapas sem produção</b> — alerta de operações paradas.</li>
+  </ul>
+
+  <p>Para usar: conecte um computador ou TV com navegador à internet, abra o endereço, faça login e deixe a tela em modo de apresentação. O painel se atualiza sozinho, sem necessidade de recarregar.</p>
+
+  <div class="tip">
+    <span class="label">Efeito organizacional</span>
+    <p>O painel de TV funciona melhor quando é tratado como informação, não como cobrança pública. Times que veem o número e entendem a meta reagem melhor do que times que veem apenas um ranking para constrangimento.</p>
+  </div>
+
+  <h2><span class="n">10.3</span>CycleCount: contagem por visão computacional</h2>
+  <p>O <b>CycleCount</b> é o módulo de contagem automática de peças por câmera. Ele organiza <b>sessões</b> de monitoramento por <b>estação</b> e recebe <b>eventos</b> de contagem enviados por um equipamento externo.</p>
+
+  <h3>O que a tela oferece</h3>
+  <table>
+    <thead><tr><th style="width:42mm">Bloco</th><th>Conteúdo</th></tr></thead>
+    <tbody>
+      <tr><td><b>Sessões</b></td><td>Criação e encerramento de sessões, com estação, operador e janela de monitoramento.</td></tr>
+      <tr><td><b>Estações</b></td><td>Cadastro das estações de contagem, com identificador e vínculo com a etapa.</td></tr>
+      <tr><td><b>Eventos</b></td><td>Histórico de contagens recebidas, com horário, quantidade e origem.</td></tr>
+      <tr><td><b>Saúde da estação</b></td><td>Indica se a estação está enviando eventos dentro do esperado.</td></tr>
+      <tr><td><b>Histórico</b></td><td>Consulta com filtros por período, estação e sessão.</td></tr>
+      <tr><td><b>Ajustes</b></td><td>Correções manuais de contagem, com motivo e quantidade, registradas para auditoria.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Como os números entram na produção</h3>
+  <p>Cada evento de contagem gera um lançamento de produção identificado como <b>CycleCount</b>, com uma peça e o tempo de permanência da peça na estação. Ajustes manuais geram lançamentos identificados como <b>ajuste de CycleCount</b>, com a diferença informada. Esses lançamentos entram nos cálculos como qualquer outro, o que permite comparar a contagem automática com o apontamento manual.</p>
+
+  <div class="warn">
+    <span class="label">Depende de equipamento externo</span>
+    <p>O Linha Tex não captura imagens: ele recebe eventos de um sistema de visão computacional instalado na fábrica (câmera + equipamento de processamento). Sem essa integração, as telas do CycleCount abrem, mas permanecem sem sessões e sem eventos. A implantação do módulo é um projeto à parte, com configuração de câmera, iluminação e treinamento do modelo.</p>
+  </div>
+
+  <h2><span class="n">10.4</span>Financeiro</h2>
+  <p>O módulo <b>Financeiro</b> (endereço <span class="kbd">/financeiro</span>) é um fluxo de caixa simples: lançamentos de <b>receitas</b> e <b>despesas</b>, com descrição, categoria, valor, data e situação (pago ou pendente). A tela mostra o saldo, gráficos de entrada e saída e a lista de lançamentos, com opção de excluir.</p>
+
+  <p>Ele foi pensado para dar ao dono da facção uma visão rápida do caixa no mesmo ambiente da produção — sem pretender substituir um sistema contábil.</p>
+
+  <div class="warn">
+    <span class="label">Fora do menu atual</span>
+    <p>Na versão analisada, o item <b>Financeiro</b> está comentado no menu lateral. A tela existe e funciona quando acessada pelo endereço direto, mas não é oferecida na navegação. Por isso, neste manual ela é classificada como <b>indisponível na interface</b>: trate como recurso em avaliação, não como funcionalidade entregue. Se precisar usar, fale com o suporte.</p>
+  </div>
+
+  <h2><span class="n">10.5</span>Notificações</h2>
+  <p>O sino no rodapé do menu reúne os avisos. Há três origens:</p>
+  <table class="compact">
+    <thead><tr><th style="width:44mm">Origem</th><th>Exemplo</th></tr></thead>
+    <tbody>
+      <tr><td><b>Alerta de produção</b></td><td>Produção do dia muito abaixo do esperado para um profissional ou etapa.</td></tr>
+      <tr><td><b>Aviso administrativo</b></td><td>Comunicado enviado pelo time Linha Tex a todos os estabelecimentos.</td></tr>
+      <tr><td><b>Sistema</b></td><td>Eventos de manutenção, atualização ou conclusão automática de OPs.</td></tr>
+    </tbody>
+  </table>
+  <p>Cada aviso tem título, mensagem, data e marcação de leitura. Avisos antigos são limpos periodicamente pela rotina automática do servidor.</p>
+
+  <h2><span class="n">10.6</span>Central de Ajuda</h2>
+  <p>O item <b>Dúvidas</b> (<span class="kbd">/duvidas</span>) abre a Central de Ajuda do Linha Tex, com <b>33 artigos</b> organizados em <b>8 categorias</b>, busca por palavra-chave e leitura em acordeão. É a primeira parada para dúvidas de operação — e a base de boa parte do Capítulo 11 deste manual.</p>
+
+  <p>Os artigos cobrem desde “como cadastrar uma OP” até a explicação da fórmula de eficiência, com exemplos numéricos. O conteúdo é atualizado pelo time Linha Tex e aparece dentro do próprio sistema, sem necessidade de abrir outro site.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Chatbot <span class="st st-ok">disponível (depende de IA configurada)</span> · painel de TV <span class="st st-ok">disponível</span> · CycleCount <span class="st st-partial">depende de câmera/integração</span> · financeiro <span class="st st-off">fora do menu</span> · notificações <span class="st st-ok">disponível</span> · Central de Ajuda <span class="st st-ok">disponível</span>.</p>
+  </div>
+</section>

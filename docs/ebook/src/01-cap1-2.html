@@ -1,0 +1,293 @@
+<!-- ══════════════════ CAPÍTULO 1 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 01</div>
+    <h1>Conhecendo o Linha Tex</h1>
+    <p class="dek">Um sistema de gestão da produção têxtil que transforma o apontamento do chão de fábrica em indicadores de eficiência, metas e decisões.</p>
+  </div>
+
+  <p class="lead">O Linha Tex é um software de gestão da produção para facções e confecções. Ele registra o que cada profissional produziu, em qual etapa de qual ordem de produção, e em quanto tempo — e devolve isso como eficiência, capacidade, ranking e relatório.</p>
+
+  <h2><span class="n">1.1</span>O que é o Linha Tex</h2>
+  <p>Na prática, o Linha Tex é uma aplicação web acessada pelo navegador. O gestor entra com e-mail e senha e encontra um menu lateral com oito rotinas principais: o painel de acompanhamento (Dashboard), a equipe (Funcionários), o assistente de análise por inteligência artificial (Chatbot), o apontamento diário (Registrar Prod.), o quadro de ordens de produção (Produção geral), o cadastro de ordens (Adicionar OP), as etapas produtivas (Etapas) e o módulo de visão computacional (CycleCount). Relatórios, Central de Ajuda e Configurações completam o menu.</p>
+
+  <p>A peça central do sistema é a <b>ordem de produção (OP)</b>. Toda OP tem uma descrição, uma quantidade de peças, um valor, um prazo e — o ponto mais importante — uma sequência de <b>etapas produtivas</b>, cada uma com seu <b>tempo padrão</b>. É sobre essa estrutura que o apontamento acontece: o profissional, a etapa, a hora e a quantidade produzida.</p>
+
+  <p>Com esses três elementos — quantidade, tempo padrão e tempo efetivamente trabalhado — o sistema calcula a <b>eficiência</b>. É esse indicador que responde à pergunta que todo dono de facção faz: “a fábrica está rendendo o que deveria render hoje?”.</p>
+
+  <div class="grid3">
+    <div class="mini"><h5>Registrar</h5><p>Apontar produção por profissional, OP, etapa e hora, com salvamento automático.</p></div>
+    <div class="mini"><h5>Medir</h5><p>Calcular eficiência, capacidade e tempo por peça, comparando ficha técnica e tempo real do profissional.</p></div>
+    <div class="mini"><h5>Agir</h5><p>Identificar gargalos por etapa, comparar profissionais e OPs e decidir com base em dados do próprio dia.</p></div>
+  </div>
+
+  <h2><span class="n">1.2</span>Que problema o sistema resolve</h2>
+  <p>Facções de costura normalmente controlam a produção em papel, caderno ou planilhas paralelas. Esse modelo tem três consequências previsíveis: o número do dia só existe no fim do dia (ou no dia seguinte), a comparação entre profissionais e etapas é manual e a eficiência real da fábrica é uma estimativa.</p>
+
+  <p>O Linha Tex ataca esses três pontos:</p>
+  <ul>
+    <li><b>O número nasce no chão de fábrica.</b> O apontamento é feito em uma grade de horas, por profissional e etapa, e cada célula é enviada ao servidor no momento em que é preenchida.</li>
+    <li><b>A conta é padronizada.</b> Existe uma fórmula única de eficiência, aplicada igual no painel, no relatório e na análise individual — o gestor não precisa decidir “qual planilha está certa”.</li>
+    <li><b>O desvio aparece cedo.</b> Como o painel é atualizado a cada lançamento, uma etapa travada ou um profissional abaixo do ritmo aparecem durante o turno, não no fechamento do mês.</li>
+  </ul>
+
+  <div class="note">
+    <span class="label">O que o sistema não é</span>
+    <p>O Linha Tex não é um ERP fiscal nem um sistema de folha de pagamento. Ele organiza produção, tempos e indicadores. Há um módulo de fluxo de caixa (receitas, despesas e saldo) e um controle de faltas/ausências, mas eles são complementos — não substituem contabilidade, estoque fiscal ou departamento pessoal.</p>
+  </div>
+
+  <h2><span class="n">1.3</span>Para quem foi desenvolvido</h2>
+  <p>O sistema foi desenhado para a realidade de uma fábrica de costura de pequeno e médio porte, com três perfis de uso:</p>
+
+  <table>
+    <thead><tr><th style="width:36mm">Perfil</th><th>O que faz no sistema</th><th style="width:52mm">Rotinas típicas</th></tr></thead>
+    <tbody>
+      <tr><td><b>Proprietário / dono</b></td><td>Consulta indicadores, compara períodos, acompanha metas e cobra resultados.</td><td>Dashboard, Relatórios, Análise do profissional, Chatbot</td></tr>
+      <tr><td><b>Gestor / supervisor</b></td><td>Cadastra OPs e etapas, aponta a produção do dia, ajusta metas e corrige lançamentos.</td><td>Registrar Prod., Adicionar OP, Etapas, Produção geral</td></tr>
+      <tr><td><b>Profissional / apontador</b></td><td>Registra a produção da equipe e consulta o próprio desempenho.</td><td>Registrar Prod., Meu desempenho</td></tr>
+    </tbody>
+  </table>
+
+  <p>O sistema também foi pensado para ser usado em <b>celular e tablet</b>: o menu vira uma gaveta, as tabelas rolam horizontalmente e as telas de apontamento e de painel se adaptam. Isso importa porque o apontamento costuma acontecer em pé, no meio da fábrica.</p>
+
+  <h2><span class="n">1.4</span>Como a tecnologia organiza a produção</h2>
+  <p>A estrutura do Linha Tex segue a estrutura real de uma facção. Primeiro existe o <b>estabelecimento</b> (a fábrica, identificada pelo CNPJ). Dentro dele vivem os <b>profissionais</b>, as <b>etapas produtivas</b>, as <b>ordens de produção</b> e as <b>equipes</b>. Cada OP recebe um subconjunto de etapas, na ordem em que a peça passa pela fábrica. Cada lançamento de produção liga quatro coisas: um profissional, uma etapa, uma OP e uma hora do dia.</p>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <defs>
+          <marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L6,3 z" fill="#4b7d63"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="760" height="330" fill="#f6faf7"/>
+        <!-- Colunas -->
+        <text x="20" y="26" font-size="10" fill="#4b7d63" letter-spacing="2">CADASTRO</text>
+        <text x="290" y="26" font-size="10" fill="#4b7d63" letter-spacing="2">PLANEJAMENTO</text>
+        <text x="540" y="26" font-size="10" fill="#4b7d63" letter-spacing="2">OPERAÇÃO</text>
+
+        <!-- Cadastro -->
+        <rect x="20" y="40" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="36" y="62" font-size="12" font-weight="bold" fill="#0d3927">Estabelecimento</text>
+        <text x="36" y="78" font-size="10" fill="#5b6f64">CNPJ, jornada, peça final</text>
+
+        <rect x="20" y="106" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="36" y="128" font-size="12" font-weight="bold" fill="#0d3927">Profissionais e equipes</text>
+        <text x="36" y="144" font-size="10" fill="#5b6f64">quem produz e em qual time</text>
+
+        <rect x="20" y="172" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="36" y="194" font-size="12" font-weight="bold" fill="#0d3927">Etapas produtivas</text>
+        <text x="36" y="210" font-size="10" fill="#5b6f64">descrição + tempo padrão</text>
+
+        <!-- Planejamento -->
+        <rect x="290" y="40" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="306" y="62" font-size="12" font-weight="bold" fill="#0d3927">Ordem de produção</text>
+        <text x="306" y="78" font-size="10" fill="#5b6f64">peça, quantidade, prazo, valor</text>
+
+        <rect x="290" y="106" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="306" y="128" font-size="12" font-weight="bold" fill="#0d3927">Sequência de etapas da OP</text>
+        <text x="306" y="144" font-size="10" fill="#5b6f64">quantidade-meta por etapa</text>
+
+        <rect x="290" y="172" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="306" y="194" font-size="12" font-weight="bold" fill="#0d3927">Meta do dia</text>
+        <text x="306" y="210" font-size="10" fill="#5b6f64">quanto se espera hoje</text>
+
+        <!-- Operação -->
+        <rect x="540" y="40" width="200" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="556" y="62" font-size="12" font-weight="bold" fill="#0d3927">Apontamento</text>
+        <text x="556" y="78" font-size="10" fill="#5b6f64">profissional · etapa · hora</text>
+
+        <rect x="540" y="106" width="200" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="556" y="128" font-size="12" font-weight="bold" fill="#0d3927">Painel do dia</text>
+        <text x="556" y="144" font-size="10" fill="#5b6f64">eficiência e ranking</text>
+
+        <rect x="540" y="172" width="200" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="556" y="194" font-size="12" font-weight="bold" fill="#0d3927">Relatórios e análise</text>
+        <text x="556" y="210" font-size="10" fill="#5b6f64">período, OP, profissional</text>
+
+        <!-- Setas -->
+        <g stroke="#4b7d63" stroke-width="1.2" fill="none" marker-end="url(#ar)">
+          <path d="M240 66 L286 66"/>
+          <path d="M240 132 C 262 132, 268 132, 286 132"/>
+          <path d="M240 198 C 262 198, 268 132, 286 132"/>
+          <path d="M400 92 L400 102"/>
+          <path d="M400 158 L400 168"/>
+          <path d="M510 66 C 528 66, 528 66, 536 66"/>
+          <path d="M510 132 C 528 132, 528 132, 536 132"/>
+          <path d="M400 224 C 400 250, 560 250, 560 228"/>
+          <path d="M640 158 L640 168"/>
+          <path d="M640 224 C 640 246, 700 246, 700 228"/>
+        </g>
+
+        <!-- Rodapé explicativo -->
+        <rect x="20" y="258" width="720" height="52" rx="4" fill="#e8f2ec"/>
+        <text x="36" y="280" font-size="10.5" fill="#0d3927" font-weight="bold">Regra que amarra tudo: cada lançamento de produção é único por profissional + OP + etapa + dia + hora.</text>
+        <text x="36" y="297" font-size="10" fill="#164B33">É por essa chave que o sistema sabe atualizar um valor já lançado sem duplicar a produção.</text>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 1 — Arquitetura funcional.</b> Do cadastro à análise: o estabelecimento define a jornada; os profissionais e as etapas são cadastrados uma vez e reaproveitados em todas as OPs; cada OP monta sua própria sequência de etapas; o apontamento alimenta o painel e os relatórios.</figcaption>
+  </figure>
+
+  <h2><span class="n">1.5</span>O que existe hoje, em uma página</h2>
+  <p>Para orientar a leitura dos próximos capítulos, este é o retrato do sistema na versão analisada:</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:44mm">Área</th><th>O que o cliente encontra</th><th style="width:26mm">Status</th></tr></thead>
+    <tbody>
+      <tr><td>Dashboard</td><td>Painel do dia com eficiência geral, ficha e referência, ranking, detalhe por OP, notificações, tempo improdutivo e exportação em PDF</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Funcionários</td><td>Cadastro, edição, foto, equipes em quadro arrastável, análise individual com gráficos</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Ordens de produção</td><td>Cadastro em três etapas, importação por planilha, importação por PDF, duplicação, quadro por status</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Etapas</td><td>Tempo padrão, tempos de referência por profissional, cronoanálise, grupos, importação por planilha</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Apontamento</td><td>Grade por hora, salvamento automático, ausências, funcionamento offline com reenvio</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Relatórios</td><td>Lista de OPs com filtros e PDF; estatísticas por OP; relatório de produção do servidor (sem tela)</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Configurações</td><td>Leitura dos dados da fábrica; gravação das alterações não está disponível no servidor atual</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Chatbot</td><td>Análise da produção por período, gerada por IA, com histórico</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>CycleCount</td><td>Sessões de monitoramento por estação, eventos, ajustes auditáveis — depende de câmera/integração externa</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Painel de TV</td><td>Apresentação automática em slides para monitor de fábrica</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Financeiro</td><td>Fluxo de caixa com receitas, despesas, saldo e gráficos (fora do menu atual)</td><td><span class="st st-off">Indisponível na interface</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="tip">
+    <span class="label">Como ler este manual</span>
+    <p>Se você vai <b>apresentar</b> o sistema, leia os capítulos 1, 7 e 12. Se vai <b>implantar</b>, siga 2, 3, 4 e 5 na ordem. Se vai <b>operar</b> o dia a dia, os capítulos 6 e 11 são o seu roteiro.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 2 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 02</div>
+    <h1>Acessando o sistema</h1>
+    <p class="dek">Endereço, credenciais, recuperação de senha, estrutura do menu e o que cada nível de acesso realmente enxerga.</p>
+  </div>
+
+  <h2><span class="n">2.1</span>Endereço de acesso</h2>
+  <p>O Linha Tex é acessado pelo navegador, sem instalação obrigatória. O endereço oficial identificado no projeto é <b>linhatex.com.br</b>. A aplicação responde tanto no domínio principal quanto na versão com <span class="kbd">www</span>.</p>
+
+  <p>A página inicial é pública e funciona como apresentação do produto: título, imagem de demonstração, lista de funcionalidades e contato. O botão <b>Entre</b>, no canto superior direito, leva à tela de acesso.</p>
+
+  <figure>
+    <img src="img/01-landing.png" alt="Página inicial do Linha Tex">
+    <figcaption><b>Captura real 1 — Página inicial.</b> O botão “Entre” (canto superior direito) é o caminho para o login. A página também apresenta as funcionalidades e o contato do suporte. Captura obtida executando a aplicação.</figcaption>
+  </figure>
+
+  <p>Como a aplicação é instalável (tecnologia PWA), em celulares Android e no Chrome para desktop é possível usar “Adicionar à tela inicial”. O sistema abre então como um aplicativo, mantendo o mesmo endereço e a mesma sessão.</p>
+
+  <h2><span class="n">2.2</span>Como fazer login</h2>
+  <p>O acesso é feito com <b>e-mail</b> e <b>senha</b>, sem campo de CNPJ: o vínculo com a fábrica é feito pelo cadastro do usuário. O primeiro acesso é criado na implantação do sistema; os demais profissionais são cadastrados pelo administrador da própria fábrica.</p>
+
+  <div class="pb"></div>
+  <figure class="fig-narrow fig-break">
+    <img src="img/02-login.png" alt="Tela de login do Linha Tex">
+    <figcaption><b>Captura real 2 — Tela de acesso.</b> (1) campo de e-mail; (2) campo de senha; (3) link “Esqueceu sua senha?”; (4) botão “Entrar”. Captura obtida executando a aplicação.</figcaption>
+  </figure>
+
+  <ol class="steps">
+    <li><b>Abra o endereço do sistema</b> e clique em <b>Entre</b>.</li>
+    <li><b>Digite o e-mail</b> cadastrado. Ele é o identificador do usuário em todo o sistema — aparece no ranking, nos relatórios e nos lançamentos de produção.</li>
+    <li><b>Digite a senha.</b> A senha inicial é definida pelo administrador no momento do cadastro do profissional; o sistema não envia senha por e-mail no cadastro.</li>
+    <li><b>Clique em Entrar.</b> Se as credenciais estiverem corretas, o sistema abre o Dashboard. Se não, aparece o aviso “E-mail ou senha incorretos”.</li>
+  </ol>
+
+  <h2><span class="n">2.3</span>Como funciona a autenticação</h2>
+  <p>Entender este mecanismo ajuda a resolver a maior parte dos problemas de acesso:</p>
+  <ul>
+    <li><b>Sessão com validade de 24 horas.</b> Ao entrar, o servidor devolve um crachá digital (token) válido por um dia. Passado esse prazo, o sistema recusa as requisições.</li>
+    <li><b>Sessão guardada no navegador.</b> O crachá e os dados do usuário ficam salvos no próprio navegador. Por isso, fechar a aba não desloga; e por isso também é preciso cuidado ao usar computador compartilhado.</li>
+    <li><b>Sair encerra a sessão.</b> O item <b>Sair</b>, no rodapé do menu, apaga o crachá do navegador e volta para a tela de acesso.</li>
+    <li><b>Expiração leva a uma tela própria.</b> Quando o servidor recusa o crachá por expiração, a aplicação redireciona para a tela “Não autorizado”, de onde se volta ao login.</li>
+  </ul>
+
+  <div class="warn">
+    <span class="label">Sessão de 24 horas</span>
+    <p>Se o gestor deixar o sistema aberto de um dia para o outro, é normal que a primeira ação do dia seguinte peça login novamente. Não é falha: é a validade do crachá. O mesmo vale para mensagens de “Token Expirado”.</p>
+  </div>
+
+  <h2><span class="n">2.4</span>Recuperação de senha</h2>
+  <p>O link <b>Esqueceu sua senha?</b>, na tela de acesso, abre a solicitação de alteração. O usuário informa o e-mail e o sistema dispara uma mensagem com o caminho para redefinir a senha.</p>
+
+  <figure>
+    <img src="img/04-senha.png" alt="Tela de solicitação de alteração de senha">
+    <figcaption><b>Captura real 3 — Solicitação de alteração de senha.</b> A tela confirma o e-mail cadastrado e envia a mensagem de redefinição. Captura obtida executando a aplicação.</figcaption>
+  </figure>
+
+  <ol class="steps">
+    <li>Na tela de acesso, clique em <b>Esqueceu sua senha?</b>.</li>
+    <li>Informe o <b>e-mail cadastrado</b> e confirme a solicitação.</li>
+    <li>Verifique a caixa de entrada (e o spam) do e-mail informado.</li>
+    <li>Abra o link recebido. Ele leva à tela de definição de nova senha, que pede o e-mail, a nova senha e a repetição.</li>
+    <li>Confirme. O sistema grava a nova senha e volta para a tela de acesso.</li>
+  </ol>
+
+  <div class="note">
+    <span class="label">Detalhe de funcionamento</span>
+    <p>A tela de nova senha só conclui a troca quando os dois campos digitados são iguais. Se as senhas não coincidirem, nada é gravado e nenhuma mensagem de erro detalhada é exibida — o usuário simplesmente permanece na tela. Nesse caso, repita o preenchimento com atenção.</p>
+  </div>
+
+  <h2><span class="n">2.5</span>Navegando pela interface</h2>
+  <p>Todas as telas internas seguem o mesmo desenho: menu lateral fixo à esquerda, área de conteúdo à direita. Em telas menores que 1025 pixels, o menu vira uma gaveta acionada pelo ícone de três linhas no topo, e um fundo escurecido cobre o conteúdo enquanto a gaveta está aberta.</p>
+
+  <p>No rodapé do menu ficam o botão <b>Sair</b> e o sino de <b>notificações</b>. O sino abre a lista de avisos da fábrica — incluindo alertas automáticos de produtividade gerados durante o apontamento.</p>
+
+  <figure>
+    <img src="img/21-relatorios.png" alt="Tela de Relatórios do Linha Tex com o menu lateral completo">
+    <figcaption><b>Captura real 4 — Relatórios e menu do administrador.</b> À esquerda, o menu disponível para a fábrica: Dashboard, Funcionários, Chatbot, Registrar Prod., Produção geral, Adicionar OP, Etapas, CycleCount, Relatórios, Dúvidas e Configurações. À direita, a lista de OPs com filtro por descrição e por situação e o botão <i>Gerar PDF</i>.</figcaption>
+  </figure>
+
+  <h2><span class="n">2.6</span>O menu principal, item por item</h2>
+  <table>
+    <thead><tr><th style="width:38mm">Item do menu</th><th>Para que serve</th><th style="width:44mm">Endereço</th></tr></thead>
+    <tbody>
+      <tr><td><b>Dashboard</b></td><td>Painel do dia: eficiência da equipe, ranking de profissionais, detalhe por OP, notificações e registro de tempo improdutivo.</td><td><span class="kbd">/dashboard</span></td></tr>
+      <tr><td><b>Funcionários</b></td><td>Lista de profissionais, cadastro, edição, equipes e acesso à análise individual.</td><td><span class="kbd">/MinhaEquipe</span></td></tr>
+      <tr><td><b>Chatbot</b></td><td>Análise da produção por período, escrita por inteligência artificial, com histórico das análises anteriores.</td><td><span class="kbd">/eficiencia</span></td></tr>
+      <tr><td><b>Registrar Prod.</b></td><td>Apontamento diário em grade de horas, com metas do dia, ausências e eficiência por profissional.</td><td><span class="kbd">/producao-funcionarios</span></td></tr>
+      <tr><td><b>Produção geral</b></td><td>Quadro das OPs por status, com arrastar e soltar para mudar a situação.</td><td><span class="kbd">/Producao</span></td></tr>
+      <tr><td><b>Adicionar OP</b></td><td>Cadastro de nova ordem de produção em três etapas, com importação por planilha ou PDF.</td><td><span class="kbd">/adicionar-peca</span></td></tr>
+      <tr><td><b>Etapas</b></td><td>Cadastro de etapas, tempo padrão, tempos de referência, cronoanálise e grupos.</td><td><span class="kbd">/etapas</span></td></tr>
+      <tr><td><b>CycleCount</b></td><td>Monitoramento por visão computacional: sessões por estação, eventos e ajustes.</td><td><span class="kbd">/cyclecount</span></td></tr>
+      <tr><td><b>Relatórios</b></td><td>Lista de OPs com filtro por situação, geração de PDF, detalhamento, duplicação e exclusão.</td><td><span class="kbd">/relatorios</span></td></tr>
+      <tr><td><b>Dúvidas</b></td><td>Central de Ajuda com artigos, busca e categorias.</td><td><span class="kbd">/duvidas</span></td></tr>
+      <tr><td><b>Configurações</b></td><td>Dados do estabelecimento, jornada, identidade visual. Visível só para administrador.</td><td><span class="kbd">/configuracoes</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">2.7</span>Níveis de acesso</h2>
+  <p>O acesso é definido por um único mecanismo: o nível de permissão gravado no cadastro de cada profissional.</p>
+
+  <h3>Permissão do usuário</h3>
+  <p>Cada profissional tem um nível de permissão gravado no cadastro. No formulário de novo profissional, o campo aparece como <b>Permissão</b>, com as opções <i>Admin</i>, <i>Gestor</i> e <i>funcionario</i>.</p>
+  <table class="compact">
+    <thead><tr><th style="width:34mm">Permissão</th><th>Efeito prático</th></tr></thead>
+    <tbody>
+      <tr><td><b>Admin</b></td><td>Acesso administrativo: cadastra e edita profissionais, e vê o item Configurações (que exige também a função “Administrador” no cadastro).</td></tr>
+      <tr><td><b>Gestor</b></td><td>Acesso de supervisão: consulta equipes e profissionais; não altera cadastro de pessoal.</td></tr>
+      <tr><td><b>funcionario</b></td><td>Acesso operacional: registra produção e consulta as telas liberadas, sem funções administrativas.</td></tr>
+    </tbody>
+  </table>
+
+  <p>No servidor, as regras são aplicadas nas rotas de pessoal: <b>consultar</b> profissionais e equipes exige nível de supervisor ou administrador; <b>cadastrar, editar e mover</b> profissionais exige nível de administrador. As rotas de produção, OPs, etapas e relatórios exigem apenas sessão válida.</p>
+
+  <div class="note">
+    <span class="label">Configurações nem sempre aparece</span>
+    <p>O item Configurações só é exibido quando o usuário é administrador <b>e</b> tem a função cadastrada exatamente como “Administrador”. Um usuário administrador com a função “Gestor” não vê o item no menu — embora consiga abrir o endereço diretamente. É uma regra de exibição, não uma regra de segurança.</p>
+  </div>
+
+  <h2><span class="n">2.8</span>Primeiro acesso recomendado</h2>
+  <ol class="steps">
+    <li><b>Entre</b> com o usuário administrador criado na implantação.</li>
+    <li>Abra <b>Configurações</b> e confira nome, CNPJ, jornada diária e peça final. Esses campos alimentam vários cálculos.</li>
+    <li>Cadastre as <b>etapas produtivas</b> com tempo padrão (ou importe a planilha).</li>
+    <li>Cadastre os <b>profissionais</b>, com função e permissão.</li>
+    <li>Crie a primeira <b>OP</b> e vincule as etapas na ordem real da produção.</li>
+    <li>Faça o primeiro <b>apontamento</b> e confira o reflexo no Dashboard.</li>
+    <li>Só então ajuste metas e comece a acompanhar eficiência — os primeiros dias servem para calibrar tempos, não para cobrar resultado.</li>
+  </ol>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Endereço oficial identificado · login por e-mail e senha · sessão de 24 h · recuperação por e-mail · menu com 11 itens (Configurações condicional) · permissões por nível.</p>
+  </div>
+</section>

@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Linha Tex — Manual Oficial do Sistema</title>
+<style>
+  /* ══════════════════════════════════════════════════════════════
+     IDENTIDADE VISUAL LINHA TEX
+     Verde-escuro #0d3927 · Verde #145a32 · Verde complementar #164B33
+     ══════════════════════════════════════════════════════════════ */
+  :root{
+    --verde-escuro:#0d3927;
+    --verde:#145a32;
+    --verde-comp:#164B33;
+    --verde-claro:#e8f2ec;
+    --verde-medio:#4b7d63;
+    --acento:#c8a45c;
+    --tinta:#1c2b23;
+    --tinta-suave:#5b6f64;
+    --linha:#dfe8e2;
+    --fundo-card:#f6faf7;
+  }
+
+  @page{ size:A4; margin:0; }
+
+  *{ box-sizing:border-box; }
+
+  html{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+
+  body{
+    margin:0;
+    font-family:Georgia,"Times New Roman",serif;
+    font-size:10.2pt;
+    line-height:1.62;
+    color:var(--tinta);
+    background:#fff;
+  }
+
+  .sheet{ padding:16mm 20mm 20mm; }
+
+  h1,h2,h3,h4,h5,.sans{ font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; }
+
+  p{ margin:0 0 8pt; text-align:justify; hyphens:auto; }
+  p.lead{ font-size:12pt; line-height:1.55; color:var(--verde-comp); font-style:italic; }
+  strong{ color:#0a2b1c; }
+  em{ }
+
+  a{ color:var(--verde); text-decoration:none; }
+
+  /* ── CAPA ───────────────────────────────────────────── */
+  .cover{
+    background:linear-gradient(150deg,#08251a 0%, #0d3927 42%, #145a32 78%, #164B33 100%);
+    color:#fff;
+    padding:26mm 20mm 22mm;
+    position:relative;
+    overflow:hidden;
+    min-height:296mm;
+  }
+  .cover *{ color:#fff; }
+  .cover .kicker{
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    letter-spacing:.34em; font-size:8.5pt; text-transform:uppercase;
+    color:#a9cbb6; margin-bottom:6mm;
+  }
+  .cover h1{
+    font-size:42pt; line-height:1.02; margin:0 0 6mm; font-weight:800;
+    letter-spacing:-.015em;
+  }
+  .cover h1 .thin{ font-weight:300; display:block; font-size:26pt; letter-spacing:.02em; color:#cfe6d8; }
+  .cover .sub{
+    font-size:13.5pt; line-height:1.5; max-width:118mm; color:#dcefe2;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:300;
+  }
+  .cover .rule{ width:34mm; height:3px; background:var(--acento); margin:8mm 0; }
+  .cover .meta{
+    position:absolute; left:20mm; right:20mm; bottom:16mm;
+    display:flex; justify-content:space-between; align-items:flex-end;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8.6pt; color:#bfdcc9;
+    border-top:1px solid rgba(255,255,255,.25); padding-top:5mm;
+  }
+  .cover .meta div span{ display:block; color:#8fb8a0; font-size:7.6pt; letter-spacing:.16em; text-transform:uppercase; margin-bottom:1mm; }
+  .cover-art{ position:absolute; right:-30mm; top:18mm; width:150mm; opacity:.30; }
+  .cover-badge{
+    display:inline-block; margin-top:2mm; padding:2.6mm 5mm; border:1px solid rgba(255,255,255,.4);
+    border-radius:40px; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8.4pt;
+    letter-spacing:.12em; text-transform:uppercase; color:#e7f5ec;
+  }
+
+  /* ── ABERTURA DE CAPÍTULO ───────────────────────────── */
+  .chapter{ break-before:page; }
+  .chapter-head{
+    border-top:6px solid var(--verde-escuro);
+    padding-top:6mm; margin-bottom:7mm;
+  }
+  .chapter-num{
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-size:8.4pt; letter-spacing:.3em; text-transform:uppercase; color:var(--verde-medio);
+    margin-bottom:2mm;
+  }
+  .chapter-head h1{
+    font-size:25pt; line-height:1.1; margin:0 0 4mm; color:var(--verde-escuro);
+    font-weight:800; letter-spacing:-.01em;
+  }
+  .chapter-head .dek{
+    font-size:11pt; color:var(--tinta-suave); font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-weight:300; line-height:1.5; max-width:150mm; margin:0;
+  }
+
+  h2{
+    font-size:14.2pt; color:var(--verde-escuro); margin:8mm 0 3mm; font-weight:700;
+    break-after:avoid; letter-spacing:-.005em;
+  }
+  h2 .n{ color:var(--verde-medio); font-weight:400; margin-right:2mm; font-size:12pt; }
+  h3{
+    font-size:11.2pt; color:var(--verde-comp); margin:6mm 0 2mm; font-weight:700; break-after:avoid;
+  }
+  h4{
+    font-size:9.8pt; margin:4mm 0 1.5mm; color:var(--verde-escuro); font-weight:700;
+    text-transform:uppercase; letter-spacing:.06em; break-after:avoid;
+  }
+
+  ul,ol{ margin:0 0 8pt; padding-left:6mm; }
+  li{ margin-bottom:2.4pt; }
+  li::marker{ color:var(--verde-medio); }
+
+  /* ── CALLOUTS ───────────────────────────────────────── */
+  .note,.tip,.warn,.check{
+    border-radius:3px; padding:4mm 5mm; margin:4mm 0; font-size:9.3pt; line-height:1.55;
+    break-inside:avoid; background:var(--fundo-card); border-left:3px solid var(--verde-medio);
+  }
+  .note .label,.tip .label,.warn .label,.check .label{
+    display:block; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-size:7.4pt; letter-spacing:.16em; text-transform:uppercase; color:var(--verde-medio);
+    margin-bottom:1.4mm; font-weight:700;
+  }
+  .tip{ background:#f2f8f4; border-left-color:var(--verde); }
+  .warn{ background:#fdf6ec; border-left-color:#b5813a; }
+  .warn .label{ color:#93672a; }
+  .check{ background:#f1f7f3; border-left-color:var(--verde-escuro); }
+  .note p:last-child,.tip p:last-child,.warn p:last-child,.check p:last-child{ margin-bottom:0; }
+
+  /* ── TABELAS ────────────────────────────────────────── */
+  table{
+    width:100%; border-collapse:collapse; margin:4mm 0 6mm; font-size:8.7pt;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; break-inside:auto;
+  }
+  thead{ display:table-header-group; }
+  th{
+    background:var(--verde-escuro); color:#fff; text-align:left; padding:2.4mm 2.6mm;
+    font-weight:600; font-size:8.2pt; letter-spacing:.02em; vertical-align:bottom;
+  }
+  td{ padding:2.2mm 2.6mm; border-bottom:.5pt solid var(--linha); vertical-align:top; line-height:1.45; }
+  tbody tr:nth-child(even) td{ background:#fafcfb; }
+  tr{ break-inside:avoid; }
+  table.compact td,table.compact th{ padding:1.8mm 2.2mm; font-size:8.1pt; }
+  .num{ text-align:right; white-space:nowrap; }
+  .nowrap{ white-space:nowrap; }
+
+  /* ── "PILL" DE STATUS ───────────────────────────────── */
+  .st{
+    display:inline-block; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:6.8pt;
+    letter-spacing:.1em; text-transform:uppercase; padding:.7mm 2mm; border-radius:2px;
+    font-weight:700; white-space:nowrap;
+  }
+  .st-ok{ background:#dff0e5; color:#0f4a2c; }
+  .st-partial{ background:#fbeed6; color:#8a5c14; }
+  .st-api{ background:#e5eef7; color:#1f4e79; }
+  .st-off{ background:#f1f1f1; color:#666; }
+
+  /* ── FIGURAS ────────────────────────────────────────── */
+  figure{ display:table; width:100%; margin:5mm 0 6mm; break-inside:avoid; page-break-inside:avoid; }
+  figure img{ width:100%; display:block; border:.5pt solid #cfdad4; border-radius:3px; }
+  figcaption{
+    display:table-caption; caption-side:bottom;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:7.9pt; color:var(--tinta-suave);
+    margin-top:2mm; line-height:1.45;
+  }
+  figcaption b{ color:var(--verde-comp); }
+  .fig-svg{ display:block; background:var(--fundo-card); border:.5pt solid var(--linha); border-radius:3px; padding:4mm; break-inside:avoid; page-break-inside:avoid; }
+  .pb{ break-before:page; page-break-before:always; height:0; margin:0; }
+  figure.fig-break{ }
+  figure.fig-narrow img{ width:62%; margin:0 auto; }
+  figure.fig-narrow{ text-align:center; }
+  figure.fig-narrow figcaption{ text-align:left; }
+  .svg-wrap{ text-align:center; }
+  .svg-wrap svg{ max-width:100%; height:auto; }
+
+  /* ── BLOCOS DE DESTAQUE ─────────────────────────────── */
+  .grid2{ display:flex; gap:5mm; margin:4mm 0 5mm; break-inside:avoid; }
+  .grid2 > *{ flex:1; }
+  .grid3{ display:flex; gap:3.5mm; margin:4mm 0 5mm; break-inside:avoid; }
+  .grid3 > *{ flex:1; }
+  .mini{
+    background:#fff; border:.5pt solid var(--linha); border-radius:3px; padding:3.5mm 4mm;
+    font-size:8.8pt; line-height:1.5;
+  }
+  .mini h5{
+    margin:0 0 1.6mm; font-size:8.2pt; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--verde-medio); font-weight:700;
+  }
+  .mini p{ margin:0; text-align:left; }
+
+  .formula{
+    background:var(--verde-escuro); color:#fff; border-radius:4px; padding:5mm 6mm; margin:4mm 0;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:10.4pt; line-height:1.5;
+    break-inside:avoid;
+  }
+  .formula .cap{
+    display:block; font-size:7.2pt; letter-spacing:.18em; text-transform:uppercase; color:#a9cbb6;
+    margin-bottom:2mm;
+  }
+  .formula code{
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace; font-size:9.6pt; color:#fff;
+    display:block; letter-spacing:0;
+  }
+  .formula .out{ display:block; margin-top:2.5mm; color:#cfe6d8; font-size:8.8pt; }
+  .formula .fx{ font-size:10.4pt; line-height:1.75; }
+  .formula .fx b{ color:#fff; }
+  .formula .fx-note{
+    color:#cfe6d8; font-size:8.8pt; line-height:1.5; margin:2.5mm 0 0; text-align:left;
+  }
+  .formula .fx-note b{ color:#fff; }
+  .frac{
+    display:inline-block; vertical-align:middle; text-align:center; margin:0 1.5mm;
+    font-size:9.2pt; line-height:1.25;
+  }
+  .frac .num{ display:block; border-bottom:.7pt solid #9fc7ae; padding:0 2mm .6mm; white-space:nowrap; }
+  .frac .den{ display:block; padding:.6mm 2mm 0; white-space:nowrap; }
+
+  .kbd{
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace; font-size:8.4pt;
+    background:#eef4f0; border:.5pt solid #d3e0d8; border-radius:2px; padding:.4mm 1.4mm; color:#123c28;
+  }
+
+  /* ── PASSO A PASSO ──────────────────────────────────── */
+  ol.steps{ counter-reset:s; list-style:none; padding-left:0; margin:4mm 0 6mm; }
+  ol.steps > li{
+    counter-increment:s; position:relative; padding-left:11mm; margin-bottom:3.4mm;
+    font-size:9.8pt; line-height:1.55; break-inside:avoid;
+  }
+  ol.steps > li::before{
+    content:counter(s); position:absolute; left:0; top:.2mm;
+    width:6.6mm; height:6.6mm; border-radius:50%; background:var(--verde); color:#fff;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8.2pt; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+  }
+  ol.steps > li b{ color:var(--verde-escuro); }
+
+  /* ── SUMÁRIO ────────────────────────────────────────── */
+  .toc{ break-before:page; }
+  .toc h1{
+    font-size:22pt; color:var(--verde-escuro); margin:0 0 2mm; font-weight:800;
+  }
+  .toc .toc-intro{ color:var(--tinta-suave); font-size:9.6pt; margin-bottom:7mm; }
+  .toc ol{ list-style:none; padding:0; margin:0; }
+  .toc > ol > li{
+    border-top:.5pt solid var(--linha); padding:2.6mm 0; break-inside:avoid;
+  }
+  .toc .t-num{
+    display:inline-block; width:11mm; color:var(--verde-medio);
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8.4pt; letter-spacing:.12em;
+    vertical-align:top;
+  }
+  .toc .t-title{
+    display:inline-block; width:calc(100% - 13mm); font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-size:10.2pt; font-weight:700; color:var(--verde-escuro); vertical-align:top;
+  }
+  .toc .t-sub{
+    display:block; font-family:Georgia,serif; font-size:8.8pt; font-weight:400; color:var(--tinta-suave);
+    margin-top:.8mm;
+  }
+  .toc .part{
+    margin-top:6mm; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8pt;
+    letter-spacing:.22em; text-transform:uppercase; color:var(--verde-medio); font-weight:700;
+  }
+
+  /* ── FICHA TÉCNICA / FRENTE ─────────────────────────── */
+  .front{ break-before:page; padding-top:16mm; }
+  .front-tight{ padding-top:6mm; }
+  .front h1{ font-size:20pt; color:var(--verde-escuro); margin:0 0 3mm; }
+  .front .small{ font-size:8.8pt; color:var(--tinta-suave); }
+  .meta-table td{ border-bottom:.5pt solid var(--linha); }
+  .front .meta-table td{ padding:1.05mm 2.4mm; font-size:8.1pt; }
+  .front .meta-table tr td{ line-height:1.38; }
+  .meta-table td:first-child{ width:38mm; color:var(--verde-medio); font-size:8.2pt; text-transform:uppercase; letter-spacing:.08em; }
+
+  .section-break{ break-before:page; }
+  .avoid{ break-inside:avoid; }
+
+  /* ── GLOSSÁRIO ──────────────────────────────────────── */
+  dl.gloss{ margin:0; }
+  dl.gloss dt{
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:700; font-size:9.6pt;
+    color:var(--verde-escuro); margin-top:3.4mm;
+  }
+  dl.gloss dd{ margin:.6mm 0 0; font-size:9.4pt; line-height:1.5; }
+
+  /* ── FAQ ────────────────────────────────────────────── */
+  .qa{ break-inside:avoid; margin-bottom:4.6mm; }
+  .qa .q{
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:700; font-size:10pt;
+    color:var(--verde-escuro); margin:0 0 1.4mm;
+  }
+  .qa .a{ font-size:9.5pt; }
+  .qa .a p:last-child{ margin-bottom:0; }
+
+  .end{
+    break-before:page; background:var(--verde-escuro); color:#fff; padding:22mm 20mm;
+  }
+  .end *{ color:#fff; }
+  .end h1{ font-size:24pt; margin:0 0 4mm; }
+  .end p{ color:#d7ecdf; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════ CAPA ══════════════════ -->
+<section class="cover">
+  <svg class="cover-art" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="#ffffff" stroke-width="1.1" opacity="0.55">
+      <path d="M20 340 C 90 300, 60 220, 130 190 S 250 150, 300 70"/>
+      <path d="M60 360 C 130 320, 100 240, 170 210 S 290 170, 340 90"/>
+      <path d="M100 380 C 170 340, 140 260, 210 230 S 330 190, 380 110"/>
+    </g>
+    <g stroke="#ffffff" stroke-width="3" opacity="0.35">
+      <path d="M10 300 L 60 300"/><path d="M40 300 L 40 320"/><path d="M120 250 L 170 250"/>
+      <path d="M150 250 L 150 270"/><path d="M240 200 L 290 200"/><path d="M270 200 L 270 220"/>
+    </g>
+    <g fill="#ffffff" opacity="0.18">
+      <circle cx="330" cy="330" r="46"/><rect x="240" y="330" width="70" height="46" rx="6"/>
+    </g>
+  </svg>
+
+  <div class="kicker">Manual oficial do sistema</div>
+  <h1>LINHA TEX<span class="thin">Gestão da produção têxtil</span></h1>
+  <div class="rule"></div>
+  <p class="sub">Guia completo de funcionalidades, telas, indicadores e rotinas operacionais — escrito a partir do código-fonte do sistema.</p>
+  <div class="cover-badge">Edição 2026 · Versão analisada do produto</div>
+
+  <div class="meta">
+    <div><span>Documento</span>Manual de uso e apresentação</div>
+    <div><span>Público</span>Gestores · Proprietários · Equipe de produção</div>
+    <div><span>Uso</span>Comercial e treinamento</div>
+  </div>
+</section>
+
+<!-- ══════════════════ FRENTE ══════════════════ -->
+<section class="sheet front front-tight">
+  <h1>Sobre este manual</h1>
+  <p class="lead">Este documento descreve o Linha Tex como ele é hoje: cada capítulo foi escrito a partir da leitura do código-fonte do sistema (telas, regras de cálculo, rotas e banco de dados), não de material de marketing.</p>
+
+  <p>O objetivo é duplo. Como <b>material de apresentação</b>, permite mostrar a um proprietário de facção exatamente o que o sistema faz, tela por tela. Como <b>manual de utilização</b>, ensina onde clicar, o que preencher, o que cada número significa e o que fazer quando algo não acontece como esperado.</p>
+
+  <p>Todo recurso descrito aqui foi localizado no código. Quando uma funcionalidade existe apenas em parte, ou existe no servidor sem tela correspondente na interface atual, isso é dito de forma explícita — com a marcação de status usada no documento:</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:34mm">Marcação</th><th>Significado</th></tr></thead>
+    <tbody>
+      <tr><td><span class="st st-ok">Disponível</span></td><td>Recurso completo, acessível pela interface e integrado ao servidor.</td></tr>
+      <tr><td><span class="st st-partial">Parcial</span></td><td>Recurso presente na tela, mas com alguma limitação identificada no código (gravação incompleta, campo apenas visual, regra restrita).</td></tr>
+      <tr><td><span class="st st-api">Somente API</span></td><td>Recurso implementado no servidor, sem tela na interface atual. Pode ser usado por integração ou está aguardando interface.</td></tr>
+      <tr><td><span class="st st-off">Indisponível na interface</span></td><td>Código existente (componente ou rota) que não está ativo na navegação atual.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Sobre as ilustrações</h2>
+  <p>As capturas deste manual são <b>reais</b>: foram feitas executando o próprio sistema, com uma base de demonstração, e mostram as telas como o cliente as vê. O conjunto cobre a página inicial, o acesso, a recuperação de senha e as rotinas de produção: Dashboard, apontamento do dia, etapas e tempos, cadastro de OP, quadro de produção, relatórios, estatísticas de uma OP e Central de Ajuda.</p>
+  <p>Dados pessoais foram tratados antes da publicação: nomes de usuário no cabeçalho e e-mails de profissionais foram ocultados ou recortados. Os números de produção são da base de demonstração e servem para explicar a leitura das telas — não representam o desempenho de nenhuma fábrica real. Fluxos que não caberiam em uma única captura (como o envio de uma OP por PDF) são explicados em passo a passo e em diagramas.</p>
+
+  <div class="warn">
+    <span class="label">Compromisso de precisão</span>
+    <p>Nenhuma tela, botão, menu ou endereço foi inventado. Quando o comportamento de um recurso não pôde ser confirmado apenas pelo código (por depender de serviço externo, por exemplo), o manual sinaliza a dúvida em vez de afirmar.</p>
+  </div>
+
+  <h2>Ficha do documento</h2>
+  <table class="meta-table compact">
+    <tbody>
+      <tr><td>Sistema analisado</td><td>Linha Tex — aplicação web (Vue 3) + serviço de API (Node.js/Express) + banco relacional</td></tr>
+      <tr><td>Módulos lidos</td><td>Telas, componentes, rotas, serviços de cálculo, relatórios, integrações em tempo real, importações, administração e banco de dados</td></tr>
+      <tr><td>Perfis de acesso</td><td>Administrador, Gestor/Supervisor e Profissional</td></tr>
+      <tr><td>Idioma</td><td>Português (Brasil)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ══════════════════ SUMÁRIO ══════════════════ -->
+<section class="sheet toc">
+  <h1>Sumário</h1>
+  <p class="toc-intro">Doze capítulos, um glossário e dois apêndices. Os capítulos 1 a 3 apresentam o sistema e sua configuração; 4 a 6 tratam da operação diária; 7 a 9 explicam indicadores, cálculos e relatórios; 10 a 12 fecham com recursos adicionais, solução de problemas e uso estratégico.</p>
+
+  <div class="part">Parte I — Fundamentos</div>
+  <ol>
+    <li><span class="t-num">01</span><span class="t-title">Conhecendo o Linha Tex
+      <span class="t-sub">O que é, que problema resolve, para quem foi feito e como a tecnologia organiza a produção.</span></span></li>
+    <li><span class="t-num">02</span><span class="t-title">Acessando o sistema
+      <span class="t-sub">Endereço, login, autenticação, recuperação de senha, menu principal e níveis de acesso.</span></span></li>
+    <li><span class="t-num">03</span><span class="t-title">Cadastro e configuração do estabelecimento
+      <span class="t-sub">Dados da fábrica, jornada, peça final, identidade visual e o que realmente é gravado.</span></span></li>
+  </ol>
+
+  <div class="part">Parte II — Operação</div>
+  <ol start="4">
+    <li><span class="t-num">04</span><span class="t-title">Gestão de profissionais e equipe
+      <span class="t-sub">Cadastro, edição, equipes, acesso individual e leitura do desempenho.</span></span></li>
+    <li><span class="t-num">05</span><span class="t-title">Gestão de ordens de produção
+      <span class="t-sub">Cadastro em três etapas, etapas produtivas, importação por planilha e por PDF, duplicação e ciclo de status.</span></span></li>
+    <li><span class="t-num">06</span><span class="t-title">Apontamento e registro da produção
+      <span class="t-sub">A grade horária, o salvamento automático, a regra dos 60 minutos, ausências e funcionamento offline.</span></span></li>
+  </ol>
+
+  <div class="part">Parte III — Análise</div>
+  <ol start="7">
+    <li><span class="t-num">07</span><span class="t-title">Dashboard e acompanhamento da produção
+      <span class="t-sub">Cada indicador do painel: o que representa, de onde vem, como ler e que decisão permite tomar.</span></span></li>
+    <li><span class="t-num">08</span><span class="t-title">Eficiência produtiva e tempos de referência
+      <span class="t-sub">Fórmulas reais do sistema, hierarquia do SAM, capacidade, metas e exemplos numéricos.</span></span></li>
+    <li><span class="t-num">09</span><span class="t-title">Relatórios e análises
+      <span class="t-sub">Lista de OPs com PDF, detalhe estatístico da OP, análise individual do profissional e relatórios do servidor.</span></span></li>
+  </ol>
+
+  <div class="part">Parte IV — Uso avançado</div>
+  <ol start="10">
+    <li><span class="t-num">10</span><span class="t-title">Recursos adicionais
+      <span class="t-sub">Registro do dia, metas, chatbot, painel de TV, CycleCount e financeiro.</span></span></li>
+    <li><span class="t-num">11</span><span class="t-title">Situações comuns e resolução de problemas
+      <span class="t-sub">Respostas baseadas no comportamento real do sistema, com verificação passo a passo.</span></span></li>
+    <li><span class="t-num">12</span><span class="t-title">Benefícios e utilização estratégica
+      <span class="t-sub">O que o sistema comprova hoje e o que depende da disciplina de uso da fábrica.</span></span></li>
+  </ol>
+
+  <div class="part">Fechamento</div>
+  <ol start="13">
+    <li><span class="t-num">—</span><span class="t-title">Glossário
+      <span class="t-sub">Os termos usados na fábrica e no sistema, em linguagem simples.</span></span></li>
+    <li><span class="t-num">A</span><span class="t-title">Apêndice A — Matriz de verificação funcional
+      <span class="t-sub">Cada funcionalidade, onde ela está no código, como se chega até ela e o status real.</span></span></li>
+    <li><span class="t-num">B</span><span class="t-title">Apêndice B — Capturas recomendadas
+      <span class="t-sub">Lista de telas a fotografar para completar a próxima edição ilustrada.</span></span></li>
+    <li><span class="t-num">—</span><span class="t-title">Conclusão
+      <span class="t-sub">O que o Linha Tex entrega hoje e como começar bem.</span></span></li>
+  </ol>
+</section>

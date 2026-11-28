@@ -1,0 +1,2384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Linha Tex — Manual Oficial do Sistema</title>
+<style>
+  /* ══════════════════════════════════════════════════════════════
+     IDENTIDADE VISUAL LINHA TEX
+     Verde-escuro #0d3927 · Verde #145a32 · Verde complementar #164B33
+     ══════════════════════════════════════════════════════════════ */
+  :root{
+    --verde-escuro:#0d3927;
+    --verde:#145a32;
+    --verde-comp:#164B33;
+    --verde-claro:#e8f2ec;
+    --verde-medio:#4b7d63;
+    --acento:#c8a45c;
+    --tinta:#1c2b23;
+    --tinta-suave:#5b6f64;
+    --linha:#dfe8e2;
+    --fundo-card:#f6faf7;
+  }
+
+  @page{ size:A4; margin:0; }
+
+  *{ box-sizing:border-box; }
+
+  html{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+
+  body{
+    margin:0;
+    font-family:Georgia,"Times New Roman",serif;
+    font-size:10.2pt;
+    line-height:1.62;
+    color:var(--tinta);
+    background:#fff;
+  }
+
+  .sheet{ padding:16mm 20mm 20mm; }
+
+  h1,h2,h3,h4,h5,.sans{ font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; }
+
+  p{ margin:0 0 8pt; text-align:justify; hyphens:auto; }
+  p.lead{ font-size:12pt; line-height:1.55; color:var(--verde-comp); font-style:italic; }
+  strong{ color:#0a2b1c; }
+  em{ }
+
+  a{ color:var(--verde); text-decoration:none; }
+
+  /* ── CAPA ───────────────────────────────────────────── */
+  .cover{
+    background:linear-gradient(150deg,#08251a 0%, #0d3927 42%, #145a32 78%, #164B33 100%);
+    color:#fff;
+    padding:26mm 20mm 22mm;
+    position:relative;
+    overflow:hidden;
+    min-height:296mm;
+  }
+  .cover *{ color:#fff; }
+  .cover .kicker{
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    letter-spacing:.34em; font-size:8.5pt; text-transform:uppercase;
+    color:#a9cbb6; margin-bottom:6mm;
+  }
+  .cover h1{
+    font-size:42pt; line-height:1.02; margin:0 0 6mm; font-weight:800;
+    letter-spacing:-.015em;
+  }
+  .cover h1 .thin{ font-weight:300; display:block; font-size:26pt; letter-spacing:.02em; color:#cfe6d8; }
+  .cover .sub{
+    font-size:13.5pt; line-height:1.5; max-width:118mm; color:#dcefe2;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:300;
+  }
+  .cover .rule{ width:34mm; height:3px; background:var(--acento); margin:8mm 0; }
+  .cover .meta{
+    position:absolute; left:20mm; right:20mm; bottom:16mm;
+    display:flex; justify-content:space-between; align-items:flex-end;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8.6pt; color:#bfdcc9;
+    border-top:1px solid rgba(255,255,255,.25); padding-top:5mm;
+  }
+  .cover .meta div span{ display:block; color:#8fb8a0; font-size:7.6pt; letter-spacing:.16em; text-transform:uppercase; margin-bottom:1mm; }
+  .cover-art{ position:absolute; right:-30mm; top:18mm; width:150mm; opacity:.30; }
+  .cover-badge{
+    display:inline-block; margin-top:2mm; padding:2.6mm 5mm; border:1px solid rgba(255,255,255,.4);
+    border-radius:40px; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8.4pt;
+    letter-spacing:.12em; text-transform:uppercase; color:#e7f5ec;
+  }
+
+  /* ── ABERTURA DE CAPÍTULO ───────────────────────────── */
+  .chapter{ break-before:page; }
+  .chapter-head{
+    border-top:6px solid var(--verde-escuro);
+    padding-top:6mm; margin-bottom:7mm;
+  }
+  .chapter-num{
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-size:8.4pt; letter-spacing:.3em; text-transform:uppercase; color:var(--verde-medio);
+    margin-bottom:2mm;
+  }
+  .chapter-head h1{
+    font-size:25pt; line-height:1.1; margin:0 0 4mm; color:var(--verde-escuro);
+    font-weight:800; letter-spacing:-.01em;
+  }
+  .chapter-head .dek{
+    font-size:11pt; color:var(--tinta-suave); font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-weight:300; line-height:1.5; max-width:150mm; margin:0;
+  }
+
+  h2{
+    font-size:14.2pt; color:var(--verde-escuro); margin:8mm 0 3mm; font-weight:700;
+    break-after:avoid; letter-spacing:-.005em;
+  }
+  h2 .n{ color:var(--verde-medio); font-weight:400; margin-right:2mm; font-size:12pt; }
+  h3{
+    font-size:11.2pt; color:var(--verde-comp); margin:6mm 0 2mm; font-weight:700; break-after:avoid;
+  }
+  h4{
+    font-size:9.8pt; margin:4mm 0 1.5mm; color:var(--verde-escuro); font-weight:700;
+    text-transform:uppercase; letter-spacing:.06em; break-after:avoid;
+  }
+
+  ul,ol{ margin:0 0 8pt; padding-left:6mm; }
+  li{ margin-bottom:2.4pt; }
+  li::marker{ color:var(--verde-medio); }
+
+  /* ── CALLOUTS ───────────────────────────────────────── */
+  .note,.tip,.warn,.check{
+    border-radius:3px; padding:4mm 5mm; margin:4mm 0; font-size:9.3pt; line-height:1.55;
+    break-inside:avoid; background:var(--fundo-card); border-left:3px solid var(--verde-medio);
+  }
+  .note .label,.tip .label,.warn .label,.check .label{
+    display:block; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-size:7.4pt; letter-spacing:.16em; text-transform:uppercase; color:var(--verde-medio);
+    margin-bottom:1.4mm; font-weight:700;
+  }
+  .tip{ background:#f2f8f4; border-left-color:var(--verde); }
+  .warn{ background:#fdf6ec; border-left-color:#b5813a; }
+  .warn .label{ color:#93672a; }
+  .check{ background:#f1f7f3; border-left-color:var(--verde-escuro); }
+  .note p:last-child,.tip p:last-child,.warn p:last-child,.check p:last-child{ margin-bottom:0; }
+
+  /* ── TABELAS ────────────────────────────────────────── */
+  table{
+    width:100%; border-collapse:collapse; margin:4mm 0 6mm; font-size:8.7pt;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; break-inside:auto;
+  }
+  thead{ display:table-header-group; }
+  th{
+    background:var(--verde-escuro); color:#fff; text-align:left; padding:2.4mm 2.6mm;
+    font-weight:600; font-size:8.2pt; letter-spacing:.02em; vertical-align:bottom;
+  }
+  td{ padding:2.2mm 2.6mm; border-bottom:.5pt solid var(--linha); vertical-align:top; line-height:1.45; }
+  tbody tr:nth-child(even) td{ background:#fafcfb; }
+  tr{ break-inside:avoid; }
+  table.compact td,table.compact th{ padding:1.8mm 2.2mm; font-size:8.1pt; }
+  .num{ text-align:right; white-space:nowrap; }
+  .nowrap{ white-space:nowrap; }
+
+  /* ── "PILL" DE STATUS ───────────────────────────────── */
+  .st{
+    display:inline-block; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:6.8pt;
+    letter-spacing:.1em; text-transform:uppercase; padding:.7mm 2mm; border-radius:2px;
+    font-weight:700; white-space:nowrap;
+  }
+  .st-ok{ background:#dff0e5; color:#0f4a2c; }
+  .st-partial{ background:#fbeed6; color:#8a5c14; }
+  .st-api{ background:#e5eef7; color:#1f4e79; }
+  .st-off{ background:#f1f1f1; color:#666; }
+
+  /* ── FIGURAS ────────────────────────────────────────── */
+  figure{ display:table; width:100%; margin:5mm 0 6mm; break-inside:avoid; page-break-inside:avoid; }
+  figure img{ width:100%; display:block; border:.5pt solid #cfdad4; border-radius:3px; }
+  figcaption{
+    display:table-caption; caption-side:bottom;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:7.9pt; color:var(--tinta-suave);
+    margin-top:2mm; line-height:1.45;
+  }
+  figcaption b{ color:var(--verde-comp); }
+  .fig-svg{ display:block; background:var(--fundo-card); border:.5pt solid var(--linha); border-radius:3px; padding:4mm; break-inside:avoid; page-break-inside:avoid; }
+  .pb{ break-before:page; page-break-before:always; height:0; margin:0; }
+  figure.fig-break{ }
+  figure.fig-narrow img{ width:62%; margin:0 auto; }
+  figure.fig-narrow{ text-align:center; }
+  figure.fig-narrow figcaption{ text-align:left; }
+  .svg-wrap{ text-align:center; }
+  .svg-wrap svg{ max-width:100%; height:auto; }
+
+  /* ── BLOCOS DE DESTAQUE ─────────────────────────────── */
+  .grid2{ display:flex; gap:5mm; margin:4mm 0 5mm; break-inside:avoid; }
+  .grid2 > *{ flex:1; }
+  .grid3{ display:flex; gap:3.5mm; margin:4mm 0 5mm; break-inside:avoid; }
+  .grid3 > *{ flex:1; }
+  .mini{
+    background:#fff; border:.5pt solid var(--linha); border-radius:3px; padding:3.5mm 4mm;
+    font-size:8.8pt; line-height:1.5;
+  }
+  .mini h5{
+    margin:0 0 1.6mm; font-size:8.2pt; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--verde-medio); font-weight:700;
+  }
+  .mini p{ margin:0; text-align:left; }
+
+  .formula{
+    background:var(--verde-escuro); color:#fff; border-radius:4px; padding:5mm 6mm; margin:4mm 0;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:10.4pt; line-height:1.5;
+    break-inside:avoid;
+  }
+  .formula .cap{
+    display:block; font-size:7.2pt; letter-spacing:.18em; text-transform:uppercase; color:#a9cbb6;
+    margin-bottom:2mm;
+  }
+  .formula code{
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace; font-size:9.6pt; color:#fff;
+    display:block; letter-spacing:0;
+  }
+  .formula .out{ display:block; margin-top:2.5mm; color:#cfe6d8; font-size:8.8pt; }
+  .formula .fx{ font-size:10.4pt; line-height:1.75; }
+  .formula .fx b{ color:#fff; }
+  .formula .fx-note{
+    color:#cfe6d8; font-size:8.8pt; line-height:1.5; margin:2.5mm 0 0; text-align:left;
+  }
+  .formula .fx-note b{ color:#fff; }
+  .frac{
+    display:inline-block; vertical-align:middle; text-align:center; margin:0 1.5mm;
+    font-size:9.2pt; line-height:1.25;
+  }
+  .frac .num{ display:block; border-bottom:.7pt solid #9fc7ae; padding:0 2mm .6mm; white-space:nowrap; }
+  .frac .den{ display:block; padding:.6mm 2mm 0; white-space:nowrap; }
+
+  .kbd{
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace; font-size:8.4pt;
+    background:#eef4f0; border:.5pt solid #d3e0d8; border-radius:2px; padding:.4mm 1.4mm; color:#123c28;
+  }
+
+  /* ── PASSO A PASSO ──────────────────────────────────── */
+  ol.steps{ counter-reset:s; list-style:none; padding-left:0; margin:4mm 0 6mm; }
+  ol.steps > li{
+    counter-increment:s; position:relative; padding-left:11mm; margin-bottom:3.4mm;
+    font-size:9.8pt; line-height:1.55; break-inside:avoid;
+  }
+  ol.steps > li::before{
+    content:counter(s); position:absolute; left:0; top:.2mm;
+    width:6.6mm; height:6.6mm; border-radius:50%; background:var(--verde); color:#fff;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8.2pt; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+  }
+  ol.steps > li b{ color:var(--verde-escuro); }
+
+  /* ── SUMÁRIO ────────────────────────────────────────── */
+  .toc{ break-before:page; }
+  .toc h1{
+    font-size:22pt; color:var(--verde-escuro); margin:0 0 2mm; font-weight:800;
+  }
+  .toc .toc-intro{ color:var(--tinta-suave); font-size:9.6pt; margin-bottom:7mm; }
+  .toc ol{ list-style:none; padding:0; margin:0; }
+  .toc > ol > li{
+    border-top:.5pt solid var(--linha); padding:2.6mm 0; break-inside:avoid;
+  }
+  .toc .t-num{
+    display:inline-block; width:11mm; color:var(--verde-medio);
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8.4pt; letter-spacing:.12em;
+    vertical-align:top;
+  }
+  .toc .t-title{
+    display:inline-block; width:calc(100% - 13mm); font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-size:10.2pt; font-weight:700; color:var(--verde-escuro); vertical-align:top;
+  }
+  .toc .t-sub{
+    display:block; font-family:Georgia,serif; font-size:8.8pt; font-weight:400; color:var(--tinta-suave);
+    margin-top:.8mm;
+  }
+  .toc .part{
+    margin-top:6mm; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:8pt;
+    letter-spacing:.22em; text-transform:uppercase; color:var(--verde-medio); font-weight:700;
+  }
+
+  /* ── FICHA TÉCNICA / FRENTE ─────────────────────────── */
+  .front{ break-before:page; padding-top:16mm; }
+  .front-tight{ padding-top:6mm; }
+  .front h1{ font-size:20pt; color:var(--verde-escuro); margin:0 0 3mm; }
+  .front .small{ font-size:8.8pt; color:var(--tinta-suave); }
+  .meta-table td{ border-bottom:.5pt solid var(--linha); }
+  .front .meta-table td{ padding:1.05mm 2.4mm; font-size:8.1pt; }
+  .front .meta-table tr td{ line-height:1.38; }
+  .meta-table td:first-child{ width:38mm; color:var(--verde-medio); font-size:8.2pt; text-transform:uppercase; letter-spacing:.08em; }
+
+  .section-break{ break-before:page; }
+  .avoid{ break-inside:avoid; }
+
+  /* ── GLOSSÁRIO ──────────────────────────────────────── */
+  dl.gloss{ margin:0; }
+  dl.gloss dt{
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:700; font-size:9.6pt;
+    color:var(--verde-escuro); margin-top:3.4mm;
+  }
+  dl.gloss dd{ margin:.6mm 0 0; font-size:9.4pt; line-height:1.5; }
+
+  /* ── FAQ ────────────────────────────────────────────── */
+  .qa{ break-inside:avoid; margin-bottom:4.6mm; }
+  .qa .q{
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:700; font-size:10pt;
+    color:var(--verde-escuro); margin:0 0 1.4mm;
+  }
+  .qa .a{ font-size:9.5pt; }
+  .qa .a p:last-child{ margin-bottom:0; }
+
+  .end{
+    break-before:page; background:var(--verde-escuro); color:#fff; padding:22mm 20mm;
+  }
+  .end *{ color:#fff; }
+  .end h1{ font-size:24pt; margin:0 0 4mm; }
+  .end p{ color:#d7ecdf; }
+</style>
+</head>
+<body><!-- ══════════════════ FRENTE ══════════════════ -->
+<section class="sheet front front-tight">
+  <h1>Sobre este manual</h1>
+  <p class="lead">Este documento descreve o Linha Tex como ele é hoje: cada capítulo foi escrito a partir da leitura do código-fonte do sistema (telas, regras de cálculo, rotas e banco de dados), não de material de marketing.</p>
+
+  <p>O objetivo é duplo. Como <b>material de apresentação</b>, permite mostrar a um proprietário de facção exatamente o que o sistema faz, tela por tela. Como <b>manual de utilização</b>, ensina onde clicar, o que preencher, o que cada número significa e o que fazer quando algo não acontece como esperado.</p>
+
+  <p>Todo recurso descrito aqui foi localizado no código. Quando uma funcionalidade existe apenas em parte, ou existe no servidor sem tela correspondente na interface atual, isso é dito de forma explícita — com a marcação de status usada no documento:</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:34mm">Marcação</th><th>Significado</th></tr></thead>
+    <tbody>
+      <tr><td><span class="st st-ok">Disponível</span></td><td>Recurso completo, acessível pela interface e integrado ao servidor.</td></tr>
+      <tr><td><span class="st st-partial">Parcial</span></td><td>Recurso presente na tela, mas com alguma limitação identificada no código (gravação incompleta, campo apenas visual, regra restrita).</td></tr>
+      <tr><td><span class="st st-api">Somente API</span></td><td>Recurso implementado no servidor, sem tela na interface atual. Pode ser usado por integração ou está aguardando interface.</td></tr>
+      <tr><td><span class="st st-off">Indisponível na interface</span></td><td>Código existente (componente ou rota) que não está ativo na navegação atual.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Sobre as ilustrações</h2>
+  <p>As capturas deste manual são <b>reais</b>: foram feitas executando o próprio sistema, com uma base de demonstração, e mostram as telas como o cliente as vê. O conjunto cobre a página inicial, o acesso, a recuperação de senha e as rotinas de produção: Dashboard, apontamento do dia, etapas e tempos, cadastro de OP, quadro de produção, relatórios, estatísticas de uma OP e Central de Ajuda.</p>
+  <p>Dados pessoais foram tratados antes da publicação: nomes de usuário no cabeçalho e e-mails de profissionais foram ocultados ou recortados. Os números de produção são da base de demonstração e servem para explicar a leitura das telas — não representam o desempenho de nenhuma fábrica real. Fluxos que não caberiam em uma única captura (como o envio de uma OP por PDF) são explicados em passo a passo e em diagramas.</p>
+
+  <div class="warn">
+    <span class="label">Compromisso de precisão</span>
+    <p>Nenhuma tela, botão, menu ou endereço foi inventado. Quando o comportamento de um recurso não pôde ser confirmado apenas pelo código (por depender de serviço externo, por exemplo), o manual sinaliza a dúvida em vez de afirmar.</p>
+  </div>
+
+  <h2>Ficha do documento</h2>
+  <table class="meta-table compact">
+    <tbody>
+      <tr><td>Sistema analisado</td><td>Linha Tex — aplicação web (Vue 3) + serviço de API (Node.js/Express) + banco relacional</td></tr>
+      <tr><td>Módulos lidos</td><td>Telas, componentes, rotas, serviços de cálculo, relatórios, integrações em tempo real, importações, administração e banco de dados</td></tr>
+      <tr><td>Perfis de acesso</td><td>Administrador, Gestor/Supervisor e Profissional</td></tr>
+      <tr><td>Idioma</td><td>Português (Brasil)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ══════════════════ SUMÁRIO ══════════════════ -->
+<section class="sheet toc">
+  <h1>Sumário</h1>
+  <p class="toc-intro">Doze capítulos, um glossário e dois apêndices. Os capítulos 1 a 3 apresentam o sistema e sua configuração; 4 a 6 tratam da operação diária; 7 a 9 explicam indicadores, cálculos e relatórios; 10 a 12 fecham com recursos adicionais, solução de problemas e uso estratégico.</p>
+
+  <div class="part">Parte I — Fundamentos</div>
+  <ol>
+    <li><span class="t-num">01</span><span class="t-title">Conhecendo o Linha Tex
+      <span class="t-sub">O que é, que problema resolve, para quem foi feito e como a tecnologia organiza a produção.</span></span></li>
+    <li><span class="t-num">02</span><span class="t-title">Acessando o sistema
+      <span class="t-sub">Endereço, login, autenticação, recuperação de senha, menu principal e níveis de acesso.</span></span></li>
+    <li><span class="t-num">03</span><span class="t-title">Cadastro e configuração do estabelecimento
+      <span class="t-sub">Dados da fábrica, jornada, peça final, identidade visual e o que realmente é gravado.</span></span></li>
+  </ol>
+
+  <div class="part">Parte II — Operação</div>
+  <ol start="4">
+    <li><span class="t-num">04</span><span class="t-title">Gestão de profissionais e equipe
+      <span class="t-sub">Cadastro, edição, equipes, acesso individual e leitura do desempenho.</span></span></li>
+    <li><span class="t-num">05</span><span class="t-title">Gestão de ordens de produção
+      <span class="t-sub">Cadastro em três etapas, etapas produtivas, importação por planilha e por PDF, duplicação e ciclo de status.</span></span></li>
+    <li><span class="t-num">06</span><span class="t-title">Apontamento e registro da produção
+      <span class="t-sub">A grade horária, o salvamento automático, a regra dos 60 minutos, ausências e funcionamento offline.</span></span></li>
+  </ol>
+
+  <div class="part">Parte III — Análise</div>
+  <ol start="7">
+    <li><span class="t-num">07</span><span class="t-title">Dashboard e acompanhamento da produção
+      <span class="t-sub">Cada indicador do painel: o que representa, de onde vem, como ler e que decisão permite tomar.</span></span></li>
+    <li><span class="t-num">08</span><span class="t-title">Eficiência produtiva e tempos de referência
+      <span class="t-sub">Fórmulas reais do sistema, hierarquia do SAM, capacidade, metas e exemplos numéricos.</span></span></li>
+    <li><span class="t-num">09</span><span class="t-title">Relatórios e análises
+      <span class="t-sub">Lista de OPs com PDF, detalhe estatístico da OP, análise individual do profissional e relatórios do servidor.</span></span></li>
+  </ol>
+
+  <div class="part">Parte IV — Uso avançado</div>
+  <ol start="10">
+    <li><span class="t-num">10</span><span class="t-title">Recursos adicionais
+      <span class="t-sub">Registro do dia, metas, chatbot, painel de TV, CycleCount e financeiro.</span></span></li>
+    <li><span class="t-num">11</span><span class="t-title">Situações comuns e resolução de problemas
+      <span class="t-sub">Respostas baseadas no comportamento real do sistema, com verificação passo a passo.</span></span></li>
+    <li><span class="t-num">12</span><span class="t-title">Benefícios e utilização estratégica
+      <span class="t-sub">O que o sistema comprova hoje e o que depende da disciplina de uso da fábrica.</span></span></li>
+  </ol>
+
+  <div class="part">Fechamento</div>
+  <ol start="13">
+    <li><span class="t-num">—</span><span class="t-title">Glossário
+      <span class="t-sub">Os termos usados na fábrica e no sistema, em linguagem simples.</span></span></li>
+    <li><span class="t-num">A</span><span class="t-title">Apêndice A — Matriz de verificação funcional
+      <span class="t-sub">Cada funcionalidade, onde ela está no código, como se chega até ela e o status real.</span></span></li>
+    <li><span class="t-num">B</span><span class="t-title">Apêndice B — Capturas recomendadas
+      <span class="t-sub">Lista de telas a fotografar para completar a próxima edição ilustrada.</span></span></li>
+    <li><span class="t-num">—</span><span class="t-title">Conclusão
+      <span class="t-sub">O que o Linha Tex entrega hoje e como começar bem.</span></span></li>
+  </ol>
+</section>
+<!-- ══════════════════ CAPÍTULO 1 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 01</div>
+    <h1>Conhecendo o Linha Tex</h1>
+    <p class="dek">Um sistema de gestão da produção têxtil que transforma o apontamento do chão de fábrica em indicadores de eficiência, metas e decisões.</p>
+  </div>
+
+  <p class="lead">O Linha Tex é um software de gestão da produção para facções e confecções. Ele registra o que cada profissional produziu, em qual etapa de qual ordem de produção, e em quanto tempo — e devolve isso como eficiência, capacidade, ranking e relatório.</p>
+
+  <h2><span class="n">1.1</span>O que é o Linha Tex</h2>
+  <p>Na prática, o Linha Tex é uma aplicação web acessada pelo navegador. O gestor entra com e-mail e senha e encontra um menu lateral com oito rotinas principais: o painel de acompanhamento (Dashboard), a equipe (Funcionários), o assistente de análise por inteligência artificial (Chatbot), o apontamento diário (Registrar Prod.), o quadro de ordens de produção (Produção geral), o cadastro de ordens (Adicionar OP), as etapas produtivas (Etapas) e o módulo de visão computacional (CycleCount). Relatórios, Central de Ajuda e Configurações completam o menu.</p>
+
+  <p>A peça central do sistema é a <b>ordem de produção (OP)</b>. Toda OP tem uma descrição, uma quantidade de peças, um valor, um prazo e — o ponto mais importante — uma sequência de <b>etapas produtivas</b>, cada uma com seu <b>tempo padrão</b>. É sobre essa estrutura que o apontamento acontece: o profissional, a etapa, a hora e a quantidade produzida.</p>
+
+  <p>Com esses três elementos — quantidade, tempo padrão e tempo efetivamente trabalhado — o sistema calcula a <b>eficiência</b>. É esse indicador que responde à pergunta que todo dono de facção faz: “a fábrica está rendendo o que deveria render hoje?”.</p>
+
+  <div class="grid3">
+    <div class="mini"><h5>Registrar</h5><p>Apontar produção por profissional, OP, etapa e hora, com salvamento automático.</p></div>
+    <div class="mini"><h5>Medir</h5><p>Calcular eficiência, capacidade e tempo por peça, comparando ficha técnica e tempo real do profissional.</p></div>
+    <div class="mini"><h5>Agir</h5><p>Identificar gargalos por etapa, comparar profissionais e OPs e decidir com base em dados do próprio dia.</p></div>
+  </div>
+
+  <h2><span class="n">1.2</span>Que problema o sistema resolve</h2>
+  <p>Facções de costura normalmente controlam a produção em papel, caderno ou planilhas paralelas. Esse modelo tem três consequências previsíveis: o número do dia só existe no fim do dia (ou no dia seguinte), a comparação entre profissionais e etapas é manual e a eficiência real da fábrica é uma estimativa.</p>
+
+  <p>O Linha Tex ataca esses três pontos:</p>
+  <ul>
+    <li><b>O número nasce no chão de fábrica.</b> O apontamento é feito em uma grade de horas, por profissional e etapa, e cada célula é enviada ao servidor no momento em que é preenchida.</li>
+    <li><b>A conta é padronizada.</b> Existe uma fórmula única de eficiência, aplicada igual no painel, no relatório e na análise individual — o gestor não precisa decidir “qual planilha está certa”.</li>
+    <li><b>O desvio aparece cedo.</b> Como o painel é atualizado a cada lançamento, uma etapa travada ou um profissional abaixo do ritmo aparecem durante o turno, não no fechamento do mês.</li>
+  </ul>
+
+  <div class="note">
+    <span class="label">O que o sistema não é</span>
+    <p>O Linha Tex não é um ERP fiscal nem um sistema de folha de pagamento. Ele organiza produção, tempos e indicadores. Há um módulo de fluxo de caixa (receitas, despesas e saldo) e um controle de faltas/ausências, mas eles são complementos — não substituem contabilidade, estoque fiscal ou departamento pessoal.</p>
+  </div>
+
+  <h2><span class="n">1.3</span>Para quem foi desenvolvido</h2>
+  <p>O sistema foi desenhado para a realidade de uma fábrica de costura de pequeno e médio porte, com três perfis de uso:</p>
+
+  <table>
+    <thead><tr><th style="width:36mm">Perfil</th><th>O que faz no sistema</th><th style="width:52mm">Rotinas típicas</th></tr></thead>
+    <tbody>
+      <tr><td><b>Proprietário / dono</b></td><td>Consulta indicadores, compara períodos, acompanha metas e cobra resultados.</td><td>Dashboard, Relatórios, Análise do profissional, Chatbot</td></tr>
+      <tr><td><b>Gestor / supervisor</b></td><td>Cadastra OPs e etapas, aponta a produção do dia, ajusta metas e corrige lançamentos.</td><td>Registrar Prod., Adicionar OP, Etapas, Produção geral</td></tr>
+      <tr><td><b>Profissional / apontador</b></td><td>Registra a produção da equipe e consulta o próprio desempenho.</td><td>Registrar Prod., Meu desempenho</td></tr>
+    </tbody>
+  </table>
+
+  <p>O sistema também foi pensado para ser usado em <b>celular e tablet</b>: o menu vira uma gaveta, as tabelas rolam horizontalmente e as telas de apontamento e de painel se adaptam. Isso importa porque o apontamento costuma acontecer em pé, no meio da fábrica.</p>
+
+  <h2><span class="n">1.4</span>Como a tecnologia organiza a produção</h2>
+  <p>A estrutura do Linha Tex segue a estrutura real de uma facção. Primeiro existe o <b>estabelecimento</b> (a fábrica, identificada pelo CNPJ). Dentro dele vivem os <b>profissionais</b>, as <b>etapas produtivas</b>, as <b>ordens de produção</b> e as <b>equipes</b>. Cada OP recebe um subconjunto de etapas, na ordem em que a peça passa pela fábrica. Cada lançamento de produção liga quatro coisas: um profissional, uma etapa, uma OP e uma hora do dia.</p>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <defs>
+          <marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L6,3 z" fill="#4b7d63"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="760" height="330" fill="#f6faf7"/>
+        <!-- Colunas -->
+        <text x="20" y="26" font-size="10" fill="#4b7d63" letter-spacing="2">CADASTRO</text>
+        <text x="290" y="26" font-size="10" fill="#4b7d63" letter-spacing="2">PLANEJAMENTO</text>
+        <text x="540" y="26" font-size="10" fill="#4b7d63" letter-spacing="2">OPERAÇÃO</text>
+
+        <!-- Cadastro -->
+        <rect x="20" y="40" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="36" y="62" font-size="12" font-weight="bold" fill="#0d3927">Estabelecimento</text>
+        <text x="36" y="78" font-size="10" fill="#5b6f64">CNPJ, jornada, peça final</text>
+
+        <rect x="20" y="106" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="36" y="128" font-size="12" font-weight="bold" fill="#0d3927">Profissionais e equipes</text>
+        <text x="36" y="144" font-size="10" fill="#5b6f64">quem produz e em qual time</text>
+
+        <rect x="20" y="172" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="36" y="194" font-size="12" font-weight="bold" fill="#0d3927">Etapas produtivas</text>
+        <text x="36" y="210" font-size="10" fill="#5b6f64">descrição + tempo padrão</text>
+
+        <!-- Planejamento -->
+        <rect x="290" y="40" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="306" y="62" font-size="12" font-weight="bold" fill="#0d3927">Ordem de produção</text>
+        <text x="306" y="78" font-size="10" fill="#5b6f64">peça, quantidade, prazo, valor</text>
+
+        <rect x="290" y="106" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="306" y="128" font-size="12" font-weight="bold" fill="#0d3927">Sequência de etapas da OP</text>
+        <text x="306" y="144" font-size="10" fill="#5b6f64">quantidade-meta por etapa</text>
+
+        <rect x="290" y="172" width="220" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="306" y="194" font-size="12" font-weight="bold" fill="#0d3927">Meta do dia</text>
+        <text x="306" y="210" font-size="10" fill="#5b6f64">quanto se espera hoje</text>
+
+        <!-- Operação -->
+        <rect x="540" y="40" width="200" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="556" y="62" font-size="12" font-weight="bold" fill="#0d3927">Apontamento</text>
+        <text x="556" y="78" font-size="10" fill="#5b6f64">profissional · etapa · hora</text>
+
+        <rect x="540" y="106" width="200" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="556" y="128" font-size="12" font-weight="bold" fill="#0d3927">Painel do dia</text>
+        <text x="556" y="144" font-size="10" fill="#5b6f64">eficiência e ranking</text>
+
+        <rect x="540" y="172" width="200" height="52" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="556" y="194" font-size="12" font-weight="bold" fill="#0d3927">Relatórios e análise</text>
+        <text x="556" y="210" font-size="10" fill="#5b6f64">período, OP, profissional</text>
+
+        <!-- Setas -->
+        <g stroke="#4b7d63" stroke-width="1.2" fill="none" marker-end="url(#ar)">
+          <path d="M240 66 L286 66"/>
+          <path d="M240 132 C 262 132, 268 132, 286 132"/>
+          <path d="M240 198 C 262 198, 268 132, 286 132"/>
+          <path d="M400 92 L400 102"/>
+          <path d="M400 158 L400 168"/>
+          <path d="M510 66 C 528 66, 528 66, 536 66"/>
+          <path d="M510 132 C 528 132, 528 132, 536 132"/>
+          <path d="M400 224 C 400 250, 560 250, 560 228"/>
+          <path d="M640 158 L640 168"/>
+          <path d="M640 224 C 640 246, 700 246, 700 228"/>
+        </g>
+
+        <!-- Rodapé explicativo -->
+        <rect x="20" y="258" width="720" height="52" rx="4" fill="#e8f2ec"/>
+        <text x="36" y="280" font-size="10.5" fill="#0d3927" font-weight="bold">Regra que amarra tudo: cada lançamento de produção é único por profissional + OP + etapa + dia + hora.</text>
+        <text x="36" y="297" font-size="10" fill="#164B33">É por essa chave que o sistema sabe atualizar um valor já lançado sem duplicar a produção.</text>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 1 — Arquitetura funcional.</b> Do cadastro à análise: o estabelecimento define a jornada; os profissionais e as etapas são cadastrados uma vez e reaproveitados em todas as OPs; cada OP monta sua própria sequência de etapas; o apontamento alimenta o painel e os relatórios.</figcaption>
+  </figure>
+
+  <h2><span class="n">1.5</span>O que existe hoje, em uma página</h2>
+  <p>Para orientar a leitura dos próximos capítulos, este é o retrato do sistema na versão analisada:</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:44mm">Área</th><th>O que o cliente encontra</th><th style="width:26mm">Status</th></tr></thead>
+    <tbody>
+      <tr><td>Dashboard</td><td>Painel do dia com eficiência geral, ficha e referência, ranking, detalhe por OP, notificações, tempo improdutivo e exportação em PDF</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Funcionários</td><td>Cadastro, edição, foto, equipes em quadro arrastável, análise individual com gráficos</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Ordens de produção</td><td>Cadastro em três etapas, importação por planilha, importação por PDF, duplicação, quadro por status</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Etapas</td><td>Tempo padrão, tempos de referência por profissional, cronoanálise, grupos, importação por planilha</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Apontamento</td><td>Grade por hora, salvamento automático, ausências, funcionamento offline com reenvio</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Relatórios</td><td>Lista de OPs com filtros e PDF; estatísticas por OP; relatório de produção do servidor (sem tela)</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Configurações</td><td>Leitura dos dados da fábrica; gravação das alterações não está disponível no servidor atual</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Chatbot</td><td>Análise da produção por período, gerada por IA, com histórico</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>CycleCount</td><td>Sessões de monitoramento por estação, eventos, ajustes auditáveis — depende de câmera/integração externa</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Painel de TV</td><td>Apresentação automática em slides para monitor de fábrica</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Financeiro</td><td>Fluxo de caixa com receitas, despesas, saldo e gráficos (fora do menu atual)</td><td><span class="st st-off">Indisponível na interface</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="tip">
+    <span class="label">Como ler este manual</span>
+    <p>Se você vai <b>apresentar</b> o sistema, leia os capítulos 1, 7 e 12. Se vai <b>implantar</b>, siga 2, 3, 4 e 5 na ordem. Se vai <b>operar</b> o dia a dia, os capítulos 6 e 11 são o seu roteiro.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 2 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 02</div>
+    <h1>Acessando o sistema</h1>
+    <p class="dek">Endereço, credenciais, recuperação de senha, estrutura do menu e o que cada nível de acesso realmente enxerga.</p>
+  </div>
+
+  <h2><span class="n">2.1</span>Endereço de acesso</h2>
+  <p>O Linha Tex é acessado pelo navegador, sem instalação obrigatória. O endereço oficial identificado no projeto é <b>linhatex.com.br</b>. A aplicação responde tanto no domínio principal quanto na versão com <span class="kbd">www</span>.</p>
+
+  <p>A página inicial é pública e funciona como apresentação do produto: título, imagem de demonstração, lista de funcionalidades e contato. O botão <b>Entre</b>, no canto superior direito, leva à tela de acesso.</p>
+
+  <figure>
+    <img src="img/01-landing.png" alt="Página inicial do Linha Tex">
+    <figcaption><b>Captura real 1 — Página inicial.</b> O botão “Entre” (canto superior direito) é o caminho para o login. A página também apresenta as funcionalidades e o contato do suporte. Captura obtida executando a aplicação.</figcaption>
+  </figure>
+
+  <p>Como a aplicação é instalável (tecnologia PWA), em celulares Android e no Chrome para desktop é possível usar “Adicionar à tela inicial”. O sistema abre então como um aplicativo, mantendo o mesmo endereço e a mesma sessão.</p>
+
+  <h2><span class="n">2.2</span>Como fazer login</h2>
+  <p>O acesso é feito com <b>e-mail</b> e <b>senha</b>, sem campo de CNPJ: o vínculo com a fábrica é feito pelo cadastro do usuário. O primeiro acesso é criado na implantação do sistema; os demais profissionais são cadastrados pelo administrador da própria fábrica.</p>
+
+  <div class="pb"></div>
+  <figure class="fig-narrow fig-break">
+    <img src="img/02-login.png" alt="Tela de login do Linha Tex">
+    <figcaption><b>Captura real 2 — Tela de acesso.</b> (1) campo de e-mail; (2) campo de senha; (3) link “Esqueceu sua senha?”; (4) botão “Entrar”. Captura obtida executando a aplicação.</figcaption>
+  </figure>
+
+  <ol class="steps">
+    <li><b>Abra o endereço do sistema</b> e clique em <b>Entre</b>.</li>
+    <li><b>Digite o e-mail</b> cadastrado. Ele é o identificador do usuário em todo o sistema — aparece no ranking, nos relatórios e nos lançamentos de produção.</li>
+    <li><b>Digite a senha.</b> A senha inicial é definida pelo administrador no momento do cadastro do profissional; o sistema não envia senha por e-mail no cadastro.</li>
+    <li><b>Clique em Entrar.</b> Se as credenciais estiverem corretas, o sistema abre o Dashboard. Se não, aparece o aviso “E-mail ou senha incorretos”.</li>
+  </ol>
+
+  <h2><span class="n">2.3</span>Como funciona a autenticação</h2>
+  <p>Entender este mecanismo ajuda a resolver a maior parte dos problemas de acesso:</p>
+  <ul>
+    <li><b>Sessão com validade de 24 horas.</b> Ao entrar, o servidor devolve um crachá digital (token) válido por um dia. Passado esse prazo, o sistema recusa as requisições.</li>
+    <li><b>Sessão guardada no navegador.</b> O crachá e os dados do usuário ficam salvos no próprio navegador. Por isso, fechar a aba não desloga; e por isso também é preciso cuidado ao usar computador compartilhado.</li>
+    <li><b>Sair encerra a sessão.</b> O item <b>Sair</b>, no rodapé do menu, apaga o crachá do navegador e volta para a tela de acesso.</li>
+    <li><b>Expiração leva a uma tela própria.</b> Quando o servidor recusa o crachá por expiração, a aplicação redireciona para a tela “Não autorizado”, de onde se volta ao login.</li>
+  </ul>
+
+  <div class="warn">
+    <span class="label">Sessão de 24 horas</span>
+    <p>Se o gestor deixar o sistema aberto de um dia para o outro, é normal que a primeira ação do dia seguinte peça login novamente. Não é falha: é a validade do crachá. O mesmo vale para mensagens de “Token Expirado”.</p>
+  </div>
+
+  <h2><span class="n">2.4</span>Recuperação de senha</h2>
+  <p>O link <b>Esqueceu sua senha?</b>, na tela de acesso, abre a solicitação de alteração. O usuário informa o e-mail e o sistema dispara uma mensagem com o caminho para redefinir a senha.</p>
+
+  <figure>
+    <img src="img/04-senha.png" alt="Tela de solicitação de alteração de senha">
+    <figcaption><b>Captura real 3 — Solicitação de alteração de senha.</b> A tela confirma o e-mail cadastrado e envia a mensagem de redefinição. Captura obtida executando a aplicação.</figcaption>
+  </figure>
+
+  <ol class="steps">
+    <li>Na tela de acesso, clique em <b>Esqueceu sua senha?</b>.</li>
+    <li>Informe o <b>e-mail cadastrado</b> e confirme a solicitação.</li>
+    <li>Verifique a caixa de entrada (e o spam) do e-mail informado.</li>
+    <li>Abra o link recebido. Ele leva à tela de definição de nova senha, que pede o e-mail, a nova senha e a repetição.</li>
+    <li>Confirme. O sistema grava a nova senha e volta para a tela de acesso.</li>
+  </ol>
+
+  <div class="note">
+    <span class="label">Detalhe de funcionamento</span>
+    <p>A tela de nova senha só conclui a troca quando os dois campos digitados são iguais. Se as senhas não coincidirem, nada é gravado e nenhuma mensagem de erro detalhada é exibida — o usuário simplesmente permanece na tela. Nesse caso, repita o preenchimento com atenção.</p>
+  </div>
+
+  <h2><span class="n">2.5</span>Navegando pela interface</h2>
+  <p>Todas as telas internas seguem o mesmo desenho: menu lateral fixo à esquerda, área de conteúdo à direita. Em telas menores que 1025 pixels, o menu vira uma gaveta acionada pelo ícone de três linhas no topo, e um fundo escurecido cobre o conteúdo enquanto a gaveta está aberta.</p>
+
+  <p>No rodapé do menu ficam o botão <b>Sair</b> e o sino de <b>notificações</b>. O sino abre a lista de avisos da fábrica — incluindo alertas automáticos de produtividade gerados durante o apontamento.</p>
+
+  <figure>
+    <img src="img/21-relatorios.png" alt="Tela de Relatórios do Linha Tex com o menu lateral completo">
+    <figcaption><b>Captura real 4 — Relatórios e menu do administrador.</b> À esquerda, o menu disponível para a fábrica: Dashboard, Funcionários, Chatbot, Registrar Prod., Produção geral, Adicionar OP, Etapas, CycleCount, Relatórios, Dúvidas e Configurações. À direita, a lista de OPs com filtro por descrição e por situação e o botão <i>Gerar PDF</i>.</figcaption>
+  </figure>
+
+  <h2><span class="n">2.6</span>O menu principal, item por item</h2>
+  <table>
+    <thead><tr><th style="width:38mm">Item do menu</th><th>Para que serve</th><th style="width:44mm">Endereço</th></tr></thead>
+    <tbody>
+      <tr><td><b>Dashboard</b></td><td>Painel do dia: eficiência da equipe, ranking de profissionais, detalhe por OP, notificações e registro de tempo improdutivo.</td><td><span class="kbd">/dashboard</span></td></tr>
+      <tr><td><b>Funcionários</b></td><td>Lista de profissionais, cadastro, edição, equipes e acesso à análise individual.</td><td><span class="kbd">/MinhaEquipe</span></td></tr>
+      <tr><td><b>Chatbot</b></td><td>Análise da produção por período, escrita por inteligência artificial, com histórico das análises anteriores.</td><td><span class="kbd">/eficiencia</span></td></tr>
+      <tr><td><b>Registrar Prod.</b></td><td>Apontamento diário em grade de horas, com metas do dia, ausências e eficiência por profissional.</td><td><span class="kbd">/producao-funcionarios</span></td></tr>
+      <tr><td><b>Produção geral</b></td><td>Quadro das OPs por status, com arrastar e soltar para mudar a situação.</td><td><span class="kbd">/Producao</span></td></tr>
+      <tr><td><b>Adicionar OP</b></td><td>Cadastro de nova ordem de produção em três etapas, com importação por planilha ou PDF.</td><td><span class="kbd">/adicionar-peca</span></td></tr>
+      <tr><td><b>Etapas</b></td><td>Cadastro de etapas, tempo padrão, tempos de referência, cronoanálise e grupos.</td><td><span class="kbd">/etapas</span></td></tr>
+      <tr><td><b>CycleCount</b></td><td>Monitoramento por visão computacional: sessões por estação, eventos e ajustes.</td><td><span class="kbd">/cyclecount</span></td></tr>
+      <tr><td><b>Relatórios</b></td><td>Lista de OPs com filtro por situação, geração de PDF, detalhamento, duplicação e exclusão.</td><td><span class="kbd">/relatorios</span></td></tr>
+      <tr><td><b>Dúvidas</b></td><td>Central de Ajuda com artigos, busca e categorias.</td><td><span class="kbd">/duvidas</span></td></tr>
+      <tr><td><b>Configurações</b></td><td>Dados do estabelecimento, jornada, identidade visual. Visível só para administrador.</td><td><span class="kbd">/configuracoes</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">2.7</span>Níveis de acesso</h2>
+  <p>O acesso é definido por um único mecanismo: o nível de permissão gravado no cadastro de cada profissional.</p>
+
+  <h3>Permissão do usuário</h3>
+  <p>Cada profissional tem um nível de permissão gravado no cadastro. No formulário de novo profissional, o campo aparece como <b>Permissão</b>, com as opções <i>Admin</i>, <i>Gestor</i> e <i>funcionario</i>.</p>
+  <table class="compact">
+    <thead><tr><th style="width:34mm">Permissão</th><th>Efeito prático</th></tr></thead>
+    <tbody>
+      <tr><td><b>Admin</b></td><td>Acesso administrativo: cadastra e edita profissionais, e vê o item Configurações (que exige também a função “Administrador” no cadastro).</td></tr>
+      <tr><td><b>Gestor</b></td><td>Acesso de supervisão: consulta equipes e profissionais; não altera cadastro de pessoal.</td></tr>
+      <tr><td><b>funcionario</b></td><td>Acesso operacional: registra produção e consulta as telas liberadas, sem funções administrativas.</td></tr>
+    </tbody>
+  </table>
+
+  <p>No servidor, as regras são aplicadas nas rotas de pessoal: <b>consultar</b> profissionais e equipes exige nível de supervisor ou administrador; <b>cadastrar, editar e mover</b> profissionais exige nível de administrador. As rotas de produção, OPs, etapas e relatórios exigem apenas sessão válida.</p>
+
+  <div class="note">
+    <span class="label">Configurações nem sempre aparece</span>
+    <p>O item Configurações só é exibido quando o usuário é administrador <b>e</b> tem a função cadastrada exatamente como “Administrador”. Um usuário administrador com a função “Gestor” não vê o item no menu — embora consiga abrir o endereço diretamente. É uma regra de exibição, não uma regra de segurança.</p>
+  </div>
+
+  <h2><span class="n">2.8</span>Primeiro acesso recomendado</h2>
+  <ol class="steps">
+    <li><b>Entre</b> com o usuário administrador criado na implantação.</li>
+    <li>Abra <b>Configurações</b> e confira nome, CNPJ, jornada diária e peça final. Esses campos alimentam vários cálculos.</li>
+    <li>Cadastre as <b>etapas produtivas</b> com tempo padrão (ou importe a planilha).</li>
+    <li>Cadastre os <b>profissionais</b>, com função e permissão.</li>
+    <li>Crie a primeira <b>OP</b> e vincule as etapas na ordem real da produção.</li>
+    <li>Faça o primeiro <b>apontamento</b> e confira o reflexo no Dashboard.</li>
+    <li>Só então ajuste metas e comece a acompanhar eficiência — os primeiros dias servem para calibrar tempos, não para cobrar resultado.</li>
+  </ol>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Endereço oficial identificado · login por e-mail e senha · sessão de 24 h · recuperação por e-mail · menu com 11 itens (Configurações condicional) · permissões por nível.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 3 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 03</div>
+    <h1>Cadastro e configuração do estabelecimento</h1>
+    <p class="dek">Os dados da fábrica que alimentam jornada, metas, etapas finais e identidade visual — e o que o sistema realmente grava hoje.</p>
+  </div>
+
+  <p class="lead">Tudo o que o Linha Tex calcula depende de três informações do estabelecimento: quantos minutos a fábrica trabalha por dia, qual é a etapa que representa a peça pronta e qual é o tipo de produção. Esses dados ficam na tela de Configurações.</p>
+
+  <h2><span class="n">3.1</span>Onde ficam as configurações</h2>
+  <p>O item <b>Configurações</b> aparece no fim do menu lateral, com o ícone de engrenagem. A tela se chama <b>Ajustes do Estabelecimento</b> e está dividida em quatro blocos: Informações Básicas, Produção, Identidade Visual e Preferências. No rodapé há dois botões: <b>Restaurar Padrão</b> e <b>Salvar Alterações</b>.</p>
+
+  <div class="warn">
+    <span class="label">Atenção antes de usar esta tela</span>
+    <p>Na versão analisada, a tela <b>lê</b> os dados do estabelecimento, mas o servidor não possui a rota de gravação correspondente. Na prática, ao clicar em <b>Salvar Alterações</b> aparece uma mensagem de erro e nada é persistido. Use a tela para <b>consulta</b>; alterações de cadastro devem ser solicitadas ao suporte do Linha Tex até que a gravação seja liberada.</p>
+  </div>
+
+  <h2><span class="n">3.2</span>Informações Básicas</h2>
+  <p>O primeiro bloco reúne a identificação da fábrica:</p>
+
+  <table>
+    <thead><tr><th style="width:44mm">Campo</th><th>O que é</th><th style="width:58mm">Impacto no sistema</th></tr></thead>
+    <tbody>
+      <tr><td><b>Nome do Estabelecimento</b></td><td>Nome comercial usado no sistema e nos relatórios.</td><td>Aparece no cabeçalho dos relatórios em PDF e no painel de TV.</td></tr>
+      <tr><td><b>CNPJ</b></td><td>Identificador da fábrica no banco de dados.</td><td>É a chave que separa os dados de cada cliente. Todo lançamento, OP, etapa e profissional pertence a um CNPJ.</td></tr>
+      <tr><td><b>Endereço</b></td><td>Endereço da unidade produtiva.</td><td>Informativo.</td></tr>
+      <tr><td><b>Telefone</b></td><td>Contato da fábrica.</td><td>Informativo.</td></tr>
+      <tr><td><b>Peça Final/Produto</b></td><td>Nome da etapa que representa a peça pronta (por exemplo, “Revisão Final”).</td><td><b>Crítico.</b> Define o que conta como peça concluída nos relatórios e no painel de TV. Veja 3.4.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">3.3</span>Configurações de Produção</h2>
+  <p>O segundo bloco tem dois campos numéricos:</p>
+
+  <h3>Tempo de Produção Diário (minutos)</h3>
+  <p>Representa quantos minutos a fábrica tem disponíveis por pessoa em um dia normal. O valor sugerido na tela é <b>480</b> (oito horas) e o campo aceita de 60 a 1440 minutos, em passos de 30. A própria tela explica o uso: “o tempo de produção é usado para calcular a capacidade de produção diária”.</p>
+  <ul>
+    <li>Se a fábrica trabalha 8 horas, o valor é <b>480</b>; se trabalha 9 horas, <b>540</b>.</li>
+    <li>Esse número é o <b>teto de jornada</b> usado nas contas de capacidade e na consolidação de relatórios e do painel de evolução.</li>
+    <li>Quando o campo está vazio no banco, o sistema assume 480 minutos.</li>
+  </ul>
+
+  <h3>Horas de Trabalho por Dia</h3>
+  <p>Campo de carga horária em horas (1 a 24). É a versão “em horas” da mesma informação, usada como referência visual e de cadastro. O cálculo do sistema trabalha em <b>minutos</b>; por isso, o campo de minutos é o que manda.</p>
+
+  <div class="tip">
+    <span class="label">Como definir a jornada</span>
+    <p>Conte apenas o tempo em que as pessoas efetivamente podem costurar: desconte almoço, café e paradas fixas. Uma fábrica que abre 8h e fecha 17h, com uma hora de almoço, tem 480 minutos — não 540.</p>
+  </div>
+
+  <h2><span class="n">3.4</span>A etapa final e por que ela muda os números</h2>
+  <p>Uma OP passa por várias etapas, mas nem toda peça que passa pela costura está pronta. O Linha Tex separa dois conceitos:</p>
+  <ul>
+    <li><b>Produção registrada</b> — soma de tudo o que foi apontado em qualquer etapa. Serve para acompanhar volume de trabalho.</li>
+    <li><b>Produção concluída</b> — soma apenas do que foi apontado na <b>etapa final</b> da OP. É o que conta como peça pronta.</li>
+  </ul>
+
+  <p>Para decidir qual etapa é a final, o sistema aplica uma regra em camadas:</p>
+  <ol class="steps">
+    <li><b>Nome configurado em “Peça Final/Produto”.</b> Se o nome bater exatamente com uma etapa final da OP, ela tem prioridade.</li>
+    <li><b>Palavras-chave no nome da etapa.</b> Sem configuração, o sistema considera finais as etapas cujo nome contenha termos como <i>final</i>, <i>revisão</i>, <i>acabamento</i>, <i>qualidade</i>, <i>expedicao</i>. A expressão “revisão intermediária” é explicitamente excluída.</li>
+    <li><b>Última do fluxo.</b> Se a OP tiver mais de uma etapa final, vale a última na ordem cadastrada.</li>
+  </ol>
+
+  <div class="note">
+    <span class="label">Recomendação de implantação</span>
+    <p>Dê à sua etapa de revisão/acabamento um nome que contenha “Revisão Final” e repita esse nome no campo <b>Peça Final/Produto</b>. Isso elimina ambiguidade e faz os indicadores de peça pronta coincidirem com a realidade da fábrica.</p>
+  </div>
+
+  <h2><span class="n">3.5</span>Tipo de produção: padrão ou fábrica</h2>
+  <p>O estabelecimento tem um modo de operação gravado no banco, com dois valores: <b>padrao</b> e <b>fabrica</b>. Ele não é editável na tela de Configurações — é definido na implantação.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:32mm">Modo</th><th>Efeito na interface</th></tr></thead>
+    <tbody>
+      <tr><td><b>padrão</b></td><td>O painel mostra <b>Eficiência Geral</b> (oficial) e <b>Eficiência Ficha</b>. As colunas e filtros de “Eficiência Referência” ficam ocultos.</td></tr>
+      <tr><td><b>fábrica</b></td><td>Além dos dois indicadores anteriores, o painel exibe <b>Eficiência Referência</b>, filtros por faixa de referência, ordenação por referência e o detalhe de capacidade por referência em cada OP.</td></tr>
+    </tbody>
+  </table>
+
+  <p>O modo “fábrica” faz sentido quando a empresa mede tempo por profissional (cronoanálise individual) e quer comparar o rendimento real com o tempo de cada pessoa. No modo “padrão”, a referência principal é o tempo padrão da ficha técnica.</p>
+
+  <h2><span class="n">3.6</span>Identidade Visual</h2>
+  <p>O bloco permite enviar a logomarca da fábrica. A imagem é lida do computador, exibida em pré-visualização e limitada a <b>2 MB</b>, nos formatos PNG e JPG. Há um botão para remover a logo carregada.</p>
+  <p>Como a gravação de configurações não está disponível no servidor atual (veja 3.1), a logo não é persistida por esta tela. Ela é enviada no corpo da requisição quando o salvamento é acionado.</p>
+
+  <h2><span class="n">3.7</span>Preferências</h2>
+  <p>Dois interruptores: <b>Notificações</b> (“receba alertas sobre marcos importantes de produção”) e <b>Relatórios Automáticos</b> (“envie relatórios de produção automaticamente”).</p>
+  <div class="note">
+    <span class="label">Status real</span>
+    <p>Esses dois interruptores existem apenas na tela: não há gravação no servidor nem rotina automática de envio de relatórios vinculada a eles. As notificações que o sistema realmente gera são outras — alertas de baixa produtividade durante o apontamento e avisos administrativos enviados pelo time Linha Tex. Veja o Capítulo 10.</p>
+  </div>
+
+  <h2><span class="n">3.8</span>Restaurar padrão</h2>
+  <p>O botão <b>Restaurar Padrão</b> pede confirmação e devolve os campos ao último estado carregado do servidor, descartando alterações não salvas. Ele não apaga dados da fábrica: apenas desfaz o que estava sendo digitado na tela.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Configurações: leitura <span class="st st-ok">disponível</span> · gravação <span class="st st-partial">parcial (rota ausente)</span> · jornada em minutos alimenta capacidade e relatórios · peça final define peça concluída · tipo de produção altera colunas do painel · logo até 2 MB · preferências sem gravação.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 4 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 04</div>
+    <h1>Gestão de profissionais e equipe</h1>
+    <p class="dek">Cadastro, edição, organização em equipes e a leitura do desempenho individual — a base de todo apontamento.</p>
+  </div>
+
+  <p class="lead">No Linha Tex, o profissional é mais do que um nome: é a chave que liga produção, tempo de referência, ausências, ranking e análise individual. Um cadastro mal feito contamina todos os indicadores.</p>
+
+  <h2><span class="n">4.1</span>A tela Funcionários</h2>
+  <p>O item <b>Funcionários</b> abre a lista de profissionais ativos da fábrica. A tela tem uma barra superior com filtro por grupo (equipe), campo de busca por nome, botão <b>Novo profissional</b> e botão <b>Nova equipe</b>.</p>
+  <p>Cada profissional aparece em um cartão com foto, nome, funções e notas. Ao lado do cartão, dois botões: <b>Editar</b> e <b>Ver desempenho</b>.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:38mm">Elemento</th><th>O que faz</th></tr></thead>
+    <tbody>
+      <tr><td><b>Filtro por grupo</b></td><td>Mostra apenas os profissionais de uma equipe específica. Alimentado pelas equipes cadastradas.</td></tr>
+      <tr><td><b>Busca por nome</b></td><td>Filtra a lista enquanto se digita, sem recarregar a página.</td></tr>
+      <tr><td><b>Novo profissional</b></td><td>Abre o formulário de cadastro (item 4.2).</td></tr>
+      <tr><td><b>Nova equipe</b></td><td>Leva ao quadro de equipes, onde se criam times e se movem profissionais (item 4.4).</td></tr>
+      <tr><td><b>Editar</b></td><td>Abre a janela de edição do profissional (item 4.3).</td></tr>
+      <tr><td><b>Ver desempenho</b></td><td>Abre a análise individual do profissional (Capítulo 9, seção 9.4).</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <span class="label">Só aparecem profissionais ativos</span>
+    <p>A lista é montada com os profissionais de situação <b>ativa</b>. Profissionais inativados deixam de aparecer na tela e no apontamento, mas o histórico de produção deles continua no banco e nos relatórios do período em que trabalharam. Se a fábrica não tiver nenhum profissional ativo, a tela exibe uma mensagem de erro em vez da lista — nesse caso, cadastre o primeiro profissional.</p>
+  </div>
+
+  <h2><span class="n">4.2</span>Como cadastrar um profissional</h2>
+  <p>O cadastro fica em <b>Funcionários → Novo profissional</b> (endereço <span class="kbd">/adicionar-profissional</span>). A tela tem um único bloco, “Dados do Funcionário”:</p>
+
+  <table>
+    <thead><tr><th style="width:44mm">Campo</th><th>Preenchimento</th><th style="width:44mm">Observações</th></tr></thead>
+    <tbody>
+      <tr><td><b>Nome completo</b></td><td>Nome do profissional.</td><td>Aparece no ranking, nos relatórios e no painel de TV.</td></tr>
+      <tr><td><b>Idade</b></td><td>Número, mínimo 16.</td><td>Informativo.</td></tr>
+      <tr><td><b>E-mail</b></td><td>E-mail único no sistema.</td><td><b>É o login e a identificação do profissional.</b> Não pode repetir.</td></tr>
+      <tr><td><b>Função principal</b></td><td>Corte, Costura, Acabamento ou Supervisor.</td><td>Usado como referência organizacional.</td></tr>
+      <tr><td><b>Permissão</b></td><td>Admin, Gestor ou funcionario.</td><td>Define o nível de acesso (Capítulo 2).</td></tr>
+      <tr><td><b>Foto</b></td><td>Arquivo de imagem do computador.</td><td>Sem foto, o sistema usa uma imagem padrão.</td></tr>
+      <tr><td><b>Outras funções</b></td><td>Texto livre (ex.: “Corte, Acabamento”).</td><td>Complementa a função principal.</td></tr>
+    </tbody>
+  </table>
+
+  <ol class="steps">
+    <li>Abra <b>Funcionários</b> e clique em <b>Novo profissional</b>.</li>
+    <li>Preencha nome, idade, e-mail, função principal e permissão.</li>
+    <li>Se quiser, selecione uma foto — ela é enviada antes do cadastro e vinculada ao perfil.</li>
+    <li>Clique em <b>Cadastrar Funcionário</b>. O sistema mostra o carregamento, grava e volta para a lista.</li>
+    <li>Confira o cartão do novo profissional na lista.</li>
+  </ol>
+
+  <div class="warn">
+    <span class="label">Senha inicial</span>
+    <p>O profissional criado por esta tela recebe uma <b>senha inicial padrão definida na configuração do servidor</b>, não escolhida na tela. Oriente cada pessoa a trocar a senha no primeiro acesso, pelo link “Esqueceu sua senha?”. O administrador do sistema deve informar qual é essa senha inicial ao criar os usuários — ela não aparece na interface.</p>
+  </div>
+
+  <figure>
+    <img src="img/20-novo-profissional.png" alt="Formulário de cadastro de novo funcionário">
+    <figcaption><b>Captura real 5 — Novo funcionário.</b> Nome, idade, e-mail, função principal, permissão, foto e outras funções. O e-mail informado aqui é o login do profissional e não pode se repetir.</figcaption>
+  </figure>
+
+  <h2><span class="n">4.3</span>Como editar um profissional</h2>
+  <p>O botão <b>Editar</b> abre uma janela com foto e campos. É o único lugar da interface onde telefone, CPF, identidade e notas podem ser preenchidos.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:44mm">Campo</th><th>Uso</th></tr></thead>
+    <tbody>
+      <tr><td><b>Foto</b></td><td>Clique na imagem para trocar; a nova foto substitui a anterior.</td></tr>
+      <tr><td><b>Nome</b></td><td>Corrige grafia; o nome novo passa a valer em relatórios futuros.</td></tr>
+      <tr><td><b>Telefone</b></td><td>Contato do profissional.</td></tr>
+      <tr><td><b>Idade</b></td><td>Ajuste cadastral.</td></tr>
+      <tr><td><b>CPF</b></td><td>Documento, texto livre.</td></tr>
+      <tr><td><b>Identidade</b></td><td>RG, texto livre.</td></tr>
+      <tr><td><b>Funções</b></td><td>Descrição das funções exercidas.</td></tr>
+      <tr><td><b>Equipe</b></td><td>Equipe à qual o profissional pertence.</td></tr>
+      <tr><td><b>Notas</b></td><td>Observações gerais sobre o profissional.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Depois de salvar, a janela fecha e a lista é recarregada. Se a gravação falhar, aparece o aviso “Erro ao salvar alterações” e nada muda.</p>
+
+  <h2><span class="n">4.4</span>Equipes: o quadro arrastável</h2>
+  <p>O botão <b>Nova equipe</b> leva à tela <b>Minhas Equipes</b> (endereço <span class="kbd">/minha-equipe</span>), um quadro no estilo kanban com uma coluna <b>Disponíveis</b> e uma coluna para cada equipe cadastrada. Cada coluna mostra um contador de profissionais.</p>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <rect width="720" height="250" fill="#f6faf7"/>
+        <g>
+          <rect x="20" y="30" width="200" height="190" rx="5" fill="#fff" stroke="#dfe8e2"/>
+          <text x="38" y="56" font-size="11" font-weight="bold" fill="#0d3927">Disponíveis</text>
+          <text x="186" y="56" font-size="10" fill="#7aaa8c" text-anchor="end">6</text>
+          <g fill="#eef4f0" stroke="#d3e0d8">
+            <rect x="36" y="68" width="168" height="34" rx="3"/><rect x="36" y="110" width="168" height="34" rx="3"/>
+            <rect x="36" y="152" width="168" height="34" rx="3"/>
+          </g>
+          <g font-size="9.5" fill="#1c2b23">
+            <text x="48" y="89">Ana Souza</text><text x="48" y="131">Rafael Lima</text><text x="48" y="173">Joana Alves</text>
+          </g>
+        </g>
+        <g>
+          <rect x="248" y="30" width="200" height="190" rx="5" fill="#fff" stroke="#dfe8e2"/>
+          <text x="266" y="56" font-size="11" font-weight="bold" fill="#0d3927">Equipe A</text>
+          <text x="414" y="56" font-size="10" fill="#7aaa8c" text-anchor="end">4</text>
+          <g fill="#e8f2ec" stroke="#c9ded2">
+            <rect x="264" y="68" width="168" height="34" rx="3"/><rect x="264" y="110" width="168" height="34" rx="3"/>
+          </g>
+          <g font-size="9.5" fill="#1c2b23"><text x="276" y="89">Marcos Dias</text><text x="276" y="131">Paula Reis</text></g>
+        </g>
+        <g>
+          <rect x="476" y="30" width="200" height="190" rx="5" fill="#fff" stroke="#dfe8e2"/>
+          <text x="494" y="56" font-size="11" font-weight="bold" fill="#0d3927">Equipe B</text>
+          <text x="642" y="56" font-size="10" fill="#7aaa8c" text-anchor="end">2</text>
+          <g fill="#e8f2ec" stroke="#c9ded2"><rect x="492" y="68" width="168" height="34" rx="3"/></g>
+          <g font-size="9.5" fill="#1c2b23"><text x="504" y="89">Bia Nunes</text></g>
+        </g>
+        <g stroke="#4b7d63" stroke-width="1.3" fill="none">
+          <path d="M212 120 C 228 120, 232 110, 244 110"/>
+          <path d="M440 120 C 456 120, 460 110, 472 110"/>
+        </g>
+        <text x="20" y="238" font-size="9.5" fill="#164B33">Arraste o cartão de um profissional para outra coluna para movê-lo de equipe.</text>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 2 — Quadro de equipes.</b> Representação do funcionamento da tela “Minhas Equipes”: coluna de disponíveis, colunas por equipe e movimentação por arrastar e soltar.</figcaption>
+  </figure>
+
+  <ol class="steps">
+    <li>Abra <b>Funcionários → Nova equipe</b>.</li>
+    <li>Clique em <b>+ Nova Equipe</b> e informe o nome do time.</li>
+    <li>Arraste profissionais da coluna <b>Disponíveis</b> para a coluna da equipe.</li>
+    <li>Para retirar alguém da equipe, arraste o cartão de volta para <b>Disponíveis</b>.</li>
+  </ol>
+
+  <p>O filtro por equipe, na tela de Funcionários, passa a considerar essas colunas. A equipe também aparece no campo “Equipe” da janela de edição do profissional.</p>
+
+  <h2><span class="n">4.5</span>O que os dados individuais significam</h2>
+  <p>O botão <b>Ver desempenho</b> abre a análise individual, detalhada no Capítulo 9. Em resumo, ela mostra seis indicadores no topo:</p>
+  <ul>
+    <li><b>Produção total</b> — peças processadas no período (todas as etapas), com a contagem de peças únicas quando disponível.</li>
+    <li><b>Horas trabalhadas</b> — soma dos minutos lançados, convertida em horas, com o número de registros.</li>
+    <li><b>Eficiência média</b> — o indicador de Tempo Fábrica, com a eficiência de ficha ao lado para comparação.</li>
+    <li><b>Tempo médio por peça</b> — tempo realmente gasto por peça.</li>
+    <li><b>Tempo Fábrica médio</b> — o tempo esperado por peça, com o tempo padrão da etapa ao lado.</li>
+    <li><b>OPs trabalhadas</b> — quantas OPs, etapas e dias o profissional tocou no período.</li>
+  </ul>
+
+  <div class="tip">
+    <span class="label">Como usar na prática</span>
+    <p>Compare sempre <b>tempo médio por peça</b> com <b>Tempo Fábrica médio</b>: a diferença entre eles é o ganho ou a perda de ritmo. Eficiência sozinha não conta a história — um profissional pode ter eficiência alta produzindo pouco, se o tempo lançado for curto.</p>
+  </div>
+
+  <h2><span class="n">4.6</span>Faltas e ausências</h2>
+  <p>As ausências são registradas na própria tela de apontamento, no botão <b>Ausência</b> ao lado do nome do profissional. Existem dois tipos: <b>dia inteiro</b> e <b>parcial</b>, com um ou mais períodos e observação livre. O sistema bloqueia o lançamento de produção nos horários de ausência e desconta o tempo correspondente do dia.</p>
+  <p>A consulta de faltas do período fica disponível no servidor e é carregada junto com o apontamento, para que a tela já abra com as ausências registradas.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Lista de ativos · cadastro com foto · edição completa · equipes em kanban · análise individual · ausências registradas no apontamento. Todos <span class="st st-ok">disponíveis</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 5 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 05</div>
+    <h1>Gestão de ordens de produção</h1>
+    <p class="dek">Como cadastrar uma OP em três etapas, montar a sequência produtiva, importar por planilha ou PDF, duplicar e acompanhar o ciclo de status.</p>
+  </div>
+
+  <p class="lead">A ordem de produção é o documento que amarra cliente, peça, quantidade, prazo, etapas e metas. Tudo o que a fábrica aponta depois é registrado “dentro” de uma OP.</p>
+
+  <h2><span class="n">5.1</span>Onde ficam as OPs</h2>
+  <p>Há três portas de entrada para as ordens de produção:</p>
+  <table class="compact">
+    <thead><tr><th style="width:46mm">Tela</th><th>Para que serve</th></tr></thead>
+    <tbody>
+      <tr><td><b>Adicionar OP</b> (<span class="kbd">/adicionar-peca</span>)</td><td>Cadastro de uma nova OP, com etapas e tempos.</td></tr>
+      <tr><td><b>Produção geral</b> (<span class="kbd">/Producao</span>)</td><td>Quadro por situação, com arrastar e soltar para mudar o status.</td></tr>
+      <tr><td><b>Relatórios</b> (<span class="kbd">/relatorios</span>)</td><td>Lista tabular com filtros, PDF, detalhamento, duplicação e exclusão.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">5.2</span>Cadastro em três etapas</h2>
+  <p>O cadastro foi desenhado como um assistente. No topo, uma trilha mostra em que etapa você está; ao final, um resumo confirma os dados antes de gravar.</p>
+
+  <figure>
+    <img src="img/13-adicionar-op.png" alt="Primeira etapa do cadastro de OP">
+    <figcaption><b>Captura real 6 — Adicionar OP, etapa 1.</b> A trilha no topo mostra as três etapas do assistente. À direita, os atalhos <i>Cadastrar por planilha</i> e <i>Cadastrar OP por PDF</i>; abaixo, os dados do pedido.</figcaption>
+  </figure>
+
+  <h3>Etapa 1 — Informações Básicas</h3>
+  <table>
+    <thead><tr><th style="width:44mm">Campo</th><th>O que informar</th><th style="width:48mm">Efeito</th></tr></thead>
+    <tbody>
+      <tr><td><b>Descrição da peça</b></td><td>Nome que identifica a OP na fábrica.</td><td>Aparece em todas as listas, no apontamento e nos relatórios.</td></tr>
+      <tr><td><b>Quantidade</b></td><td>Total de peças do pedido.</td><td>Vira a quantidade-meta de cada etapa da OP.</td></tr>
+      <tr><td><b>Valor da peça (R$)</b></td><td>Valor unitário combinado.</td><td>Informativo e financeiro; não entra no cálculo de eficiência.</td></tr>
+      <tr><td><b>Data de entrega</b></td><td>Prazo do pedido.</td><td>Exibido no detalhe da OP e nas estatísticas.</td></tr>
+      <tr><td><b>Pedido por</b></td><td>Cliente ou origem do pedido.</td><td>Exibido no cabeçalho das estatísticas da OP.</td></tr>
+      <tr><td><b>Tempo padrão (min)</b></td><td>Tempo padrão total da peça, se conhecido.</td><td>Referência da peça; também usado em telas de produção.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Nesta mesma etapa ficam dois atalhos importantes: <b>Cadastrar por planilha</b> e <b>Cadastrar OP por PDF</b> (itens 5.4 e 5.5).</p>
+
+  <h3>Etapa 2 — Processo de Produção</h3>
+  <p>As etapas cadastradas na fábrica aparecem como “chips”. Clicando em uma etapa, ela é adicionada à linha de produção; arrastando os blocos, você define a ordem real do fluxo. O botão de remover retira a etapa da OP sem apagá-la do cadastro.</p>
+  <p>Abaixo da linha de produção, um gráfico compara o tempo padrão da peça com a soma dos tempos das etapas escolhidas — é o primeiro alerta de ficha incoerente.</p>
+
+  <h3>Etapa 3 — Revisão e Cadastro</h3>
+  <p>O resumo mostra todos os dados digitados e, principalmente, <b>profissionais indicados por etapa</b>: para cada etapa da OP, o sistema sugere o profissional com melhor eficiência naquela etapa, com o percentual ao lado. É uma recomendação, não uma alocação — a alocação real acontece no apontamento.</p>
+  <p>O botão <b>Cadastrar Peça</b> grava a OP. A partir daí ela aparece no quadro de produção e no apontamento.</p>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4b7d63"/></marker></defs>
+        <rect width="760" height="250" fill="#f6faf7"/>
+        <g>
+          <rect x="24" y="70" width="120" height="56" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="84" y="94" font-size="11" font-weight="bold" fill="#0d3927" text-anchor="middle">Etapa 1</text>
+          <text x="84" y="110" font-size="9" fill="#5b6f64" text-anchor="middle">dados do pedido</text>
+        </g>
+        <g>
+          <rect x="184" y="70" width="140" height="56" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="254" y="94" font-size="11" font-weight="bold" fill="#0d3927" text-anchor="middle">Etapa 2</text>
+          <text x="254" y="110" font-size="9" fill="#5b6f64" text-anchor="middle">sequência de etapas</text>
+        </g>
+        <g>
+          <rect x="364" y="70" width="130" height="56" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="429" y="94" font-size="11" font-weight="bold" fill="#0d3927" text-anchor="middle">Etapa 3</text>
+          <text x="429" y="110" font-size="9" fill="#5b6f64" text-anchor="middle">revisão e cadastro</text>
+        </g>
+        <g>
+          <rect x="534" y="56" width="200" height="84" rx="4" fill="#0d3927"/>
+          <text x="634" y="82" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">OP criada</text>
+          <text x="634" y="100" font-size="9" fill="#cfe6d8" text-anchor="middle">disponível no apontamento</text>
+          <text x="634" y="116" font-size="9" fill="#cfe6d8" text-anchor="middle">e no quadro de produção</text>
+        </g>
+        <g stroke="#4b7d63" stroke-width="1.3" fill="none" marker-end="url(#ar2)">
+          <path d="M148 98 L178 98"/><path d="M328 98 L358 98"/><path d="M498 98 L528 98"/>
+        </g>
+        <g font-size="9.5" fill="#164B33">
+          <text x="24" y="160">Atalhos da etapa 1:</text>
+          <text x="24" y="178">• Cadastrar por planilha (.xlsx)</text>
+          <text x="24" y="194">• Cadastrar OP por PDF (até 8 MB)</text>
+          <text x="24" y="210">• Preenchimento manual</text>
+        </g>
+        <g font-size="9.5" fill="#164B33">
+          <text x="360" y="160">Regras aplicadas ao gravar:</text>
+          <text x="360" y="178">• cada etapa da OP recebe a quantidade-meta do pedido</text>
+          <text x="360" y="194">• etapas citadas mas não cadastradas são criadas na hora</text>
+          <text x="360" y="210">• a OP nasce como “não iniciada”</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 3 — Fluxo de cadastro da OP.</b> O assistente conduz do pedido à sequência produtiva e ao resumo; a gravação cria a OP e seus vínculos de etapa.</figcaption>
+  </figure>
+
+  <h2><span class="n">5.3</span>Ciclo de status da OP</h2>
+  <p>Uma OP percorre quatro situações, todas visíveis no quadro <b>Produção geral</b>:</p>
+
+  <table>
+    <thead><tr><th style="width:42mm">Status</th><th>Significado</th><th>Como chega lá</th></tr></thead>
+    <tbody>
+      <tr><td><b>Não iniciadas</b></td><td>Cadastrada, sem apontamento relevante.</td><td>É o estado inicial de toda OP nova.</td></tr>
+      <tr><td><b>Em andamento</b></td><td>Já tem produção registrada.</td><td>Ao lançar produção ou arrastar o cartão no quadro.</td></tr>
+      <tr><td><b>Aguardando coleta</b></td><td>Produção encerrada, aguardando retirada pelo cliente.</td><td>Arrastando o cartão ou alterando o status.</td></tr>
+      <tr><td><b>Concluídas</b></td><td>Pedido finalizado.</td><td>Manual, ou automaticamente quando a produção da etapa final atinge 98% da quantidade.</td></tr>
+    </tbody>
+  </table>
+
+  <p>O quadro mostra, em cada coluna, o número de OPs e o total de peças. Na coluna de concluídas, apenas as seis últimas são exibidas, com um aviso de quantas ficaram de fora — para não estourar a tela.</p>
+  <p>Existe também uma rotina automática no servidor, executada nos dias úteis ao fim do expediente, que conclui as OPs cuja produção na etapa final já atingiu o limiar e limpa notificações antigas.</p>
+
+  <div class="tip">
+    <span class="label">Arrastar muda o status</span>
+    <p>Arrastar um cartão entre colunas é a forma mais rápida de corrigir a situação de uma OP. Se a mudança for indevida, arraste de volta — o sistema grava o novo status imediatamente.</p>
+  </div>
+
+  <figure>
+    <img src="img/14-producao-geral.png" alt="Quadro de produção por status">
+    <figcaption><b>Captura real 7 — Produção geral.</b> Cada coluna é uma situação da OP, com total de peças e de ordens. Arrastar um cartão entre colunas muda o status.</figcaption>
+  </figure>
+
+  <h2><span class="n">5.4</span>Importação por planilha</h2>
+  <p>No topo da primeira etapa do cadastro, o botão <b>Cadastrar por planilha</b> abre uma janela para envio de arquivo <b>.xlsx</b>. O processamento acontece no servidor e cria, de uma vez: a OP, as etapas (reaproveitando as existentes quando nome e tempo coincidem) e os tempos de referência dos profissionais citados.</p>
+
+  <h4>Layout esperado</h4>
+  <p>A planilha é lida em duas partes:</p>
+  <ul>
+    <li><b>Dados da peça:</b> a primeira linha em que a coluna A tem descrição e as colunas B e C têm número é tratada como <b>descrição</b>, <b>quantidade</b> e <b>valor</b>. A coluna D, se preenchida, é o <b>tempo padrão da peça</b>.</li>
+    <li><b>Etapas:</b> o sistema procura a linha de cabeçalho com os títulos <span class="kbd">descricao_etapa</span> e <span class="kbd">tempo_padrao</span>. A partir dela, cada linha com descrição preenchida vira uma etapa da OP.</li>
+    <li><b>Colunas opcionais:</b> <span class="kbd">funcionario</span> e <span class="kbd">tempo_funcionario</span> criam (ou atualizam) o tempo de referência daquele profissional naquela etapa.</li>
+  </ul>
+
+  <h4>O que a importação devolve</h4>
+  <p>Ao final, a tela informa a peça criada, quantas etapas foram criadas e quantas reaproveitadas, o tempo total das etapas, o tempo padrão da peça e quantos tempos de referência foram criados, reaproveitados ou atualizados.</p>
+
+  <div class="warn">
+    <span class="label">Limitações reais da importação por planilha</span>
+    <p>• A OP é criada <b>imediatamente</b>, sem tela de conferência — confira a planilha antes de enviar.<br>
+    • A data do pedido é gravada como a data do envio.<br>
+    • O profissional é identificado pelo <b>primeiro nome</b>. Se houver dois “Ana” na fábrica, a importação avisa que o nome é ambíguo e pede o nome completo na planilha.<br>
+    • Nomes não encontrados geram aviso e <b>não</b> criam tempo de referência.<br>
+    • Etapas existentes só são reaproveitadas quando a descrição (sem acentos e sem o tempo entre parênteses) e o tempo padrão coincidem.</p>
+  </div>
+
+  <h2><span class="n">5.5</span>Importação de OP por PDF</h2>
+  <p>O botão <b>Cadastrar OP por PDF</b> abre uma janela própria. O arquivo deve ter até <b>8 MB</b>. O servidor extrai o texto do documento e procura os dados por rótulos comuns em ordens de produção.</p>
+
+  <ol class="steps">
+    <li>Clique em <b>Cadastrar OP por PDF</b> e escolha o arquivo no computador, celular ou tablet.</li>
+    <li>Clique em <b>Processar PDF</b>. O sistema mostra “Extraindo dados...”.</li>
+    <li>Confira os campos preenchidos: descrição, quantidade, valor, data de entrega, pedido por, tempo padrão e observações. Campos que não foram encontrados aparecem com a etiqueta <b>“não identificado”</b>.</li>
+    <li>Revise as <b>etapas identificadas no documento</b>. É possível remover uma etapa pelo “x”. Etapas citadas que não existem no cadastro aparecem em um aviso separado.</li>
+    <li>Clique em <b>Usar dados extraídos</b>. Os dados passam para o formulário do cadastro, na etapa 1.</li>
+    <li>Siga para a etapa 2 e confirme a sequência de etapas; depois revise e clique em <b>Cadastrar Peça</b>.</li>
+  </ol>
+
+  <div class="note">
+    <span class="label">Importante: o PDF não cria a OP sozinho</span>
+    <p>A importação por PDF é uma <b>leitura assistida</b>. O documento é analisado e os campos são sugeridos para conferência; a OP só existe depois de você concluir o cadastro. Isso evita que um PDF mal lido gere uma ordem errada.</p>
+    <p>PDFs que são apenas imagem (documento digitalizado sem texto) não podem ser lidos: o sistema avisa que não encontrou texto suficiente. Nesse caso, digite os dados manualmente.</p>
+  </div>
+
+  <h2><span class="n">5.6</span>Duplicar, detalhar e excluir</h2>
+  <p>Na tela <b>Relatórios</b>, cada OP tem um menu de três pontos com três ações:</p>
+  <table class="compact">
+    <thead><tr><th style="width:34mm">Ação</th><th>O que acontece</th></tr></thead>
+    <tbody>
+      <tr><td><b>Detalhar</b></td><td>Abre as estatísticas da OP (Capítulo 9): progresso, eficiência por profissional, etapas e tempos.</td></tr>
+      <tr><td><b>Duplicar</b></td><td>Pede um novo nome e a nova quantidade; copia valor, prazo, tempo padrão e todas as etapas da OP original. A cópia nasce como “não iniciada”.</td></tr>
+      <tr><td><b>Excluir</b></td><td>Pede confirmação e remove a OP.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="warn">
+    <span class="label">Cuidado ao excluir</span>
+    <p>A exclusão remove a OP da operação. Produções já lançadas ficam órfãs de uma OP válida e podem distorcer relatórios. Exclua apenas ordens criadas por engano. Para pedidos cancelados, o mais seguro é mudar o status, não apagar.</p>
+  </div>
+
+  <h2><span class="n">5.7</span>Boas práticas de cadastro</h2>
+  <ul>
+    <li><b>Uma OP por pedido.</b> Não misture clientes ou modelos na mesma ordem: o rastreamento por etapa perde sentido.</li>
+    <li><b>Nomeie etapas com o verbo da operação</b> (“Pregar bolso”, “Fechar lateral”), não com o nome da máquina.</li>
+    <li><b>Ordem das etapas é a ordem real da célula.</b> O sistema usa essa ordem para definir a etapa final quando há mais de uma candidata.</li>
+    <li><b>Tempo padrão em minutos por peça</b>, com vírgula ou ponto — o sistema aceita os dois na importação.</li>
+    <li><b>Cadastre o prazo</b>; ele é o dado que transforma o painel em ferramenta de cobrança.</li>
+  </ul>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Cadastro em 3 etapas <span class="st st-ok">disponível</span> · importação por planilha <span class="st st-ok">disponível</span> · importação por PDF com conferência <span class="st st-ok">disponível</span> · duplicação <span class="st st-ok">disponível</span> · exclusão <span class="st st-ok">disponível</span> · conclusão automática em 98% <span class="st st-ok">disponível</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 6 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 06</div>
+    <h1>Apontamento diário de produção</h1>
+    <p class="dek">A tela onde o dado nasce: grade por hora, por profissional e por etapa, com salvamento automático, ausências e funcionamento offline.</p>
+  </div>
+
+  <p class="lead">O apontamento é o coração operacional do Linha Tex. É nesta tela que a fábrica transforma o que aconteceu no chão de produção em números que o sistema consegue medir. Tudo o que aparece no Dashboard, nos relatórios e na análise individual vem daqui.</p>
+
+  <h2><span class="n">6.1</span>A tela Registrar Prod.</h2>
+  <p>O item <b>Registrar Prod.</b> (endereço <span class="kbd">/producao-funcionarios</span>) abre em duas áreas:</p>
+  <ul>
+    <li><b>À esquerda, a Configuração do Dia:</b> a data de referência, as OPs que serão trabalhadas, a meta de cada uma e o progresso do dia.</li>
+    <li><b>À direita, a grade de apontamento:</b> uma linha por profissional (e por etapa, quando o profissional atua em mais de uma), uma coluna por hora do expediente.</li>
+  </ul>
+
+  <div class="note">
+    <span class="label">A data de referência é o dia do apontamento</span>
+    <p>A tela sempre trabalha com um dia. O seletor de data no topo define qual dia está sendo lançado, e essa escolha fica guardada no navegador — ao reabrir a tela, você volta para o mesmo dia. Se a produção for de ontem, mude a data <b>antes</b> de lançar.</p>
+  </div>
+
+  <h2><span class="n">6.2</span>Configuração do Dia</h2>
+  <p>Antes de lançar, a fábrica precisa dizer <i>o que</i> está sendo produzido naquele dia.</p>
+  <ol class="steps">
+    <li><b>Escolha a data</b> do apontamento no topo da tela.</li>
+    <li><b>Selecione as OPs do dia</b> na lista da esquerda. Cada OP marcada passa a aparecer nas opções de lançamento da grade.</li>
+    <li><b>Defina a meta do dia</b> de cada OP — quanto se espera produzir hoje, que costuma ser menor que a quantidade total do pedido.</li>
+    <li><b>Acompanhe a barra de progresso</b>: ela compara o que já foi apontado com a meta, OP por OP, e no total.</li>
+  </ol>
+
+  <p>A meta do dia é um dado do sistema, não um rascunho: ela é gravada no servidor e usada no painel para calcular o quanto falta. O botão <b>Adicionar meta</b> do Dashboard faz exatamente a mesma coisa, por outro caminho.</p>
+
+  <div class="warn">
+    <span class="label">Limitação conhecida da meta do dia</span>
+    <p>A meta é gravada pelo servidor sempre com a <b>data do dia em que o lançamento é feito</b>. Se você mudar a data de referência para um dia passado e definir uma meta, ela será registrada no dia atual. Para metas, use sempre a data de hoje.</p>
+  </div>
+
+  <h2><span class="n">6.3</span>Como lançar produção</h2>
+  <p>Cada célula da grade representa <b>um profissional, uma etapa da OP e uma hora do dia</b>. Nela você digita dois números:</p>
+  <table>
+    <thead><tr><th style="width:30mm">Campo</th><th>O que é</th><th style="width:60mm">Como o sistema usa</th></tr></thead>
+    <tbody>
+      <tr><td><b>Quantidade</b></td><td>Quantas peças foram feitas naquela hora.</td><td>Multiplicada pelo tempo padrão da etapa, gera o tempo padrão produzido.</td></tr>
+      <tr><td><b>Minutos</b></td><td>Quantos minutos daquela hora foram dedicados àquela etapa.</td><td>É o denominador da eficiência. A soma por hora não pode passar de 60.</td></tr>
+    </tbody>
+  </table>
+
+  <ol class="steps">
+    <li>Localize a linha do profissional e a coluna da hora.</li>
+    <li>Escolha a <b>OP</b> e a <b>etapa</b> na célula (quando o profissional tem mais de uma opção).</li>
+    <li>Digite a <b>quantidade</b> de peças.</li>
+    <li>Digite os <b>minutos</b> trabalhados naquela hora — normalmente 60.</li>
+    <li>Pressione <span class="kbd">Tab</span> ou clique fora. O valor é enviado automaticamente.</li>
+    <li>Repita para cada hora trabalhada.</li>
+  </ol>
+
+  <h3>Quando o profissional faz mais de uma coisa na mesma hora</h3>
+  <p>Se ele costurou duas etapas diferentes dentro da mesma hora, divida os minutos entre elas: 35 minutos em uma etapa e 25 na outra, por exemplo. A soma continua sendo 60. O sistema permite abrir uma segunda linha para o mesmo profissional na mesma hora — inclusive marcada como <b>produção extra</b>, que serve apenas para identificar essa segunda linha, não para pagar hora extra.</p>
+
+  <h3>A regra dos 60 minutos</h3>
+  <p>Cada hora tem 60 minutos e o sistema não aceita mais que isso. Se você digitar 70 minutos em uma hora, o sistema redistribui proporcionalmente as minutos entre as linhas daquela hora, mantendo o total em 60, e avisa o que fez. O mesmo vale quando a soma de duas linhas ultrapassa 60.</p>
+
+  <div class="tip">
+    <span class="label">Na dúvida, preencha os minutos</span>
+    <p>Quantidade sem minutos gera eficiência distorcida. Se você não sabe exatamente quanto tempo levou, use 60 para uma hora cheia e proporcione nas horas parciais. É melhor um número aproximado e coerente do que uma célula vazia.</p>
+  </div>
+
+  <figure>
+    <img src="img/11-apontamento.png" alt="Tela de apontamento com a grade por hora preenchida">
+    <figcaption><b>Captura real 8 — Registrar Prod. com a grade do dia.</b> No topo, o indicador <i>Online</i>, a data de referência e as exportações. A Configuração do Dia mostra a OP e a meta; abaixo, as faixas de horário e a grade por funcionário, com quantidade, minutos, eficiência de cada hora e eficiência do dia.</figcaption>
+  </figure>
+
+  <h3>Como ler a grade depois de lançada</h3>
+  <p>Cada célula preenchida mostra três informações: a <b>quantidade</b>, os <b>minutos</b> e a <b>eficiência daquela hora</b>. Ao lado da linha, o sistema soma o dia do profissional — peças, horas e a eficiência do dia. Na Captura real 8, por exemplo, o primeiro profissional lançou 10 peças às 08:00 e 30 peças às 09:00, com 60 minutos em cada hora, em uma etapa de tempo de referência 0,31 min. O cálculo da primeira hora é 10 × 0,31 = 3,1 minutos de tempo padrão contra 60 minutos trabalhados, ou seja, 5,2%. No dia, 40 peças em 2 horas resultam em 10,3%.</p>
+  <p>Esse número baixo não significa necessariamente baixo rendimento: significa que a etapa tem tempo padrão muito curto para uma hora inteira de trabalho, ou que a pessoa produziu pouco naquela hora. A leitura correta é sempre <b>quantidade × tempo padrão</b> contra <b>minutos lançados</b>. Se a etapa realmente leva 0,31 min por peça, uma hora cheia deveria render cerca de 193 peças — e é isso que o painel vai cobrar.</p>
+
+  <h2><span class="n">6.4</span>Salvamento automático</h2>
+  <p>Não existe botão “Salvar” na grade — e isso é intencional. Cada célula preenchida é enviada ao servidor por uma conexão permanente (WebSocket), com um atraso de meio segundo para agrupar digitações rápidas. Depois do envio, o sistema aguarda a confirmação do servidor por até 8 segundos.</p>
+
+  <p>No topo da grade, um indicador mostra a situação da conexão:</p>
+  <ul>
+    <li><b>Online</b> — conectado, lançamentos sendo gravados na hora.</li>
+    <li><b>Offline</b> — sem conexão com o servidor.</li>
+    <li><b>Pendentes</b> — quantos lançamentos estão na fila aguardando confirmação.</li>
+  </ul>
+
+  <p>Enquanto houver pendências, a tela mantém os dados em uma fila local, no próprio navegador. Ao reconectar, a fila é reenviada. Se você fechar a aba com pendências, o sistema avisa antes de sair.</p>
+
+  <div class="note">
+    <span class="label">Produção e internet instável</span>
+    <p>Como a fila fica no navegador, o apontamento continua funcionando durante quedas de conexão — mas os dados só chegam ao servidor quando a conexão volta. Se o computador for desligado com a fila cheia, os lançamentos pendentes podem ser perdidos. Confira o indicador antes de fechar.</p>
+  </div>
+
+  <h2><span class="n">6.5</span>Corrigir um lançamento</h2>
+  <p>Basta digitar por cima. O sistema reconhece que aquele profissional, aquela etapa, aquela OP e aquela hora já existem e <b>atualiza</b> o valor em vez de criar uma duplicata. Digitar <b>zero</b> na quantidade remove o lançamento daquela célula.</p>
+
+  <p>As regras de unicidade são o que garantem isso: um lançamento é identificado pela combinação de estabelecimento, data, hora, profissional, OP, etapa e tipo de produção. Por isso, nunca existem duas linhas iguais para o mesmo minuto do dia.</p>
+
+  <h2><span class="n">6.6</span>Ausências e faltas</h2>
+  <p>Ao lado do nome do profissional há o botão <b>Ausência</b>. Ele abre uma janela para registrar que a pessoa não trabalhou — no dia inteiro ou em apenas parte dele.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:40mm">Tipo</th><th>Como preencher</th><th>Efeito</th></tr></thead>
+    <tbody>
+      <tr><td><b>Dia inteiro</b></td><td>Escolha a data e marque a opção.</td><td>O dia é desconsiderado no cálculo de tempo disponível do profissional.</td></tr>
+      <tr><td><b>Parcial</b></td><td>Informe um ou mais períodos (início e fim).</td><td>O tempo do período é descontado e o lançamento naqueles horários é bloqueado.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Cada ausência aceita uma observação (atestado, folga, atraso). As ausências do dia e do período são carregadas junto com o apontamento, de modo que a tela já abre com o histórico marcado.</p>
+
+  <h2><span class="n">6.7</span>Detalhes, exportação e lembretes</h2>
+  <p>Cada linha da grade tem um botão de <b>detalhes</b>, que abre um painel com o resumo do profissional no dia: minutos lançados, peças por etapa, eficiência e a linha do tempo das horas. É útil para conferir antes de fechar o dia.</p>
+  <p>No topo da tela, dois botões exportam o apontamento: <b>PDF</b>, para impressão e arquivo, e <b>Excel</b>, para conferência em planilha.</p>
+  <p>O sistema também exibe lembretes de lançamento: quando o período da manhã ou da tarde termina e ainda há horas sem produção registrada, aparece um aviso para lembrar o apontador. É um apoio operacional, não um bloqueio.</p>
+
+  <div class="pb"></div>
+  <figure class="fig-break">
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <defs><marker id="ar3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4b7d63"/></marker></defs>
+        <rect width="760" height="300" fill="#f6faf7"/>
+        <!-- timeline -->
+        <line x1="40" y1="60" x2="720" y2="60" stroke="#c9ded2" stroke-width="1.5"/>
+        <g font-size="9" fill="#5b6f64" text-anchor="middle">
+          <text x="60" y="48">07h</text><text x="160" y="48">09h</text><text x="260" y="48">11h</text>
+          <text x="360" y="48">13h</text><text x="460" y="48">15h</text><text x="560" y="48">17h</text><text x="660" y="48">19h</text>
+        </g>
+        <g fill="#dfe8e2">
+          <rect x="45" y="54" width="195" height="12" rx="2"/>
+          <rect x="255" y="54" width="195" height="12" rx="2"/>
+          <rect x="465" y="54" width="195" height="12" rx="2"/>
+        </g>
+        <text x="40" y="90" font-size="10" font-weight="bold" fill="#0d3927">Grade do dia</text>
+
+        <!-- rows -->
+        <g font-size="9.5" fill="#1c2b23">
+          <text x="40" y="122">Ana · Fechar lateral</text>
+          <text x="40" y="152">Ana · Pregar bolso</text>
+          <text x="40" y="182">Rafael · Revisão Final</text>
+        </g>
+        <g fill="#e8f2ec" stroke="#cfe0d6">
+          <rect x="220" y="108" width="44" height="20"/><rect x="266" y="108" width="44" height="20"/><rect x="312" y="108" width="44" height="20"/>
+          <rect x="220" y="138" width="44" height="20"/>
+          <rect x="312" y="168" width="44" height="20"/><rect x="358" y="168" width="44" height="20"/>
+        </g>
+        <g font-size="8" fill="#0d3927" text-anchor="middle">
+          <text x="242" y="122">60/60</text><text x="288" y="122">60/60</text><text x="334" y="122">45/60</text>
+          <text x="242" y="152">15/60</text>
+          <text x="334" y="182">60/60</text><text x="380" y="182">60/60</text>
+        </g>
+
+        <!-- side panel -->
+        <rect x="470" y="104" width="250" height="96" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="486" y="126" font-size="10" font-weight="bold" fill="#0d3927">Cálculo da hora</text>
+        <text x="486" y="146" font-size="9" fill="#164B33">peças × tempo padrão = tempo produzido</text>
+        <text x="486" y="162" font-size="9" fill="#164B33">tempo produzido ÷ minutos = eficiência</text>
+        <text x="486" y="182" font-size="9" fill="#7a5b12">soma de minutos na hora ≤ 60</text>
+
+        <!-- save flow -->
+        <g>
+          <rect x="40" y="228" width="150" height="44" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="115" y="248" font-size="9.5" font-weight="bold" fill="#0d3927" text-anchor="middle">Célula preenchida</text>
+          <text x="115" y="263" font-size="8.5" fill="#5b6f64" text-anchor="middle">atraso de 0,5 s</text>
+        </g>
+        <g>
+          <rect x="230" y="228" width="170" height="44" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="315" y="248" font-size="9.5" font-weight="bold" fill="#0d3927" text-anchor="middle">Envio por conexão</text>
+          <text x="315" y="263" font-size="8.5" fill="#5b6f64" text-anchor="middle">confirmação em até 8 s</text>
+        </g>
+        <g>
+          <rect x="440" y="228" width="140" height="44" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="510" y="248" font-size="9.5" font-weight="bold" fill="#0d3927" text-anchor="middle">Gravado</text>
+          <text x="510" y="263" font-size="8.5" fill="#5b6f64" text-anchor="middle">painel atualizado</text>
+        </g>
+        <g>
+          <rect x="620" y="228" width="100" height="44" rx="4" fill="#fdf6e3" stroke="#e8d9a8"/>
+          <text x="670" y="248" font-size="9" font-weight="bold" fill="#7a5b12" text-anchor="middle">Offline</text>
+          <text x="670" y="263" font-size="8" fill="#7a5b12" text-anchor="middle">fila local</text>
+        </g>
+        <g stroke="#4b7d63" stroke-width="1.2" fill="none" marker-end="url(#ar3)">
+          <path d="M194 250 L226 250"/><path d="M404 250 L436 250"/>
+        </g>
+        <path d="M620 250 L606 250" stroke="#c9a227" stroke-width="1.2" fill="none" stroke-dasharray="3 3"/>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 4 — Ciclo do apontamento.</b> O lançamento nasce na célula, é agrupado por meio segundo, enviado pela conexão permanente e confirmado pelo servidor; sem conexão, fica na fila local até reconectar.</figcaption>
+  </figure>
+
+  <h2><span class="n">6.8</span>Erros comuns e como resolver</h2>
+  <table>
+    <thead><tr><th style="width:58mm">Sintoma</th><th>Causa provável e solução</th></tr></thead>
+    <tbody>
+      <tr><td>O valor “volta” para o anterior</td><td>O servidor recusou o envio. Confira o indicador de conexão, aguarde reconectar e lance de novo.</td></tr>
+      <tr><td>A célula não aceita a OP</td><td>A OP não está marcada na Configuração do Dia. Marque-a na lista da esquerda.</td></tr>
+      <tr><td>Minutos somem e viram 60</td><td>Você passou do limite da hora. O sistema redistribuiu; confira as linhas daquela hora.</td></tr>
+      <tr><td>A produção aparece no dia errado</td><td>A data de referência estava diferente da data real. Corrija a data e lance novamente; o lançamento antigo precisa ser zerado.</td></tr>
+      <tr><td>Profissional não aparece na grade</td><td>Ele não está ativo ou está em outra equipe/filtro. Confira o cadastro em Funcionários.</td></tr>
+      <tr><td>“Pendentes” não diminui</td><td>Sem conexão com o servidor. Verifique a internet; a fila é reenviada automaticamente.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Grade por hora <span class="st st-ok">disponível</span> · salvamento automático <span class="st st-ok">disponível</span> · regra de 60 min <span class="st st-ok">disponível</span> · ausências <span class="st st-ok">disponível</span> · exportação PDF/Excel <span class="st st-ok">disponível</span> · fila offline <span class="st st-ok">disponível</span> · meta do dia sempre no dia atual <span class="st st-partial">parcial</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 7 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 07</div>
+    <h1>Dashboard e indicadores</h1>
+    <p class="dek">Como ler o painel do dia: eficiência oficial e de ficha, ranking, peça do dia, detalhe por OP, metas e tempo improdutivo.</p>
+  </div>
+
+  <h2><span class="n">7.1</span>O que o painel responde</h2>
+  <p>O Dashboard é o primeiro item do menu e a tela que o gestor deve abrir no início e no fim do dia. Ele responde a quatro perguntas:</p>
+  <ul>
+    <li><b>Estamos rendendo o esperado?</b> — eficiência geral do dia.</li>
+    <li><b>Quem está puxando e quem está travando?</b> — ranking e detalhe por profissional.</li>
+    <li><b>Qual OP está atrasada?</b> — detalhe por OP com progresso e eficiência.</li>
+    <li><b>O que aconteceu de anormal?</b> — notificações, tempo improdutivo e insights automáticos.</li>
+  </ul>
+
+  <p>O painel é montado com quatro blocos: os cartões de indicadores, o acompanhamento de produção do dia, os gráficos de intercorrências e o painel lateral de detalhes. No topo ficam os botões <b>Exportar PDF</b>, <b>Abrir slides</b>, <b>Adicionar meta</b> e <b>Tempo improdutivo</b>.</p>
+
+  <figure>
+    <img src="img/10-dashboard.png" alt="Dashboard do Linha Tex com indicadores do dia">
+    <figcaption><b>Captura real 9 — Dashboard.</b> Indicadores de Produção com a data de referência destacada e as quatro ações do topo: <i>Exportar PDF</i>, <i>Abrir slides</i>, <i>Adicionar meta</i> e <i>Tempo improdutivo</i>.</figcaption>
+  </figure>
+
+  <h2><span class="n">7.2</span>Eficiência Geral: a fórmula oficial</h2>
+  <p>Existe uma única fórmula de eficiência no Linha Tex, aplicada no painel, nos relatórios e na análise individual:</p>
+
+  <div class="formula">
+    <div class="fx">Eficiência (%) = <span class="frac"><span class="num">Σ (quantidade × tempo padrão da etapa)</span><span class="den">tempo trabalhado (minutos)</span></span> × 100</div>
+    <p class="fx-note">O numerador é o <b>tempo padrão produzido</b>: quanto a fábrica deveria ter levado para fazer aquelas peças. O denominador é o <b>tempo realmente trabalhado</b>: a soma dos minutos lançados no período.</p>
+  </div>
+
+  <p>Exemplo prático: uma profissional produziu 50 peças de uma etapa com tempo padrão de 2 minutos, em 120 minutos lançados.</p>
+  <ul>
+    <li>Tempo padrão produzido: 50 × 2 = <b>100 minutos</b>.</li>
+    <li>Eficiência: 100 ÷ 120 × 100 = <b>83,3%</b>.</li>
+  </ul>
+
+  <p>O resultado é arredondado para inteiro na exibição. O painel mostra também a fórmula aberta, com os números do dia, para que qualquer pessoa possa conferir a conta.</p>
+
+  <div class="note">
+    <span class="label">Eficiência acima de 100% é normal</span>
+    <p>Se o tempo padrão foi cadastrado com folga, ou se o profissional é muito rápido, a eficiência passa de 100%. Isso não é erro: significa que a fábrica produz mais rápido do que a ficha prevê. Se o indicador vive muito acima de 100%, o tempo padrão provavelmente está inflado — e a meta perde o sentido.</p>
+  </div>
+
+  <h2><span class="n">7.3</span>Ficha e Referência: dois jeitos de comparar</h2>
+  <p>O painel apresenta três leituras de eficiência, e a diferença entre elas é a origem do tempo padrão:</p>
+
+  <table>
+    <thead><tr><th style="width:36mm">Indicador</th><th>Tempo padrão usado</th><th>Para que serve</th></tr></thead>
+    <tbody>
+      <tr><td><b>Eficiência Geral</b></td><td>O tempo oficial da etapa (com prioridade para o tempo específico daquela OP, quando existe).</td><td>É o número “oficial” da fábrica: compara com a ficha técnica do produto.</td></tr>
+      <tr><td><b>Eficiência Ficha</b></td><td>O tempo padrão da etapa, sem considerar tempos específicos da OP.</td><td>Mostra a aderência ao cadastro base; útil para auditar a ficha.</td></tr>
+      <tr><td><b>Eficiência Referência</b></td><td>O tempo de referência do <b>próprio profissional</b> naquela etapa (cronoanálise).</td><td>Compara o rendimento real com o tempo que aquela pessoa costuma levar. Só aparece no modo “fábrica”.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Quando não há tempo de referência do profissional, o sistema usa o tempo oficial como reserva — e sinaliza isso no detalhe. Quando não há tempo algum cadastrado, a produção entra no volume, mas não gera eficiência; é o caso mais comum de “eficiência baixa sem motivo aparente”.</p>
+
+  <h2><span class="n">7.4</span>Os cartões do dia</h2>
+  <p>A fileira superior do painel resume o dia:</p>
+  <table class="compact">
+    <thead><tr><th style="width:46mm">Cartão</th><th>O que mostra</th></tr></thead>
+    <tbody>
+      <tr><td><b>Eficiência Geral</b></td><td>Percentual do dia com a fórmula aberta e a quantidade de profissionais considerados.</td></tr>
+      <tr><td><b>Peças entregues</b></td><td>Total apontado no dia, com a produção da etapa final destacada quando disponível.</td></tr>
+      <tr><td><b>Funcionários</b></td><td>Quantos profissionais tiveram lançamento no dia, sobre o total ativo.</td></tr>
+      <tr><td><b>Peça do dia</b></td><td>A OP com maior volume produzido no dia, com progresso em relação à meta.</td></tr>
+      <tr><td><b>Insights</b></td><td>Frases geradas a partir dos próprios números — melhor etapa, pior etapa, destaque individual, comparação com a média.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="tip">
+    <span class="label">Insights são leitura automática, não IA</span>
+    <p>Os textos de insight são montados por regras sobre os dados do dia (maior eficiência, etapa com mais tempo, profissional destaque). Eles ajudam a contar a história do dia em reunião, mas não substituem a análise. A análise escrita por inteligência artificial fica no Chatbot (Capítulo 10).</p>
+  </div>
+
+  <h2><span class="n">7.5</span>Ranking e detalhe por OP</h2>
+  <p>Abaixo dos cartões, o painel “Acompanhamento de Produção” lista os profissionais do dia com produção, minutos e eficiência, em ordem decrescente. É possível:</p>
+  <ul>
+    <li><b>Filtrar por faixa de eficiência</b> (por exemplo, abaixo de 60%, entre 60% e 80%, acima de 80%).</li>
+    <li><b>Filtrar por OP</b> para ver apenas quem trabalhou naquela ordem.</li>
+    <li><b>Ordenar</b> por produção, eficiência ou nome.</li>
+    <li><b>Abrir o detalhe</b> de uma OP, com a produção por etapa e os tempos de cada profissional.</li>
+  </ul>
+
+  <p>Quando o estabelecimento está no modo “fábrica”, aparecem também colunas de eficiência de referência, a diferença entre real e referência e a ordenação por esse critério.</p>
+
+  <h2><span class="n">7.6</span>Meta do dia e tempo improdutivo</h2>
+  <h3>Adicionar meta</h3>
+  <p>O botão <b>Adicionar meta</b> abre uma janela para escolher a OP e informar a quantidade esperada para o dia. A meta aparece na Configuração do Dia do apontamento e nas barras de progresso do painel.</p>
+
+  <h3>Tempo improdutivo</h3>
+  <p>O botão <b>Tempo improdutivo</b> registra paradas que consomem jornada sem gerar peça: falta de material, manutenção, troca de agulha, reunião, limpeza. A janela pede o motivo, o setor, o período e, se quiser, uma observação. O tempo registrado é descontado do tempo disponível e aparece nos gráficos de intercorrências.</p>
+
+  <div class="note">
+    <span class="label">Por que registrar paradas</span>
+    <p>Sem o registro de paradas, a eficiência baixa parece problema de ritmo. Com o registro, ela vira explicação: “a célula parou 90 minutos por falta de tecido”. É a diferença entre cobrar a pessoa e resolver o processo.</p>
+  </div>
+
+  <h2><span class="n">7.7</span>Notificações</h2>
+  <p>O sino no rodapé do menu reúne os avisos da fábrica. As notificações são geradas pelo próprio sistema durante o apontamento — por exemplo, quando a produção do dia fica muito abaixo do esperado — e por avisos administrativos enviados pelo time Linha Tex. Cada notificação tem título, mensagem, data e indicação de leitura.</p>
+
+  <h2><span class="n">7.8</span>Exportar PDF e abrir slides</h2>
+  <ul>
+    <li><b>Exportar PDF</b> gera um documento do painel com os indicadores do dia, para imprimir ou enviar por mensagem.</li>
+    <li><b>Abrir slides</b> leva ao painel de TV (Capítulo 9), que se atualiza sozinho e alterna entre resumo, ranking, OPs e eficiência por etapa.</li>
+  </ul>
+
+  <h2><span class="n">7.9</span>Como ler o painel em cinco minutos</h2>
+  <ol class="steps">
+    <li><b>Olhe a eficiência geral.</b> Abaixo de 70% com todos os profissionais lançados: problema de ritmo, ficha ou parada não registrada.</li>
+    <li><b>Veja o ranking.</b> Procure alguém muito abaixo dos colegas na mesma etapa — pode ser dificuldade individual ou etapa mal cadastrada.</li>
+    <li><b>Abra a OP mais atrasada.</b> Compare a produção por etapa: o gargalo costuma aparecer na etapa com maior acúmulo e menor avanço.</li>
+    <li><b>Confira as notificações e as paradas.</b> Elas explicam parte do que os números mostram.</li>
+    <li><b>Feche o dia</b> conferindo se todas as horas foram lançadas — horas vazias derrubam a eficiência e escondem produção.</li>
+  </ol>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <rect width="760" height="300" fill="#f6faf7"/>
+        <!-- cards -->
+        <g>
+          <rect x="24" y="28" width="170" height="64" rx="4" fill="#0d3927"/>
+          <text x="40" y="50" font-size="8.5" fill="#a9cbb8">EFICIÊNCIA GERAL</text>
+          <text x="40" y="78" font-size="22" font-weight="bold" fill="#fff">83%</text>
+          <text x="118" y="78" font-size="8" fill="#cfe6d8">do dia</text>
+        </g>
+        <g>
+          <rect x="206" y="28" width="150" height="64" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="220" y="50" font-size="8.5" fill="#5b6f64">PEÇAS ENTREGUES</text>
+          <text x="220" y="78" font-size="22" font-weight="bold" fill="#0d3927">412</text>
+        </g>
+        <g>
+          <rect x="368" y="28" width="150" height="64" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="382" y="50" font-size="8.5" fill="#5b6f64">PROFISSIONAIS</text>
+          <text x="382" y="78" font-size="22" font-weight="bold" fill="#0d3927">14</text>
+        </g>
+        <g>
+          <rect x="530" y="28" width="206" height="64" rx="4" fill="#fff" stroke="#dfe8e2"/>
+          <text x="544" y="50" font-size="8.5" fill="#5b6f64">PEÇA DO DIA</text>
+          <text x="544" y="70" font-size="10" font-weight="bold" fill="#0d3927">Camisa Polo — OP 118</text>
+          <text x="544" y="84" font-size="8.5" fill="#5b6f64">180 de 300 peças</text>
+        </g>
+
+        <!-- ranking table -->
+        <rect x="24" y="112" width="460" height="160" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="40" y="134" font-size="10" font-weight="bold" fill="#0d3927">Acompanhamento de Produção</text>
+        <g font-size="8.5" fill="#7a8f83">
+          <text x="40" y="156">PROFISSIONAL</text><text x="220" y="156">PEÇAS</text><text x="300" y="156">MIN</text><text x="360" y="156">EFIC.</text><text x="430" y="156">FAIXA</text>
+        </g>
+        <g stroke="#eef4f0"><path d="M36 164 H472"/><path d="M36 190 H472"/><path d="M36 216 H472"/><path d="M36 242 H472"/></g>
+        <g font-size="8.5" fill="#1c2b23">
+          <text x="40" y="182">Ana Souza</text><text x="220" y="182">98</text><text x="300" y="182">240</text><text x="360" y="182">102%</text>
+          <text x="40" y="208">Rafael Lima</text><text x="220" y="208">74</text><text x="300" y="208">240</text><text x="360" y="208">77%</text>
+          <text x="40" y="234">Joana Alves</text><text x="220" y="234">51</text><text x="300" y="234">180</text><text x="360" y="234">57%</text>
+        </g>
+        <g fill="#e8f2ec"><rect x="404" y="173" width="52" height="13" rx="6"/><rect x="404" y="199" width="52" height="13" rx="6"/></g>
+        <rect x="404" y="225" width="52" height="13" rx="6" fill="#fdf0d8"/>
+        <g font-size="7.5" text-anchor="middle"><text x="430" y="183" fill="#0d3927">alta</text><text x="430" y="209" fill="#0d3927">média</text><text x="430" y="235" fill="#7a5b12">baixa</text></g>
+
+        <!-- right panel -->
+        <rect x="500" y="112" width="236" height="160" rx="4" fill="#fff" stroke="#dfe8e2"/>
+        <text x="516" y="134" font-size="10" font-weight="bold" fill="#0d3927">Ações do painel</text>
+        <g font-size="8.5" fill="#164B33">
+          <text x="516" y="156">• Exportar PDF do dia</text>
+          <text x="516" y="174">• Abrir slides (painel de TV)</text>
+          <text x="516" y="192">• Adicionar meta por OP</text>
+          <text x="516" y="210">• Registrar tempo improdutivo</text>
+          <text x="516" y="228">• Ver notificações</text>
+          <text x="516" y="246">• Detalhar OP e etapa</text>
+        </g>
+        <text x="24" y="290" font-size="8.5" fill="#4b7d63">Os cartões se atualizam a cada lançamento confirmado no apontamento.</text>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 5 — Leitura do Dashboard.</b> Cartões de indicadores, ranking do dia com faixas de eficiência e ações disponíveis no topo do painel.</figcaption>
+  </figure>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Eficiência geral <span class="st st-ok">disponível</span> · ficha e referência <span class="st st-ok">disponível</span> · ranking e filtros <span class="st st-ok">disponível</span> · metas do dia <span class="st st-ok">disponível</span> · tempo improdutivo <span class="st st-ok">disponível</span> · notificações <span class="st st-ok">disponível</span> · exportação PDF <span class="st st-ok">disponível</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 8 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 08</div>
+    <h1>Eficiência produtiva e tempos de referência</h1>
+    <p class="dek">As fórmulas que o sistema realmente usa, a hierarquia do tempo padrão, o papel da cronoanálise e como definir metas que façam sentido.</p>
+  </div>
+
+  <p class="lead">Este é o capítulo técnico do manual — mas ele foi escrito para ser entendido por quem administra a fábrica, não por programadores. Todos os números abaixo foram extraídos do código que roda no sistema.</p>
+
+  <h2><span class="n">8.1</span>Os três tempos do Linha Tex</h2>
+  <p>Antes de qualquer fórmula, é preciso separar três tempos que o sistema trata de forma diferente:</p>
+
+  <table>
+    <thead><tr><th style="width:40mm">Tempo</th><th>O que é</th><th style="width:52mm">De onde vem</th></tr></thead>
+    <tbody>
+      <tr><td><b>Tempo padrão da etapa</b></td><td>Quanto se espera gastar para fazer uma peça naquela operação.</td><td>Cadastro da etapa (Capítulo 5 e 8.2), digitado ou importado.</td></tr>
+      <tr><td><b>Tempo de referência</b></td><td>Quanto um profissional específico leva naquela etapa, medido na prática.</td><td>Cronoanálise, vínculo de funcionário à etapa, importação com colunas de funcionário.</td></tr>
+      <tr><td><b>Tempo trabalhado</b></td><td>Quantos minutos foram efetivamente lançados na produção.</td><td>Apontamento diário (coluna de minutos).</td></tr>
+    </tbody>
+  </table>
+
+  <p>O tempo padrão e o tempo de referência são <i>padrões</i>: dizem quanto “deveria” levar. O tempo trabalhado é <i>real</i>: diz quanto levou. Eficiência é a relação entre eles.</p>
+
+  <h2><span class="n">8.2</span>Qual tempo o sistema escolhe: a hierarquia do SAM</h2>
+  <p>Chamamos de <b>SAM</b> o tempo usado para valorar uma peça produzida. Como pode haver mais de um tempo cadastrado para a mesma etapa, o sistema resolve o conflito em camadas:</p>
+
+  <div class="formula">
+    <div class="fx" style="font-size:11pt">SAM = <b>1º</b> referência do profissional para aquela OP e etapa<br>
+      <b>2º</b> referência do profissional para aquela etapa (qualquer OP)<br>
+      <b>3º</b> tempo padrão da etapa</div>
+    <p class="fx-note">Se nenhum dos três existir, o lançamento é contabilizado em quantidade, mas com tempo zero — e não gera eficiência. O sistema nunca “inventa” um tempo.</p>
+  </div>
+
+  <h3>A referência é escolhida pela data da produção</h3>
+  <p>Quando há várias medições do mesmo profissional na mesma etapa, vale a mais adequada à data do lançamento, nesta ordem:</p>
+  <ol class="steps">
+    <li>Uma referência medida <b>exatamente naquele dia</b>.</li>
+    <li>A referência <b>anterior mais recente</b>.</li>
+    <li>Uma referência <b>sem data</b> (a mais recente cadastrada).</li>
+    <li>A referência <b>futura mais próxima</b>.</li>
+    <li>Se nada houver, o tempo padrão da etapa.</li>
+  </ol>
+  <p>Esse detalhe importa: uma cronoanálise feita hoje não muda automaticamente a eficiência do mês passado. O histórico é preservado.</p>
+
+  <h3>Menor ou maior tempo?</h3>
+  <p>Quando existem tempo padrão e tempo de referência válidos ao mesmo tempo, o critério depende da tela:</p>
+  <table class="compact">
+    <thead><tr><th style="width:44mm">Onde</th><th>Critério</th><th>Efeito</th></tr></thead>
+    <tbody>
+      <tr><td><b>Relatórios de produção</b> (servidor)</td><td>Usa o <b>menor</b> dos dois tempos válidos.</td><td>Postura conservadora: a eficiência não é inflada por um padrão generoso.</td></tr>
+      <tr><td><b>Análise individual</b> do profissional</td><td>Usa o <b>maior</b> dos dois tempos válidos.</td><td>Reconhece a referência do profissional quando ela é maior que a ficha.</td></tr>
+      <tr><td><b>Painel do dia</b></td><td>Prioriza a referência quando existe; senão, o padrão.</td><td>Leitura operacional do dia, alinhada ao tempo do profissional.</td></tr>
+    </tbody>
+  </table>
+  <div class="warn">
+    <span class="label">Por isso os números podem divergir entre telas</span>
+    <p>Se a ficha diz 2,0 minutos e a referência do profissional diz 2,6, o relatório usará 2,0 e a análise individual usará 2,6. Não é inconsistência: são perguntas diferentes. “A peça deveria custar quanto?” versus “quanto esta pessoa costuma custar?”.</p>
+  </div>
+
+  <h2><span class="n">8.3</span>As fórmulas oficiais</h2>
+
+  <div class="formula">
+    <div class="fx">Tempo Ficha = quantidade × tempo padrão da etapa</div>
+    <div class="fx">Tempo Fábrica = quantidade × SAM</div>
+    <div class="fx">Eficiência (%) = <span class="frac"><span class="num">Σ Tempo Fábrica</span><span class="den">tempo trabalhado</span></span> × 100</div>
+    <div class="fx">Eficiência Ficha (%) = <span class="frac"><span class="num">Σ Tempo Ficha</span><span class="den">tempo trabalhado</span></span> × 100</div>
+    <div class="fx">Capacidade = <span class="frac"><span class="num">tempo trabalhado</span><span class="den">SAM</span></span></div>
+    <p class="fx-note">Capacidade é quantas peças caberiam no tempo trabalhado, considerando o tempo padrão — o “potencial” daquele dia.</p>
+  </div>
+
+  <p>Regras de arredondamento e de borda, todas vindas do código:</p>
+  <ul>
+    <li>A eficiência é arredondada com <span class="kbd">Math.round</span> — 83,5% aparece como 84%.</li>
+    <li>Lançamentos com quantidade zero ou negativa <b>não entram</b> na eficiência (estornos são tratados à parte).</li>
+    <li>Se um lançamento chegar sem minutos, o sistema assume <b>60 minutos</b>, por compatibilidade com dados antigos.</li>
+    <li>Divisão por zero nunca gera erro: o resultado é 0%.</li>
+  </ul>
+
+  <h2><span class="n">8.4</span>Um exemplo completo</h2>
+  <p>Uma célula de costura tem dois profissionais e uma OP com três etapas. Em um dia de 8 horas (480 minutos por pessoa), o apontamento registrou:</p>
+
+  <table>
+    <thead><tr><th style="width:52mm">Etapa</th><th>Tempo padrão</th><th>Peças</th><th>Minutos lançados</th><th>Tempo Fábrica</th><th>Eficiência</th></tr></thead>
+    <tbody>
+      <tr><td>Fechar lateral</td><td>2,0 min</td><td>180</td><td>300</td><td>360 min</td><td>120%</td></tr>
+      <tr><td>Pregar bolso</td><td>3,5 min</td><td>90</td><td>300</td><td>315 min</td><td>105%</td></tr>
+      <tr><td>Revisão Final</td><td>1,5 min</td><td>140</td><td>240</td><td>210 min</td><td>88%</td></tr>
+      <tr><td><b>Total do dia</b></td><td>—</td><td><b>410</b></td><td><b>840</b></td><td><b>885 min</b></td><td><b>105%</b></td></tr>
+    </tbody>
+  </table>
+
+  <p>A conta do total é a soma dos tempos, não a média das eficiências: 885 ÷ 840 × 100 = 105%. Note que a etapa de revisão tem eficiência menor, mas o dia como um todo rendeu acima do padrão — porque as duas primeiras etapas compensaram.</p>
+
+  <h2><span class="n">8.5</span>Capacidade e meta</h2>
+  <p>A capacidade responde: “com o tempo que temos, quantas peças deveríamos entregar?”. No exemplo, a capacidade da etapa “Pregar bolso” com 300 minutos e 3,5 minutos por peça é 300 ÷ 3,5 ≈ <b>85 peças</b>. Produzimos 90 — acima da capacidade.</p>
+
+  <p>A meta do dia é um alvo escolhido pelo gestor, não um cálculo do sistema. Para defini-la com realismo:</p>
+  <ol class="steps">
+    <li><b>Some os minutos disponíveis</b> do dia: profissionais × jornada, menos ausências e paradas previstas.</li>
+    <li><b>Divida pelo tempo padrão da etapa gargalo</b> — a etapa mais lenta do fluxo.</li>
+    <li><b>Ajuste pela eficiência histórica</b>: se a fábrica rende em média 85%, multiplique o resultado por 0,85.</li>
+    <li><b>Distribua entre as OPs</b> conforme a prioridade de entrega.</li>
+  </ol>
+
+  <div class="tip">
+    <span class="label">Meta não é desejo</span>
+    <p>Uma meta 30% acima da capacidade só produz frustração e ruído no painel. A meta útil é aquela que a fábrica consegue bater num dia bom e quase bate num dia normal — ela força melhoria sem esconder problemas.</p>
+  </div>
+
+  <h2><span class="n">8.6</span>Cronoanálise: como o tempo de referência nasce</h2>
+  <p>A tela <b>Etapas</b> permite medir o tempo real de um profissional em uma operação. O método é o clássico estudo de tempos:</p>
+
+  <table>
+    <thead><tr><th style="width:34mm">Método</th><th>Como funciona</th><th>Quando usar</th></tr></thead>
+    <tbody>
+      <tr><td><b>Contínua</b></td><td>O cronômetro roda sem parar; cada volta é marcada e o tempo do ciclo é a diferença entre marcas.</td><td>Operações longas e com poucas interrupções.</td></tr>
+      <tr><td><b>Repetitiva</b></td><td>O cronômetro zera a cada ciclo.</td><td>Ciclos curtos e repetitivos, como costura de gola.</td></tr>
+      <tr><td><b>UPH</b></td><td>Informa-se quantas peças por hora; o sistema converte em tempo por peça.</td><td>Quando a fábrica já conhece a produção horária.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Além dos tempos medidos, a cronoanálise pede dois ajustes:</p>
+  <ul>
+    <li><b>Fator de ritmo</b> — o avaliador compara o ritmo observado com o ritmo normal (100%). Um ritmo mais rápido que o normal recebe fator maior.</li>
+    <li><b>Tolerância (%)</b> — acréscimo para necessidades pessoais, fadiga e esperas inevitáveis.</li>
+  </ul>
+
+  <div class="formula">
+    <div class="fx">Tempo Normal (TN) = Tempo Cronometrado (TC) × Fator de Ritmo</div>
+    <div class="fx">Tempo Padrão (TP) = TN × (1 + Tolerância)</div>
+    <p class="fx-note">Exemplo: TC = 2,00 min, fator = 1,10, tolerância = 15%. TN = 2,20 min; TP = 2,53 min.</p>
+  </div>
+
+  <div class="note">
+    <span class="label">O que acontece ao salvar a cronoanálise</span>
+    <p>O sistema grava a medição (tempo cronometrado) e o tempo por peça calculado como <b>tempo de referência daquele profissional naquela etapa</b>. Ele <b>não</b> substitui automaticamente o tempo padrão da etapa: essa decisão continua sendo do gestor, no cadastro da etapa. É uma proteção — uma medição isolada não deve mudar a ficha de toda a fábrica.</p>
+  </div>
+
+  <figure>
+    <img src="img/12-etapas.png" alt="Tela de gerenciar etapas com tempos padrão e de referência">
+    <figcaption><b>Captura real 10 — Gerenciar Etapas.</b> Cada cartão é uma etapa, com tempo padrão (referência da ficha), OPs vinculadas e os tempos de referência medidos na fábrica — é daqui que sai o SAM usado nos cálculos.</figcaption>
+  </figure>
+
+  <h2><span class="n">8.7</span>Quando a eficiência “não faz sentido”</h2>
+  <table>
+    <thead><tr><th style="width:52mm">Sintoma</th><th>Causa mais provável</th><th>Como corrigir</th></tr></thead>
+    <tbody>
+      <tr><td>Eficiência sempre acima de 120%</td><td>Tempo padrão inflado ou minutos lançados a menos.</td><td>Revisar a ficha e conferir se os minutos do dia foram todos lançados.</td></tr>
+      <tr><td>Eficiência muito baixa em uma etapa só</td><td>Tempo padrão subestimado naquela etapa.</td><td>Cronometrar a etapa e ajustar o padrão.</td></tr>
+      <tr><td>Produção aparece, eficiência fica em 0%</td><td>Etapa sem tempo padrão e sem referência.</td><td>Cadastrar o tempo da etapa.</td></tr>
+      <tr><td>Dois profissionais na mesma etapa com números muito diferentes</td><td>Um deles tem referência cadastrada e o outro não.</td><td>Padronizar: ou todos têm referência, ou nenhum.</td></tr>
+      <tr><td>Eficiência muda ao lançar produção de outro dia</td><td>Referência diferente escolhida pela data.</td><td>Conferir o histórico de medições daquela etapa.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">8.8</span>Do lançamento ao indicador: o caminho do dado</h2>
+  <p>Vale fixar a sequência completa, porque cada tela usa o mesmo dado em um estágio diferente:</p>
+  <ol class="steps">
+    <li><b>Célula do apontamento.</b> O apontador informa quantidade e minutos para um profissional, uma etapa e uma hora.</li>
+    <li><b>SAM do lançamento.</b> O sistema busca o tempo de referência do profissional (primeiro para aquela OP, depois para a etapa) e, se não houver, o tempo padrão da etapa.</li>
+    <li><b>Tempo Fábrica.</b> Quantidade × SAM. É o tempo que a produção “vale” em minutos padrão.</li>
+    <li><b>Eficiência.</b> Tempo Fábrica ÷ minutos lançados × 100, arredondada para inteiro.</li>
+    <li><b>Agregação.</b> As células são somadas por profissional, etapa, OP e dia — nunca por média de percentuais.</li>
+    <li><b>Telas.</b> O painel do dia, a estatística da OP, a análise individual e o relatório leem essa agregação com os critérios de tempo descritos em 8.2.</li>
+  </ol>
+
+  <p>Um exemplo numérico único, do começo ao fim: 40 peças em uma etapa com SAM de 0,31 min, em 120 minutos lançados. Tempo Fábrica = 12,4 min. Eficiência = 12,4 ÷ 120 × 100 = <b>10,3%</b>. Se a mesma produção fosse lançada em 20 minutos, a eficiência seria 62%. O dado de entrada é o mesmo; o que muda é o tempo declarado — por isso a disciplina de lançar os minutos corretos é o que sustenta todo o sistema.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Fórmula única e arredondamento <span class="st st-ok">implementados</span> · hierarquia do SAM <span class="st st-ok">implementada</span> · escolha por data <span class="st st-ok">implementada</span> · critérios menor/maior por tela <span class="st st-ok">implementados</span> · capacidade <span class="st st-ok">calculada</span> · cronoanálise <span class="st st-partial">grava referência, não altera o padrão</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 9 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 09</div>
+    <h1>Relatórios e análises</h1>
+    <p class="dek">Quatro leituras do mesmo dado: a lista de OPs, o detalhe estatístico da OP, a análise individual do profissional e o relatório de produção do servidor.</p>
+  </div>
+
+  <h2><span class="n">9.1</span>O mapa dos relatórios</h2>
+  <table>
+    <thead><tr><th style="width:48mm">Relatório</th><th>Onde está</th><th>O que entrega</th></tr></thead>
+    <tbody>
+      <tr><td><b>Lista de OPs</b></td><td>Menu → Relatórios</td><td>Filtro por descrição e status, PDF da lista, detalhar, duplicar, excluir.</td></tr>
+      <tr><td><b>Estatísticas da OP</b></td><td>Relatórios → Detalhar, ou clique na OP</td><td>Progresso, eficiência por profissional, pipeline de etapas, tempos, PDF e Excel.</td></tr>
+      <tr><td><b>Análise do profissional</b></td><td>Funcionários → Ver desempenho</td><td>Indicadores do período, evolução, cinco gráficos e tabela por OP/dia.</td></tr>
+      <tr><td><b>Relatório de produção</b></td><td>Somente servidor (sem tela)</td><td>JSON auditável e PDF com resumo, fórmula, dez cartões e tabelas por período.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">9.2</span>Lista de OPs</h2>
+  <p>A tela <b>Relatórios</b> abre com uma tabela de ordens de produção. No topo, dois filtros: <b>descrição</b> (texto) e <b>status</b> (não iniciada, em andamento, aguardando coleta, concluída). O botão <b>Gerar PDF</b> monta o documento da lista já filtrada.</p>
+  <p>Cada linha traz a descrição da peça, a quantidade, o prazo, o status e o menu de ações. O PDF é gerado no próprio navegador — não depende de servidor — e sai com a identidade visual do sistema.</p>
+
+  <div class="tip">
+    <span class="label">Uso prático</span>
+    <p>Filtre por “aguardando coleta” e gere o PDF antes da reunião de expedição: é a lista do que está pronto e ainda não saiu. Filtre por “em andamento” para a reunião de programação do dia.</p>
+  </div>
+
+  <h2><span class="n">9.3</span>Estatísticas da OP</h2>
+  <p>O detalhe da OP é a tela mais densa do sistema. Ela responde: “como esta ordem está indo, etapa por etapa, pessoa por pessoa?”.</p>
+
+  <h3>Indicadores do topo</h3>
+  <ul>
+    <li><b>Quantidade e progresso</b> — peças produzidas na etapa final sobre o total do pedido, com barra e percentual.</li>
+    <li><b>Eficiência da OP</b> — tempo padrão produzido sobre tempo trabalhado em todas as etapas.</li>
+    <li><b>Tempo total</b> — minutos gastos, com o tempo médio por peça.</li>
+    <li><b>Prazo</b> — data de entrega, pedido por e valor unitário.</li>
+  </ul>
+
+  <figure>
+    <img src="img/18-detalhe-op.png" alt="Estatísticas de produção de uma OP">
+    <figcaption><b>Captura real 11 — Estatísticas da OP.</b> Quantidade total, peças concluídas, tempo padrão e eficiência da peça no topo; progresso da produção e eficiência por funcionário abaixo. Os e-mails dos profissionais foram ocultados nesta imagem.</figcaption>
+  </figure>
+
+  <h3>Eficiência por profissional</h3>
+  <p>Uma tabela lista quem trabalhou na OP, com peças, minutos, eficiência e a eficiência de referência (quando existe). É a forma mais rápida de ver quem domina cada operação daquela peça.</p>
+
+  <h3>Pipeline de etapas</h3>
+  <p>As etapas aparecem na ordem do fluxo, cada uma com: peças produzidas, tempo padrão, tempo de referência (quando houver), minutos totais, eficiência e participação no tempo da OP. A etapa final é destacada. É aqui que o gargalo aparece: uma etapa com muitas peças paradas e baixa eficiência segura todas as seguintes.</p>
+  <p>Nesta tela também é possível <b>adicionar uma etapa</b> à OP já criada — útil quando o processo muda no meio do pedido. A etapa nova entra no fim do fluxo e pode ser reordenada no cadastro da OP.</p>
+
+  <h3>Exportação</h3>
+  <p><b>PDF</b> para arquivo e impressão; <b>Excel</b> para análise em planilha. Ambos respeitam os dados do momento da exportação.</p>
+
+  <h2><span class="n">9.4</span>Análise individual do profissional</h2>
+  <p>A análise individual é o relatório de desempenho de uma pessoa. Abre por <b>Funcionários → Ver desempenho</b> (endereço <span class="kbd">/equipe/profissional/:id</span>) e começa com três filtros: <b>período</b> (data inicial e final), <b>OP</b> e <b>etapa</b>.</p>
+
+  <h3>Os seis indicadores</h3>
+  <table class="compact">
+    <thead><tr><th style="width:50mm">Indicador</th><th>Leitura</th></tr></thead>
+    <tbody>
+      <tr><td><b>Produção total</b></td><td>Peças processadas no período, com peças únicas quando o sistema consegue identificá-las.</td></tr>
+      <tr><td><b>Horas trabalhadas</b></td><td>Soma dos minutos lançados, com número de registros e média por dia.</td></tr>
+      <tr><td><b>Eficiência média</b></td><td>Indicador de Tempo Fábrica, com a eficiência de ficha ao lado.</td></tr>
+      <tr><td><b>Tempo médio por peça</b></td><td>Minutos reais por peça.</td></tr>
+      <tr><td><b>Tempo Fábrica médio</b></td><td>Minutos esperados por peça, com o tempo padrão da etapa.</td></tr>
+      <tr><td><b>OPs trabalhadas</b></td><td>Quantas OPs, etapas e dias distintos no período.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Comparação com o período anterior</h3>
+  <p>O sistema calcula o mesmo intervalo imediatamente antes do período escolhido e mostra a variação de produção, eficiência e tempo por peça, com setas de alta e queda. É a forma mais honesta de dizer se a pessoa melhorou — comparar com ela mesma, não com o colega.</p>
+
+  <h3>Os cinco gráficos</h3>
+  <ol>
+    <li><b>Produção por dia</b> — volume diário no período.</li>
+    <li><b>Eficiência por dia</b> — como o ritmo variou.</li>
+    <li><b>Produção por etapa</b> — onde a pessoa mais atua.</li>
+    <li><b>Tempo por peça</b> — evolução do tempo real.</li>
+    <li><b>Comparativo de eficiência</b> — real versus ficha versus referência.</li>
+  </ol>
+
+  <h3>Tabela por OP e por dia</h3>
+  <p>No fim, uma tabela detalha cada OP trabalhada, com possibilidade de expandir e ver o dia a dia: data, peças, minutos, eficiência e tempo por peça. É o rastro que permite explicar qualquer número do topo.</p>
+
+  <div class="note">
+    <span class="label">Análise individual usa o maior tempo</span>
+    <p>Como visto no Capítulo 8, esta tela adota o maior tempo válido entre ficha e referência. Por isso a eficiência aqui pode ser diferente da que aparece no relatório de produção para o mesmo dia. Ao comparar telas, use a mesma referência.</p>
+  </div>
+
+  <h2><span class="n">9.5</span>Relatório de produção do servidor</h2>
+  <p>Existe um relatório mais completo, gerado pelo servidor, com quatro recortes de período: <b>diário</b>, <b>semanal</b>, <b>quinzenal</b> e <b>mensal</b>, além de <b>personalizado</b> com data inicial e final. Ele devolve dois formatos:</p>
+  <ul>
+    <li><b>JSON auditável</b> — todos os números, com totais por dia, por profissional, por OP e por etapa.</li>
+    <li><b>PDF</b> — documento com cabeçalho da fábrica, a fórmula aplicada, resumo em dez cartões e tabelas detalhadas.</li>
+  </ul>
+  <p>O PDF inclui a explicação do cálculo e a indicação de quantos lançamentos entraram e quantos foram descartados por falta de tempo, o que o torna adequado para auditoria e para levar a uma negociação com cliente.</p>
+
+  <div class="warn">
+    <span class="label">Sem tela no sistema</span>
+    <p>Na versão analisada, esse relatório <b>não tem tela</b>: ele existe no servidor e é acessível apenas por integração técnica (endpoints <span class="kbd">/relatorios/producao</span> e <span class="kbd">/relatorios/producao/dados</span>). Para o uso diário, utilize a lista de OPs, o detalhe da OP e a análise individual. Se a sua operação precisa desse PDF periódico, solicite a liberação da tela ao suporte.</p>
+  </div>
+
+  <h2><span class="n">9.6</span>Escolhendo o relatório certo</h2>
+  <table>
+    <thead><tr><th style="width:50mm">Pergunta</th><th>Relatório</th></tr></thead>
+    <tbody>
+      <tr><td>“O que temos para entregar esta semana?”</td><td>Lista de OPs filtrada por status.</td></tr>
+      <tr><td>“Onde esta OP está travada?”</td><td>Estatísticas da OP, pipeline de etapas.</td></tr>
+      <tr><td>“Como a Maria está este mês?”</td><td>Análise individual, com comparação ao período anterior.</td></tr>
+      <tr><td>“Preciso de um documento com a fórmula e os totais do mês.”</td><td>Relatório de produção do servidor (via suporte/integração).</td></tr>
+      <tr><td>“Quero conferir o que foi lançado hoje.”</td><td>Apontamento, exportação PDF/Excel; Dashboard do dia.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Lista de OPs com PDF <span class="st st-ok">disponível</span> · detalhe da OP com PDF/Excel <span class="st st-ok">disponível</span> · análise individual com gráficos <span class="st st-ok">disponível</span> · relatório de produção <span class="st st-api">somente API</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 10 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 10</div>
+    <h1>Recursos adicionais</h1>
+    <p class="dek">Chatbot, painel de TV, CycleCount e financeiro: o que cada recurso faz, para quem serve e o que depende de configuração externa.</p>
+  </div>
+
+  <h2><span class="n">10.1</span>Chatbot de análise da produção</h2>
+  <p>O item <b>Chatbot</b> do menu (endereço <span class="kbd">/eficiencia</span>) abre um assistente que lê os dados de produção de um período e escreve uma análise em linguagem natural.</p>
+
+  <h3>Como usar</h3>
+  <ol class="steps">
+    <li>Abra <b>Chatbot</b> no menu.</li>
+    <li>Escolha o <b>período</b> que será analisado.</li>
+    <li>Faça a pergunta ou peça a análise. O sistema envia os dados consolidados do período e a instrução para a inteligência artificial.</li>
+    <li>Leia a resposta na tela. Ela cita números, aponta destaques e sugere pontos de atenção.</li>
+    <li>As análises ficam em um <b>histórico</b>, para consulta posterior, e podem ser apagadas.</li>
+  </ol>
+
+  <h3>O que o Chatbot faz e não faz</h3>
+  <table class="compact">
+    <thead><tr><th style="width:34mm">Faz</th><th>Não faz</th></tr></thead>
+    <tbody>
+      <tr><td>Resume o período em texto corrido.</td><td>Não altera nenhum dado de produção.</td></tr>
+      <tr><td>Compara profissionais, etapas e OPs.</td><td>Não substitui o relatório formal nem a auditoria.</td></tr>
+      <tr><td>Aponta tendências e possíveis causas.</td><td>Não acessa informações fora do período enviado.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="warn">
+    <span class="label">Depende de configuração do servidor</span>
+    <p>O Chatbot usa um serviço de inteligência artificial configurado no servidor do Linha Tex. Se essa configuração não estiver ativa no ambiente, a tela abre mas a análise retorna erro. Nesse caso, acione o suporte. As respostas são geradas automaticamente: confira os números antes de usá-los em decisão ou documento oficial.</p>
+  </div>
+
+  <h2><span class="n">10.2</span>Painel de TV</h2>
+  <p>O botão <b>Abrir slides</b>, no Dashboard, leva ao painel de TV (endereço <span class="kbd">/slides-producao</span>). É uma tela feita para ficar em um monitor na fábrica, visível para toda a equipe.</p>
+
+  <p>Os slides se alternam automaticamente e cobrem:</p>
+  <ul>
+    <li><b>Resumo do dia</b> — eficiência geral, peças e profissionais.</li>
+    <li><b>Eficiência por etapa</b> — onde o fluxo está rendendo mais e menos.</li>
+    <li><b>Destaque</b> — o profissional com melhor desempenho.</li>
+    <li><b>Ranking</b> — a lista dos profissionais do dia.</li>
+    <li><b>OPs em andamento</b> — o que está em produção e o progresso.</li>
+    <li><b>Etapas sem produção</b> — alerta de operações paradas.</li>
+  </ul>
+
+  <p>Para usar: conecte um computador ou TV com navegador à internet, abra o endereço, faça login e deixe a tela em modo de apresentação. O painel se atualiza sozinho, sem necessidade de recarregar.</p>
+
+  <div class="tip">
+    <span class="label">Efeito organizacional</span>
+    <p>O painel de TV funciona melhor quando é tratado como informação, não como cobrança pública. Times que veem o número e entendem a meta reagem melhor do que times que veem apenas um ranking para constrangimento.</p>
+  </div>
+
+  <h2><span class="n">10.3</span>CycleCount: contagem por visão computacional</h2>
+  <p>O <b>CycleCount</b> é o módulo de contagem automática de peças por câmera. Ele organiza <b>sessões</b> de monitoramento por <b>estação</b> e recebe <b>eventos</b> de contagem enviados por um equipamento externo.</p>
+
+  <h3>O que a tela oferece</h3>
+  <table>
+    <thead><tr><th style="width:42mm">Bloco</th><th>Conteúdo</th></tr></thead>
+    <tbody>
+      <tr><td><b>Sessões</b></td><td>Criação e encerramento de sessões, com estação, operador e janela de monitoramento.</td></tr>
+      <tr><td><b>Estações</b></td><td>Cadastro das estações de contagem, com identificador e vínculo com a etapa.</td></tr>
+      <tr><td><b>Eventos</b></td><td>Histórico de contagens recebidas, com horário, quantidade e origem.</td></tr>
+      <tr><td><b>Saúde da estação</b></td><td>Indica se a estação está enviando eventos dentro do esperado.</td></tr>
+      <tr><td><b>Histórico</b></td><td>Consulta com filtros por período, estação e sessão.</td></tr>
+      <tr><td><b>Ajustes</b></td><td>Correções manuais de contagem, com motivo e quantidade, registradas para auditoria.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Como os números entram na produção</h3>
+  <p>Cada evento de contagem gera um lançamento de produção identificado como <b>CycleCount</b>, com uma peça e o tempo de permanência da peça na estação. Ajustes manuais geram lançamentos identificados como <b>ajuste de CycleCount</b>, com a diferença informada. Esses lançamentos entram nos cálculos como qualquer outro, o que permite comparar a contagem automática com o apontamento manual.</p>
+
+  <div class="warn">
+    <span class="label">Depende de equipamento externo</span>
+    <p>O Linha Tex não captura imagens: ele recebe eventos de um sistema de visão computacional instalado na fábrica (câmera + equipamento de processamento). Sem essa integração, as telas do CycleCount abrem, mas permanecem sem sessões e sem eventos. A implantação do módulo é um projeto à parte, com configuração de câmera, iluminação e treinamento do modelo.</p>
+  </div>
+
+  <h2><span class="n">10.4</span>Financeiro</h2>
+  <p>O módulo <b>Financeiro</b> (endereço <span class="kbd">/financeiro</span>) é um fluxo de caixa simples: lançamentos de <b>receitas</b> e <b>despesas</b>, com descrição, categoria, valor, data e situação (pago ou pendente). A tela mostra o saldo, gráficos de entrada e saída e a lista de lançamentos, com opção de excluir.</p>
+
+  <p>Ele foi pensado para dar ao dono da facção uma visão rápida do caixa no mesmo ambiente da produção — sem pretender substituir um sistema contábil.</p>
+
+  <div class="warn">
+    <span class="label">Fora do menu atual</span>
+    <p>Na versão analisada, o item <b>Financeiro</b> está comentado no menu lateral. A tela existe e funciona quando acessada pelo endereço direto, mas não é oferecida na navegação. Por isso, neste manual ela é classificada como <b>indisponível na interface</b>: trate como recurso em avaliação, não como funcionalidade entregue. Se precisar usar, fale com o suporte.</p>
+  </div>
+
+  <h2><span class="n">10.5</span>Notificações</h2>
+  <p>O sino no rodapé do menu reúne os avisos. Há três origens:</p>
+  <table class="compact">
+    <thead><tr><th style="width:44mm">Origem</th><th>Exemplo</th></tr></thead>
+    <tbody>
+      <tr><td><b>Alerta de produção</b></td><td>Produção do dia muito abaixo do esperado para um profissional ou etapa.</td></tr>
+      <tr><td><b>Aviso administrativo</b></td><td>Comunicado enviado pelo time Linha Tex a todos os estabelecimentos.</td></tr>
+      <tr><td><b>Sistema</b></td><td>Eventos de manutenção, atualização ou conclusão automática de OPs.</td></tr>
+    </tbody>
+  </table>
+  <p>Cada aviso tem título, mensagem, data e marcação de leitura. Avisos antigos são limpos periodicamente pela rotina automática do servidor.</p>
+
+  <h2><span class="n">10.6</span>Central de Ajuda</h2>
+  <p>O item <b>Dúvidas</b> (<span class="kbd">/duvidas</span>) abre a Central de Ajuda do Linha Tex, com <b>33 artigos</b> organizados em <b>8 categorias</b>, busca por palavra-chave e leitura em acordeão. É a primeira parada para dúvidas de operação — e a base de boa parte do Capítulo 11 deste manual.</p>
+
+  <p>Os artigos cobrem desde “como cadastrar uma OP” até a explicação da fórmula de eficiência, com exemplos numéricos. O conteúdo é atualizado pelo time Linha Tex e aparece dentro do próprio sistema, sem necessidade de abrir outro site.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Chatbot <span class="st st-ok">disponível (depende de IA configurada)</span> · painel de TV <span class="st st-ok">disponível</span> · CycleCount <span class="st st-partial">depende de câmera/integração</span> · financeiro <span class="st st-off">fora do menu</span> · notificações <span class="st st-ok">disponível</span> · Central de Ajuda <span class="st st-ok">disponível</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 11 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 11</div>
+    <h1>Situações comuns e resolução de problemas</h1>
+    <p class="dek">Um roteiro de diagnóstico e as perguntas que a fábrica faz todos os dias — respondidas com o comportamento real do sistema.</p>
+  </div>
+
+  <h2><span class="n">11.1</span>Roteiro de diagnóstico em cinco passos</h2>
+  <p>Antes de acionar o suporte, siga esta sequência. Ela resolve a maior parte dos chamados.</p>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <defs><marker id="ar4" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4b7d63"/></marker></defs>
+        <rect width="760" height="220" fill="#f6faf7"/>
+        <g>
+          <rect x="20" y="40" width="130" height="60" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="85" y="64" font-size="9" fill="#4b7d63" text-anchor="middle">PASSO 1</text>
+          <text x="85" y="80" font-size="10" font-weight="bold" fill="#0d3927" text-anchor="middle">É a tela certa?</text>
+          <text x="85" y="94" font-size="8" fill="#5b6f64" text-anchor="middle">confira o dia e o filtro</text>
+        </g>
+        <g>
+          <rect x="170" y="40" width="130" height="60" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="235" y="64" font-size="9" fill="#4b7d63" text-anchor="middle">PASSO 2</text>
+          <text x="235" y="80" font-size="10" font-weight="bold" fill="#0d3927" text-anchor="middle">O dado existe?</text>
+          <text x="235" y="94" font-size="8" fill="#5b6f64" text-anchor="middle">apontamento e cadastro</text>
+        </g>
+        <g>
+          <rect x="320" y="40" width="130" height="60" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="385" y="64" font-size="9" fill="#4b7d63" text-anchor="middle">PASSO 3</text>
+          <text x="385" y="80" font-size="10" font-weight="bold" fill="#0d3927" text-anchor="middle">Tem tempo?</text>
+          <text x="385" y="94" font-size="8" fill="#5b6f64" text-anchor="middle">etapa e referência</text>
+        </g>
+        <g>
+          <rect x="470" y="40" width="130" height="60" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="535" y="64" font-size="9" fill="#4b7d63" text-anchor="middle">PASSO 4</text>
+          <text x="535" y="80" font-size="10" font-weight="bold" fill="#0d3927" text-anchor="middle">Salvou?</text>
+          <text x="535" y="94" font-size="8" fill="#5b6f64" text-anchor="middle">indicador de conexão</text>
+        </g>
+        <g>
+          <rect x="620" y="40" width="120" height="60" rx="4" fill="#0d3927"/>
+          <text x="680" y="64" font-size="9" fill="#a9cbb8" text-anchor="middle">PASSO 5</text>
+          <text x="680" y="80" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">Suporte</text>
+          <text x="680" y="94" font-size="8" fill="#cfe6d8" text-anchor="middle">com print e horário</text>
+        </g>
+        <g stroke="#4b7d63" stroke-width="1.2" fill="none" marker-end="url(#ar4)">
+          <path d="M154 70 L166 70"/><path d="M304 70 L316 70"/><path d="M454 70 L466 70"/><path d="M604 70 L616 70"/>
+        </g>
+        <rect x="20" y="126" width="720" height="72" rx="4" fill="#e8f2ec"/>
+        <text x="36" y="148" font-size="9.5" fill="#0d3927" font-weight="bold">Antes de tudo: atualize a página (Ctrl/Cmd + Shift + R) e confirme a data de referência do apontamento.</text>
+        <text x="36" y="166" font-size="9" fill="#164B33">Quando for ao suporte, informe: usuário, tela, data e hora, o que esperava ver e o que apareceu. Um print da tela inteira resolve mais que um recorte.</text>
+        <text x="36" y="184" font-size="9" fill="#164B33">Nunca corrija números editando o banco de dados nem duplicando OPs: isso quebra o histórico e contamina os indicadores.</text>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 6 — Roteiro de diagnóstico.</b> A ordem de verificação evita chamados por filtro errado, data trocada ou etapa sem tempo cadastrado.</figcaption>
+  </figure>
+
+  <h2><span class="n">11.2</span>Acesso e login</h2>
+
+  <div class="qa"><p class="q">Esqueci a senha. Como recupero?</p><div class="a"><p>Na tela de acesso, clique em <b>Esqueceu sua senha?</b>, informe o e-mail cadastrado e siga o link recebido. A nova senha é definida na tela seguinte, digitando duas vezes o mesmo valor. Se o e-mail não chegar, confira spam e confirme com o administrador se o endereço está correto no cadastro.</p></div></div>
+
+  <div class="qa"><p class="q">O sistema pede login de novo no meio do dia. Por quê?</p><div class="a"><p>A sessão tem validade de 24 horas. Se o crachá expirar, a próxima ação é recusada e o sistema pede acesso novamente. Basta entrar outra vez; nenhum dado é perdido.</p></div></div>
+
+  <div class="qa"><p class="q">Não vejo o menu Configurações.</p><div class="a"><p>O item só aparece para usuários com permissão de administrador <b>e</b> função cadastrada como “Administrador”. Se você é administrador mas a função está diferente, peça ao suporte para ajustar o cadastro. O endereço <span class="kbd">/configuracoes</span> continua acessível digitando direto.</p></div></div>
+
+  <div class="qa"><p class="q">Qual é a senha inicial de um profissional novo?</p><div class="a"><p>É uma senha padrão definida na configuração do servidor, não escolhida na tela de cadastro. Peça ao suporte ou ao responsável pela implantação para informar a senha vigente e oriente o profissional a trocá-la no primeiro acesso.</p></div></div>
+
+  <h2><span class="n">11.3</span>Cadastro e ordens de produção</h2>
+
+  <div class="qa"><p class="q">Cadastrei a OP, mas ela não aparece no apontamento.</p><div class="a"><p>No apontamento, só aparecem as OPs marcadas na <b>Configuração do Dia</b>. Marque a OP na lista da esquerda. Se ela não estiver na lista, verifique se foi realmente gravada (Relatórios → lista de OPs) e se a data de referência é a mesma do cadastro do dia.</p></div></div>
+
+  <div class="qa"><p class="q">A importação por planilha criou a OP errada. E agora?</p><div class="a"><p>A importação grava sem etapa de conferência. Exclua a OP criada por engano em <b>Relatórios</b> (menu de três pontos) e envie a planilha corrigida. Se já houver produção lançada nessa OP, não exclua: peça orientação ao suporte, porque a exclusão deixaria lançamentos órfãos.</p></div></div>
+
+  <div class="qa"><p class="q">O PDF não foi lido: “não foi possível extrair dados”.</p><div class="a"><p>Provavelmente o PDF é uma imagem digitalizada, sem texto. O sistema lê texto, não foto de papel. Peça o PDF original ao cliente ou digite os dados manualmente. Verifique também se o arquivo tem até 8 MB.</p></div></div>
+
+  <div class="qa"><p class="q">Posso mudar a ordem das etapas de uma OP já criada?</p><div class="a"><p>Sim, no cadastro da OP (etapa 2 do assistente, ou pelo detalhe da OP). A ordem importa: ela define qual etapa é considerada final quando há mais de uma candidata.</p></div></div>
+
+  <div class="qa"><p class="q">Excluí uma OP e os números do mês mudaram.</p><div class="a"><p>A exclusão remove a OP e deixa as produções vinculadas sem ordem válida, o que altera totais e relatórios. Por isso a orientação é nunca excluir OP com produção. Para cancelamentos, mude o status. Se precisar recuperar, acione o suporte imediatamente — a recuperação depende de backup.</p></div></div>
+
+  <h2><span class="n">11.4</span>Apontamento</h2>
+
+  <div class="qa"><p class="q">Lancei a produção e ela não aparece no Dashboard.</p><div class="a"><p>Confira três coisas: (1) o indicador de conexão da tela de apontamento — se estiver “Offline” ou com “Pendentes”, o dado ainda não chegou ao servidor; (2) a data de referência do apontamento e a data do Dashboard; (3) se a OP está entre as selecionadas do dia. O painel se atualiza a cada lançamento confirmado.</p></div></div>
+
+  <div class="qa"><p class="q">Digitei 90 minutos em uma hora e o sistema mudou o valor.</p><div class="a"><p>É a regra dos 60 minutos. O sistema redistribui proporcionalmente entre as linhas daquela hora e mantém o total em 60. Confira as linhas da hora e ajuste os minutos de cada etapa conforme a realidade.</p></div></div>
+
+  <div class="qa"><p class="q">Como corrijo um lançamento errado?</p><div class="a"><p>Digite por cima do valor. O sistema identifica a mesma combinação (dia, hora, profissional, OP, etapa) e atualiza em vez de duplicar. Para apagar, digite zero na quantidade.</p></div></div>
+
+  <div class="qa"><p class="q">A internet caiu. Perdi o apontamento?</p><div class="a"><p>Não, desde que a aba continue aberta. Os lançamentos ficam em uma fila no navegador e são reenviados quando a conexão volta. Evite fechar ou desligar o computador com pendências: confira o indicador antes.</p></div></div>
+
+  <div class="qa"><p class="q">O profissional faltou meio período. Como registro?</p><div class="a"><p>Use o botão <b>Ausência</b> ao lado do nome, escolha <b>parcial</b> e informe o período. O lançamento naqueles horários fica bloqueado e o tempo é descontado do dia.</p></div></div>
+
+  <div class="qa"><p class="q">Posso lançar produção de um dia anterior?</p><div class="a"><p>Sim, mudando a data de referência antes de lançar. Atenção: a <b>meta do dia</b> é sempre gravada com a data atual do servidor, então não é possível definir meta retroativa por essa tela. Para fechamentos antigos, lance a produção e registre a meta em separado.</p></div></div>
+
+  <h2><span class="n">11.5</span>Números e eficiência</h2>
+
+  <div class="qa"><p class="q">A eficiência está em 0% mesmo com produção lançada.</p><div class="a"><p>A etapa usada no lançamento não tem tempo padrão nem tempo de referência. Cadastre o tempo em <b>Etapas</b>. Produção sem tempo entra no volume, mas não gera eficiência.</p></div></div>
+
+  <div class="qa"><p class="q">A eficiência passou de 100%. Está errado?</p><div class="a"><p>Não necessariamente. Significa que a fábrica produziu mais rápido que o tempo padrão. Se isso é rotina, o tempo padrão está folgado e deve ser revisto — caso contrário, a meta fica fácil e o indicador perde valor.</p></div></div>
+
+  <div class="qa"><p class="q">O relatório e a análise do profissional mostram eficiências diferentes.</p><div class="a"><p>É esperado quando existem ficha e referência diferentes para a mesma etapa: o relatório usa o menor tempo, a análise individual usa o maior. Para comparar, olhe o mesmo indicador nas duas telas ou padronize os tempos.</p></div></div>
+
+  <div class="qa"><p class="q">A soma das eficiências dos profissionais não bate com a eficiência geral.</p><div class="a"><p>Eficiência não é média de eficiências: é soma de tempos dividida por soma de minutos. Um profissional com muitos minutos pesa mais no total. A conta correta está sempre na fórmula aberta do painel.</p></div></div>
+
+  <h2><span class="n">11.6</span>Configuração e relatórios</h2>
+
+  <div class="qa"><p class="q">Cliquei em “Salvar Alterações” nas Configurações e deu erro.</p><div class="a"><p>É uma limitação da versão atual: a tela lê os dados, mas o servidor não possui a rota de gravação. Nada é perdido, mas nada é salvo. Solicite a alteração ao suporte até que a gravação seja liberada.</p></div></div>
+
+  <div class="qa"><p class="q">Liguei as “Notificações” e os “Relatórios Automáticos” e nada aconteceu.</p><div class="a"><p>Esses interruptores não têm gravação nem rotina de envio automático nesta versão. As notificações reais são as do sino (alertas de produção e avisos administrativos).</p></div></div>
+
+  <div class="qa"><p class="q">Onde encontro o relatório completo com a fórmula?</p><div class="a"><p>Ele existe no servidor, mas não tem tela nesta versão. Para uso diário, use o PDF do Dashboard e o detalhe da OP. Se precisar do relatório periódico formal, solicite a liberação ao suporte.</p></div></div>
+
+  <div class="qa"><p class="q">Onde tiro dúvidas rápidas?</p><div class="a"><p>No menu <b>Dúvidas</b>, que abre a Central de Ajuda com 33 artigos em 8 categorias, busca e a explicação da fórmula de eficiência. É o caminho mais rápido para o dia a dia.</p></div></div>
+
+  <figure>
+    <img src="img/03-duvidas.png" alt="Central de Ajuda do Linha Tex">
+    <figcaption><b>Captura real 12 — Central de Ajuda.</b> A tela “Dúvidas” reúne os artigos por categoria, com busca e a fórmula oficial da eficiência (exemplo de 83,33%). Captura obtida executando a aplicação.</figcaption>
+  </figure>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Roteiro de diagnóstico · 21 perguntas frequentes · respostas baseadas no comportamento verificado do sistema · limitações declaradas (configuração, meta retroativa, relatório sem tela, financeiro fora do menu).</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 12 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 12</div>
+    <h1>Benefícios e utilização estratégica</h1>
+    <p class="dek">O que o Linha Tex comprova com os dados que a fábrica lança, o que depende de disciplina e como transformar o sistema em rotina de gestão.</p>
+  </div>
+
+  <h2><span class="n">12.1</span>O que o sistema entrega de fato</h2>
+  <p>Os benefícios abaixo não são promessas de marketing: cada um decorre de uma funcionalidade verificada no código e descrita nos capítulos anteriores.</p>
+
+  <table>
+    <thead><tr><th style="width:48mm">Benefício</th><th>Como o sistema entrega</th></tr></thead>
+    <tbody>
+      <tr><td><b>Número do dia em tempo real</b></td><td>Cada célula do apontamento é gravada por conexão permanente e atualiza o painel. O gestor vê a produção enquanto ela acontece.</td></tr>
+      <tr><td><b>Conta única e auditável</b></td><td>Uma só fórmula de eficiência, aplicada em painel, relatórios e análise, com a memória de cálculo exibida. Fim das planilhas divergentes.</td></tr>
+      <tr><td><b>Rastreabilidade por peça, etapa e pessoa</b></td><td>Cada lançamento guarda dia, hora, profissional, OP e etapa. Qualquer número pode ser explicado até a célula de origem.</td></tr>
+      <tr><td><b>Comparação justa de desempenho</b></td><td>Eficiência de ficha, de referência e evolução contra o próprio período anterior — em vez de comparação intuitiva entre pessoas.</td></tr>
+      <tr><td><b>Visão de gargalo</b></td><td>O pipeline de etapas da OP mostra onde o fluxo trava, com peças, tempos e eficiência por operação.</td></tr>
+      <tr><td><b>Histórico preservado</b></td><td>Tempos de referência são escolhidos pela data da produção: mudar um padrão hoje não reescreve o passado.</td></tr>
+      <tr><td><b>Continuidade operacional</b></td><td>Apontamento com fila local: a fábrica continua lançando mesmo com internet instável.</td></tr>
+      <tr><td><b>Comunicação com a equipe</b></td><td>Painel de TV com resumo, ranking e etapas sem produção, atualizado sozinho.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">12.2</span>O que depende da fábrica, não do sistema</h2>
+  <p>Nenhum software mede o que não foi lançado. Estes quatro pontos determinam se o Linha Tex vira gestão ou apenas mais uma tela:</p>
+  <ol class="steps">
+    <li><b>Apontamento completo.</b> Todas as horas trabalhadas, de todos os profissionais, todos os dias. Uma hora vazia derruba a eficiência e esconde produção.</li>
+    <li><b>Tempos calibrados.</b> Tempo padrão por etapa, medido ou acordado, e revisado quando o processo muda. Ficha velha produz indicador inútil.</li>
+    <li><b>Metas realistas.</b> Meta acima da capacidade desmotiva; meta abaixo esconde folga. Recalibre a cada ciclo de melhoria.</li>
+    <li><b>Rotina de leitura.</b> Alguém precisa olhar o painel todos os dias e agir sobre o desvio — não apenas no fechamento do mês.</li>
+  </ol>
+
+  <div class="note">
+    <span class="label">A regra de ouro</span>
+    <p>O sistema é tão bom quanto o apontamento. Se a fábrica lança “por estimativa” no fim do dia, o painel vira ficção com aparência de precisão.</p>
+  </div>
+
+  <h2><span class="n">12.3</span>Três cenários de uso</h2>
+
+  <h3>Facção pequena (até 15 profissionais)</h3>
+  <p>Uma pessoa acumula gestão e apontamento. O ganho imediato é sair da planilha: uma OP por pedido, etapas com tempo padrão, apontamento no celular durante o dia e leitura do painel no fim da tarde. A meta do dia passa a ser calculada, não chutada. O painel de TV em um monitor na costura resolve a comunicação.</p>
+
+  <h3>Facção média (15 a 60 profissionais)</h3>
+  <p>Já existe supervisão. O foco muda para <b>gargalo e consistência</b>: comparar etapas, identificar a operação que segura o fluxo, usar a análise individual para treinar e realocar. A cronoanálise passa a valer a pena, porque há volume para medir. O modo “fábrica” (eficiência de referência) ajuda a separar problema de pessoa de problema de ficha.</p>
+
+  <h3>Confecção com múltiplas células</h3>
+  <p>O uso se organiza por equipe e por OP. O quadro de equipes permite enxergar a composição de cada célula, e o detalhe da OP mostra como cada time avançou. O limite atual está na comparação entre unidades: o sistema é organizado por estabelecimento (CNPJ), e cada um tem seu próprio ambiente.</p>
+
+  <h2><span class="n">12.4</span>Plano de 90 dias</h2>
+  <table>
+    <thead><tr><th style="width:26mm">Período</th><th>Foco</th><th>Entregas</th></tr></thead>
+    <tbody>
+      <tr><td><b>Dias 1–30</b></td><td>Fundação</td><td>Cadastro de etapas com tempo padrão; profissionais e equipes; primeiras OPs reais; apontamento diário completo. Meta: 100% dos dias com lançamento.</td></tr>
+      <tr><td><b>Dias 31–60</b></td><td>Calibração</td><td>Cronoanálise das etapas gargalo; revisão dos tempos padrão; metas do dia baseadas em capacidade; início da leitura diária do painel.</td></tr>
+      <tr><td><b>Dias 61–90</b></td><td>Gestão</td><td>Análise individual por profissional; plano de treinamento nos pontos fracos; reunião semanal com dados; painel de TV na fábrica.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">12.5</span>Como saber se está funcionando</h2>
+  <p>Cinco sinais objetivos de que o sistema entrou na rotina:</p>
+  <ul>
+    <li><b>Cobertura de apontamento</b> — todos os profissionais ativos aparecem no painel todos os dias.</li>
+    <li><b>Estabilidade da eficiência</b> — o indicador varia menos de um dia para o outro (sinal de apontamento consistente).</li>
+    <li><b>Tempo padrão revisitado</b> — pelo menos uma etapa recalibrada por mês.</li>
+    <li><b>Decisão registrada</b> — alguém consegue citar uma mudança feita por causa do painel (realocação, treinamento, compra de equipamento).</li>
+    <li><b>Prazo cumprido</b> — OPs concluídas dentro da data de entrega, acompanhadas pelo status.</li>
+  </ul>
+
+  <h2><span class="n">12.6</span>Limites atuais, com honestidade</h2>
+  <table>
+    <thead><tr><th style="width:52mm">Limite</th><th>Impacto e contorno</th></tr></thead>
+    <tbody>
+      <tr><td>Configurações não gravam</td><td>Alterações de cadastro da fábrica dependem do suporte. Use a tela para consulta.</td></tr>
+      <tr><td>Meta do dia sempre no dia atual</td><td>Não é possível meta retroativa pela tela. Feche o dia no mesmo dia.</td></tr>
+      <tr><td>Relatório de produção sem tela</td><td>Existe no servidor; acesso por integração. Use os PDFs do painel e da OP no dia a dia.</td></tr>
+      <tr><td>Financeiro fora do menu</td><td>Acessível apenas por endereço direto; trate como recurso em avaliação.</td></tr>
+      <tr><td>CycleCount exige câmera</td><td>Sem equipamento de visão computacional, o módulo fica sem dados.</td></tr>
+      <tr><td>Sem aplicativo nativo</td><td>O uso é pelo navegador, com instalação como atalho (PWA). Funciona bem em celular e tablet.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Reconhecer esses limites é parte de usar bem a ferramenta: o valor do Linha Tex está no que ele mede bem — apontamento, eficiência, etapas e prazos — e não no que ainda está em construção.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Oito benefícios verificáveis · quatro condições de disciplina · três cenários de uso · plano de 90 dias · cinco indicadores de sucesso · seis limites declarados.</p>
+  </div>
+</section>
+<!-- ══════════════════ GLOSSÁRIO ══════════════════ -->
+<section class="sheet front">
+  <h1>Glossário</h1>
+  <p class="small">Os termos usados na fábrica e no sistema, explicados sem jargão técnico.</p>
+
+  <dl class="gloss">
+    <dt>Apontamento</dt>
+    <dd>Registro da produção: quem fez, em qual etapa de qual OP, em qual hora e em quantos minutos. É o dado de entrada de todo o sistema.</dd>
+
+    <dt>Ausência</dt>
+    <dd>Registro de falta do profissional, no dia inteiro ou em parte dele, com período e observação. Desconta tempo disponível e bloqueia lançamento no horário.</dd>
+
+    <dt>Capacidade</dt>
+    <dd>Quantas peças caberiam no tempo trabalhado, segundo o tempo padrão. Calculada como tempo trabalhado dividido pelo SAM.</dd>
+
+    <dt>CNPJ</dt>
+    <dd>Identificador do estabelecimento no sistema. Separa os dados de cada fábrica cliente.</dd>
+
+    <dt>Cronoanálise</dt>
+    <dd>Medição do tempo real de uma operação, com cronômetro, fator de ritmo e tolerância. Gera o tempo de referência do profissional.</dd>
+
+    <dt>CycleCount</dt>
+    <dd>Módulo de contagem automática por visão computacional. Recebe eventos de um equipamento externo e os converte em lançamentos de produção.</dd>
+
+    <dt>Eficiência</dt>
+    <dd>Relação entre o tempo que a produção deveria levar (tempo padrão) e o tempo realmente gasto. Acima de 100% significa produzir mais rápido que o padrão.</dd>
+
+    <dt>Eficiência Ficha</dt>
+    <dd>Eficiência calculada com o tempo padrão da etapa, sem considerar tempos específicos da OP. Mostra a aderência à ficha técnica.</dd>
+
+    <dt>Eficiência Referência</dt>
+    <dd>Eficiência calculada com o tempo de referência do próprio profissional. Disponível no modo “fábrica”.</dd>
+
+    <dt>Equipe (grupo)</dt>
+    <dd>Agrupamento de profissionais usado para filtrar listas e organizar a produção. Gerenciado no quadro “Minhas Equipes”.</dd>
+
+    <dt>Estabelecimento</dt>
+    <dd>A fábrica cliente: nome, CNPJ, jornada, peça final e identidade visual. Todo dado do sistema pertence a um estabelecimento.</dd>
+
+    <dt>Etapa produtiva</dt>
+    <dd>Uma operação do fluxo (cortar, costurar, revisar). Tem descrição, tempo padrão e pode ter tempos de referência por profissional.</dd>
+
+    <dt>Etapa final</dt>
+    <dd>Etapa que representa a peça pronta. Definida pelo nome configurado como “Peça Final”, por palavras-chave ou pela última etapa final do fluxo.</dd>
+
+    <dt>Ficha técnica</dt>
+    <dd>Conjunto de tempos padrão das etapas de uma peça. No sistema, corresponde aos tempos cadastrados nas etapas e na OP.</dd>
+
+    <dt>Insight</dt>
+    <dd>Frase gerada automaticamente a partir dos números do dia (melhor etapa, destaque, comparação com a média). Não é análise de inteligência artificial.</dd>
+
+    <dt>Jornada</dt>
+    <dd>Minutos disponíveis por profissional em um dia. Definida nas Configurações e usada nos cálculos de capacidade e nos relatórios consolidados.</dd>
+
+    <dt>Meta do dia</dt>
+    <dd>Quantidade que se espera produzir de uma OP em um dia específico. Gravada no servidor e exibida nas barras de progresso.</dd>
+
+    <dt>Minutos lançados</dt>
+    <dd>Tempo efetivamente dedicado a uma etapa, digitado na célula do apontamento. É o denominador da eficiência.</dd>
+
+    <dt>Modo fábrica</dt>
+    <dd>Configuração do estabelecimento que habilita a eficiência de referência e as colunas comparativas no painel.</dd>
+
+    <dt>OP (ordem de produção)</dt>
+    <dd>Pedido de peças: descrição, quantidade, valor, prazo e a sequência de etapas pelas quais a peça passa.</dd>
+
+    <dt>Painel de TV</dt>
+    <dd>Tela de apresentação automática, com resumo, ranking, OPs e etapas sem produção, para monitor na fábrica.</dd>
+
+    <dt>PWA</dt>
+    <dd>Aplicação web instalável como atalho no celular ou desktop, sem loja de aplicativos.</dd>
+
+    <dt>SAM</dt>
+    <dd>Tempo usado para valorar uma peça. Resolvido em camadas: referência do profissional para a OP e etapa, referência para a etapa, tempo padrão da etapa.</dd>
+
+    <dt>Tempo de referência</dt>
+    <dd>Tempo medido de um profissional específico em uma etapa. Tem prioridade sobre o tempo padrão nos cálculos do painel e da análise individual.</dd>
+
+    <dt>Tempo improdutivo</dt>
+    <dd>Parada registrada (material, manutenção, reunião). Desconta tempo disponível e explica queda de eficiência.</dd>
+
+    <dt>Tempo padrão</dt>
+    <dd>Tempo esperado para fazer uma peça em uma etapa. Base da ficha técnica e da eficiência oficial.</dd>
+
+    <dt>Tempo trabalhado</dt>
+    <dd>Soma dos minutos lançados no período. É o denominador de todas as eficiências.</dd>
+
+    <dt>Tipo de produção</dt>
+    <dd>Marca se o lançamento é principal ou extra. “Extra” apenas identifica uma segunda linha do mesmo profissional na mesma hora — não é hora extra.</dd>
+  </dl>
+</section>
+
+<!-- ══════════════════ APÊNDICE A ══════════════════ -->
+<section class="sheet front">
+  <h1>Apêndice A — Matriz de verificação funcional</h1>
+  <p class="small">Cada funcionalidade descrita neste manual, o módulo que a implementa, como se chega até ela e o status real na versão analisada. <b>Disponível</b>: funciona pela interface. <b>Parcial</b>: funciona com limitação declarada. <b>Somente API</b>: existe no servidor, sem tela. <b>Indisponível na interface</b>: código presente, sem acesso pela navegação.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:32mm">Funcionalidade</th><th style="width:38mm">Arquivo / módulo</th><th style="width:34mm">Tela / caminho</th><th>O que faz</th><th style="width:22mm">Status</th></tr></thead>
+    <tbody>
+      <tr><td>Página inicial pública</td><td>router (<span class="kbd">/</span>) + view pública</td><td><span class="kbd">/</span></td><td>Apresentação do produto e botão de acesso.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Login</td><td>UserController / User.services</td><td><span class="kbd">/login</span></td><td>Autentica por e-mail e senha, emite sessão de 24 h.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Recuperação de senha</td><td>UserController (solicitar/alterar)</td><td><span class="kbd">/solicitar/alterar-senha</span>, <span class="kbd">/alterar-senha</span></td><td>Envia e-mail e grava nova senha.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Tela de não autorizado</td><td>router + guarda de rota</td><td><span class="kbd">/nao-autorizado</span></td><td>Bloqueia telas para as quais o perfil não tem permissão.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Menu lateral condicional</td><td>Sidebar.vue</td><td>Todas as telas internas</td><td>Exibe itens conforme a permissão do usuário; Configurações é condicional.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Configurações — leitura</td><td>ConfiguracoesEmpresaView + <span class="kbd">GET /empresa</span></td><td><span class="kbd">/configuracoes</span></td><td>Carrega dados da fábrica, jornada, logo e preferências.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Configurações — gravação</td><td>ConfiguracoesEmpresaView (<span class="kbd">PUT /empresa</span>)</td><td><span class="kbd">/configuracoes</span></td><td>Botão “Salvar Alterações” sem rota correspondente no servidor.</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Preferências de notificação</td><td>ConfiguracoesEmpresaView</td><td><span class="kbd">/configuracoes</span></td><td>Interruptores sem persistência nem rotina de envio.</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Lista de profissionais</td><td>EquipeView + <span class="kbd">GET /funcionarios</span></td><td><span class="kbd">/MinhaEquipe</span></td><td>Lista ativos com busca e filtro por grupo.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Cadastro de profissional</td><td>AdicionarProfissionalView + <span class="kbd">POST /funcionarios</span></td><td><span class="kbd">/adicionar-profissional</span></td><td>Nome, e-mail, função, permissão e foto.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Edição de profissional</td><td>EquipeView + <span class="kbd">PUT /funcionarios</span></td><td>Modal em <span class="kbd">/MinhaEquipe</span></td><td>Telefone, CPF, identidade, funções, equipe, notas.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Equipes em kanban</td><td>EquipesView / <span class="kbd">/equipes</span></td><td><span class="kbd">/minha-equipe</span></td><td>Cria equipes e move profissionais por arrastar e soltar.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Cadastro de OP</td><td>AdicionarPecaView + OP.services</td><td><span class="kbd">/adicionar-peca</span></td><td>Assistente de três etapas com revisão final.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Importação de OP por planilha</td><td><span class="kbd">POST /pecas/upload</span></td><td>Modal em <span class="kbd">/adicionar-peca</span></td><td>Cria OP, etapas e tempos de referência a partir de .xlsx.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Importação de OP por PDF</td><td>Análise de PDF no servidor</td><td>Modal em <span class="kbd">/adicionar-peca</span></td><td>Extrai campos e etapas para conferência; não cria a OP.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Quadro de OPs por status</td><td>ProducaoView</td><td><span class="kbd">/Producao</span></td><td>Quatro colunas com arrastar e soltar para mudar status.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Duplicar OP</td><td>OP.services.duplicarOP</td><td>Relatórios</td><td>Copia dados e etapas com novo nome e quantidade.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Excluir OP</td><td>OP.services</td><td>Relatórios</td><td>Remove a OP (alerta: afeta histórico).</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Etapas e tempo padrão</td><td>EtapasEmpresaView</td><td><span class="kbd">/etapas</span></td><td>Cards por etapa, grupos, tempos de referência.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Cronoanálise</td><td><span class="kbd">/cronoanalise</span>, <span class="kbd">/tempo-referencia</span></td><td>Modal em <span class="kbd">/etapas</span></td><td>Métodos contínua/repetitiva/UPH, TC/TN/TP e cronômetro.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Importação de etapas por planilha</td><td><span class="kbd">POST /etapas/upload</span></td><td>Modal em <span class="kbd">/etapas</span></td><td>Cria etapas e tempos de referência em lote.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Apontamento diário</td><td>RegistroDeProducao.vue</td><td><span class="kbd">/producao-funcionarios</span></td><td>Grade por hora, OP e etapa, com minutos e quantidades.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Salvamento automático</td><td>producao.socket.services + socket</td><td>Apontamento</td><td>Evento <span class="kbd">salvar-producao</span> com confirmação.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Regra dos 60 minutos</td><td>RegistroDeProducao.vue</td><td>Apontamento</td><td>Redistribui minutos excedentes na mesma hora.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Ausências</td><td><span class="kbd">/registrar-faltas</span>, <span class="kbd">/buscar-faltas</span></td><td>Apontamento</td><td>Dia inteiro ou parcial, com bloqueio de horário.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Fila offline</td><td>RegistroDeProducao.vue (IndexedDB/localStorage)</td><td>Apontamento</td><td>Reenvia lançamentos após queda de conexão.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Exportação do apontamento</td><td>RegistroDeProducao.vue</td><td>Apontamento</td><td>PDF e Excel do dia.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Meta do dia</td><td>metaDia.service + socket</td><td>Apontamento / Dashboard</td><td>Meta por OP; grava sempre com a data atual do servidor.</td><td><span class="st st-partial">Parcial</span></td></tr>
+      <tr><td>Dashboard do dia</td><td>DashboardView + ProducaoDia</td><td><span class="kbd">/dashboard</span></td><td>Eficiência, peças, ranking, detalhe por OP e insights.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Eficiência oficial e de ficha</td><td>producaoCalculos.js</td><td>Dashboard / Análise</td><td>Fórmula única com arredondamento inteiro.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Eficiência de referência</td><td>producaoCalculos.js + tipo de produção</td><td>Dashboard (modo fábrica)</td><td>Tempo do profissional como padrão comparativo.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Tempo improdutivo</td><td>DashboardView</td><td>Dashboard</td><td>Registra paradas com motivo, setor e período.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Notificações</td><td>DashboardView + serviços</td><td>Sino no menu</td><td>Alertas de produção e avisos administrativos.</td><td><span class="st st-ok">Disponível</span></td></tr>
+            <tr><td>Lista de OPs e PDF</td><td>RelatoriosView</td><td><span class="kbd">/relatorios</span></td><td>Filtros por descrição/status e PDF no navegador.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Estatísticas da OP</td><td>EstatisticaPorPecaView</td><td><span class="kbd">/pecas/:id</span></td><td>Progresso, eficiência por profissional, pipeline, PDF/Excel.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Adicionar etapa à OP</td><td>OP.services</td><td>Estatísticas da OP</td><td>Inclui etapa no fim do fluxo.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Análise individual</td><td>AnaliseProfissionalView</td><td><span class="kbd">/equipe/profissional/:id</span></td><td>Seis indicadores, cinco gráficos, tabela por OP/dia.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Relatório de produção</td><td>relatorioProducaoService + <span class="kbd">/relatorios/producao</span></td><td>Sem tela</td><td>JSON auditável e PDF com resumo e fórmula.</td><td><span class="st st-api">Somente API</span></td></tr>
+      <tr><td>Painel de TV</td><td>SlidesProducaoView + <span class="kbd">/producao/painel</span></td><td><span class="kbd">/slides-producao</span></td><td>Slides automáticos para monitor.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Chatbot de análise</td><td>View do Chatbot + <span class="kbd">/analise-producao</span>, <span class="kbd">/pergunta</span></td><td><span class="kbd">/eficiencia</span></td><td>Análise em linguagem natural com histórico.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>Indicação de profissionais</td><td><span class="kbd">/indicar-profissionais</span></td><td>Revisão do cadastro de OP</td><td>Sugere profissional por eficiência na etapa.</td><td><span class="st st-ok">Disponível</span></td></tr>
+      <tr><td>CycleCount</td><td>CycleCount.vue + CycleCount.services</td><td><span class="kbd">/cyclecount</span></td><td>Sessões, estações, eventos, ajustes auditáveis.</td><td><span class="st st-partial">Parcial</span></td></tr>
+            <tr><td>Financeiro</td><td>FinanceiroFabricaView</td><td><span class="kbd">/financeiro</span></td><td>Fluxo de caixa com receitas, despesas e saldo.</td><td><span class="st st-off">Indisponível na interface</span></td></tr>
+      <tr><td>Central de Ajuda</td><td>FaqDuvidas</td><td><span class="kbd">/duvidas</span></td><td>33 artigos em 8 categorias com busca.</td><td><span class="st st-ok">Disponível</span></td></tr>
+            <tr><td>Conclusão automática de OPs</td><td>opStatusCron.js</td><td>Rotina diária (19h, dias úteis)</td><td>Conclui OPs com 98% na etapa final.</td><td><span class="st st-ok">Disponível</span></td></tr>
+                </tbody>
+  </table>
+
+  <p class="small">Verificação feita por leitura do código-fonte do frontend, do backend, das rotas e dos serviços de cálculo, em novembro de 2026. Este apêndice é a lista de conferência prometida na introdução: cada linha liga uma funcionalidade ao módulo que a implementa e ao caminho de acesso.</p>
+</section>
+
+<!-- ══════════════════ APÊNDICE B ══════════════════ -->
+<section class="sheet front">
+  <h1>Apêndice B — Índice das capturas</h1>
+  <p>As doze capturas deste manual foram obtidas no sistema em funcionamento, com a base de demonstração. Esta lista permite localizar rapidamente a tela que ilustra cada assunto.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:12mm">Nº</th><th style="width:52mm">Tela</th><th>O que mostra</th><th style="width:22mm">Capítulo</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Página inicial</td><td>Apresentação do produto e botão de acesso.</td><td>2</td></tr>
+      <tr><td>2</td><td>Acesso</td><td>Campos de e-mail e senha, recuperação de senha.</td><td>2</td></tr>
+      <tr><td>3</td><td>Recuperação de senha</td><td>Solicitação de alteração por e-mail.</td><td>2</td></tr>
+      <tr><td>4</td><td>Relatórios e menu</td><td>Menu completo do administrador e lista de OPs.</td><td>2 e 9</td></tr>
+      <tr><td>5</td><td>Novo funcionário</td><td>Formulário de cadastro e níveis de permissão.</td><td>4</td></tr>
+      <tr><td>6</td><td>Adicionar OP — etapa 1</td><td>Dados do pedido e atalhos de importação.</td><td>5</td></tr>
+      <tr><td>7</td><td>Produção geral</td><td>Quadro de OPs por situação.</td><td>5</td></tr>
+      <tr><td>8</td><td>Registrar Prod.</td><td>Configuração do dia, horários e grade preenchida.</td><td>6</td></tr>
+      <tr><td>9</td><td>Dashboard</td><td>Indicadores do dia e ações do painel.</td><td>7</td></tr>
+      <tr><td>10</td><td>Gerenciar Etapas</td><td>Tempo padrão e tempos de referência por profissional.</td><td>8</td></tr>
+      <tr><td>11</td><td>Estatísticas da OP</td><td>Progresso, eficiência da peça e por funcionário.</td><td>9</td></tr>
+      <tr><td>12</td><td>Central de Ajuda</td><td>Artigos, busca e fórmula oficial da eficiência.</td><td>11</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <span class="label">Sobre dados de demonstração</span>
+    <p>A base usada nas capturas é de teste. Nomes de usuário no cabeçalho e e-mails de profissionais foram ocultados. Ao produzir novas capturas para a sua fábrica, use dados fictícios e oculte informações pessoais antes de compartilhar o material.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CONCLUSÃO / CONTRACAPA ══════════════════ -->
+<section class="end">
+  <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:8pt; letter-spacing:.3em; text-transform:uppercase; color:#a9cbb6; margin-bottom:6mm;">Conclusão</div>
+  <h1>O que o Linha Tex entrega hoje</h1>
+
+  <p style="font-size:11.5pt; line-height:1.6; max-width:150mm;">O Linha Tex resolve um problema específico e difícil: transformar o que acontece no chão de costura em um número confiável, no mesmo dia. Ele faz isso com uma grade de apontamento simples, uma fórmula única de eficiência e relatórios que mostram de onde cada resultado veio.</p>
+
+  <p style="font-size:11.5pt; line-height:1.6; max-width:150mm;">O sistema não é onipotente. Depende de apontamento completo, de tempos calibrados e de alguém que leia o painel todos os dias. Também tem limites claros nesta versão — a gravação das configurações, a meta retroativa, o relatório de produção sem tela e o financeiro fora do menu. Documentá-los é parte de usá-lo bem.</p>
+
+  <p style="font-size:11.5pt; line-height:1.6; max-width:150mm;">Para começar: cadastre as etapas com tempo padrão, cadastre a equipe, crie uma OP real e lance um dia inteiro de produção. No fim do dia, abra o Dashboard e confira se o número corresponde ao que aconteceu na fábrica. Quando corresponder, o sistema deixou de ser uma ferramenta e passou a ser a memória da produção.</p>
+
+  <div style="border-top:1px solid rgba(255,255,255,.3); margin-top:14mm; padding-top:5mm; display:flex; justify-content:space-between; font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; font-size:8.4pt; color:#bfdcc9;">
+    <div>LINHA TEX · Manual oficial do sistema<div style="color:#8fb8a0; font-size:7.6pt; margin-top:1mm;">Edição de novembro de 2026</div></div>
+    <div style="text-align:right;">Documento baseado na análise do código-fonte<div style="color:#8fb8a0; font-size:7.6pt; margin-top:1mm;">Uso interno e treinamento</div></div>
+  </div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,463 @@
+<!-- ══════════════════ CAPÍTULO 3 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 03</div>
+    <h1>Cadastro e configuração do estabelecimento</h1>
+    <p class="dek">Os dados da fábrica que alimentam jornada, metas, etapas finais e identidade visual — e o que o sistema realmente grava hoje.</p>
+  </div>
+
+  <p class="lead">Tudo o que o Linha Tex calcula depende de três informações do estabelecimento: quantos minutos a fábrica trabalha por dia, qual é a etapa que representa a peça pronta e qual é o tipo de produção. Esses dados ficam na tela de Configurações.</p>
+
+  <h2><span class="n">3.1</span>Onde ficam as configurações</h2>
+  <p>O item <b>Configurações</b> aparece no fim do menu lateral, com o ícone de engrenagem. A tela se chama <b>Ajustes do Estabelecimento</b> e está dividida em quatro blocos: Informações Básicas, Produção, Identidade Visual e Preferências. No rodapé há dois botões: <b>Restaurar Padrão</b> e <b>Salvar Alterações</b>.</p>
+
+  <div class="warn">
+    <span class="label">Atenção antes de usar esta tela</span>
+    <p>Na versão analisada, a tela <b>lê</b> os dados do estabelecimento, mas o servidor não possui a rota de gravação correspondente. Na prática, ao clicar em <b>Salvar Alterações</b> aparece uma mensagem de erro e nada é persistido. Use a tela para <b>consulta</b>; alterações de cadastro devem ser solicitadas ao suporte do Linha Tex até que a gravação seja liberada.</p>
+  </div>
+
+  <h2><span class="n">3.2</span>Informações Básicas</h2>
+  <p>O primeiro bloco reúne a identificação da fábrica:</p>
+
+  <table>
+    <thead><tr><th style="width:44mm">Campo</th><th>O que é</th><th style="width:58mm">Impacto no sistema</th></tr></thead>
+    <tbody>
+      <tr><td><b>Nome do Estabelecimento</b></td><td>Nome comercial usado no sistema e nos relatórios.</td><td>Aparece no cabeçalho dos relatórios em PDF e no painel de TV.</td></tr>
+      <tr><td><b>CNPJ</b></td><td>Identificador da fábrica no banco de dados.</td><td>É a chave que separa os dados de cada cliente. Todo lançamento, OP, etapa e profissional pertence a um CNPJ.</td></tr>
+      <tr><td><b>Endereço</b></td><td>Endereço da unidade produtiva.</td><td>Informativo.</td></tr>
+      <tr><td><b>Telefone</b></td><td>Contato da fábrica.</td><td>Informativo.</td></tr>
+      <tr><td><b>Peça Final/Produto</b></td><td>Nome da etapa que representa a peça pronta (por exemplo, “Revisão Final”).</td><td><b>Crítico.</b> Define o que conta como peça concluída nos relatórios e no painel de TV. Veja 3.4.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">3.3</span>Configurações de Produção</h2>
+  <p>O segundo bloco tem dois campos numéricos:</p>
+
+  <h3>Tempo de Produção Diário (minutos)</h3>
+  <p>Representa quantos minutos a fábrica tem disponíveis por pessoa em um dia normal. O valor sugerido na tela é <b>480</b> (oito horas) e o campo aceita de 60 a 1440 minutos, em passos de 30. A própria tela explica o uso: “o tempo de produção é usado para calcular a capacidade de produção diária”.</p>
+  <ul>
+    <li>Se a fábrica trabalha 8 horas, o valor é <b>480</b>; se trabalha 9 horas, <b>540</b>.</li>
+    <li>Esse número é o <b>teto de jornada</b> usado nas contas de capacidade e na consolidação de relatórios e do painel de evolução.</li>
+    <li>Quando o campo está vazio no banco, o sistema assume 480 minutos.</li>
+  </ul>
+
+  <h3>Horas de Trabalho por Dia</h3>
+  <p>Campo de carga horária em horas (1 a 24). É a versão “em horas” da mesma informação, usada como referência visual e de cadastro. O cálculo do sistema trabalha em <b>minutos</b>; por isso, o campo de minutos é o que manda.</p>
+
+  <div class="tip">
+    <span class="label">Como definir a jornada</span>
+    <p>Conte apenas o tempo em que as pessoas efetivamente podem costurar: desconte almoço, café e paradas fixas. Uma fábrica que abre 8h e fecha 17h, com uma hora de almoço, tem 480 minutos — não 540.</p>
+  </div>
+
+  <h2><span class="n">3.4</span>A etapa final e por que ela muda os números</h2>
+  <p>Uma OP passa por várias etapas, mas nem toda peça que passa pela costura está pronta. O Linha Tex separa dois conceitos:</p>
+  <ul>
+    <li><b>Produção registrada</b> — soma de tudo o que foi apontado em qualquer etapa. Serve para acompanhar volume de trabalho.</li>
+    <li><b>Produção concluída</b> — soma apenas do que foi apontado na <b>etapa final</b> da OP. É o que conta como peça pronta.</li>
+  </ul>
+
+  <p>Para decidir qual etapa é a final, o sistema aplica uma regra em camadas:</p>
+  <ol class="steps">
+    <li><b>Nome configurado em “Peça Final/Produto”.</b> Se o nome bater exatamente com uma etapa final da OP, ela tem prioridade.</li>
+    <li><b>Palavras-chave no nome da etapa.</b> Sem configuração, o sistema considera finais as etapas cujo nome contenha termos como <i>final</i>, <i>revisão</i>, <i>acabamento</i>, <i>qualidade</i>, <i>expedicao</i>. A expressão “revisão intermediária” é explicitamente excluída.</li>
+    <li><b>Última do fluxo.</b> Se a OP tiver mais de uma etapa final, vale a última na ordem cadastrada.</li>
+  </ol>
+
+  <div class="note">
+    <span class="label">Recomendação de implantação</span>
+    <p>Dê à sua etapa de revisão/acabamento um nome que contenha “Revisão Final” e repita esse nome no campo <b>Peça Final/Produto</b>. Isso elimina ambiguidade e faz os indicadores de peça pronta coincidirem com a realidade da fábrica.</p>
+  </div>
+
+  <h2><span class="n">3.5</span>Tipo de produção: padrão ou fábrica</h2>
+  <p>O estabelecimento tem um modo de operação gravado no banco, com dois valores: <b>padrao</b> e <b>fabrica</b>. Ele não é editável na tela de Configurações — é definido na implantação.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:32mm">Modo</th><th>Efeito na interface</th></tr></thead>
+    <tbody>
+      <tr><td><b>padrão</b></td><td>O painel mostra <b>Eficiência Geral</b> (oficial) e <b>Eficiência Ficha</b>. As colunas e filtros de “Eficiência Referência” ficam ocultos.</td></tr>
+      <tr><td><b>fábrica</b></td><td>Além dos dois indicadores anteriores, o painel exibe <b>Eficiência Referência</b>, filtros por faixa de referência, ordenação por referência e o detalhe de capacidade por referência em cada OP.</td></tr>
+    </tbody>
+  </table>
+
+  <p>O modo “fábrica” faz sentido quando a empresa mede tempo por profissional (cronoanálise individual) e quer comparar o rendimento real com o tempo de cada pessoa. No modo “padrão”, a referência principal é o tempo padrão da ficha técnica.</p>
+
+  <h2><span class="n">3.6</span>Identidade Visual</h2>
+  <p>O bloco permite enviar a logomarca da fábrica. A imagem é lida do computador, exibida em pré-visualização e limitada a <b>2 MB</b>, nos formatos PNG e JPG. Há um botão para remover a logo carregada.</p>
+  <p>Como a gravação de configurações não está disponível no servidor atual (veja 3.1), a logo não é persistida por esta tela. Ela é enviada no corpo da requisição quando o salvamento é acionado.</p>
+
+  <h2><span class="n">3.7</span>Preferências</h2>
+  <p>Dois interruptores: <b>Notificações</b> (“receba alertas sobre marcos importantes de produção”) e <b>Relatórios Automáticos</b> (“envie relatórios de produção automaticamente”).</p>
+  <div class="note">
+    <span class="label">Status real</span>
+    <p>Esses dois interruptores existem apenas na tela: não há gravação no servidor nem rotina automática de envio de relatórios vinculada a eles. As notificações que o sistema realmente gera são outras — alertas de baixa produtividade durante o apontamento e avisos administrativos enviados pelo time Linha Tex. Veja o Capítulo 10.</p>
+  </div>
+
+  <h2><span class="n">3.8</span>Restaurar padrão</h2>
+  <p>O botão <b>Restaurar Padrão</b> pede confirmação e devolve os campos ao último estado carregado do servidor, descartando alterações não salvas. Ele não apaga dados da fábrica: apenas desfaz o que estava sendo digitado na tela.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Configurações: leitura <span class="st st-ok">disponível</span> · gravação <span class="st st-partial">parcial (rota ausente)</span> · jornada em minutos alimenta capacidade e relatórios · peça final define peça concluída · tipo de produção altera colunas do painel · logo até 2 MB · preferências sem gravação.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 4 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 04</div>
+    <h1>Gestão de profissionais e equipe</h1>
+    <p class="dek">Cadastro, edição, organização em equipes e a leitura do desempenho individual — a base de todo apontamento.</p>
+  </div>
+
+  <p class="lead">No Linha Tex, o profissional é mais do que um nome: é a chave que liga produção, tempo de referência, ausências, ranking e análise individual. Um cadastro mal feito contamina todos os indicadores.</p>
+
+  <h2><span class="n">4.1</span>A tela Funcionários</h2>
+  <p>O item <b>Funcionários</b> abre a lista de profissionais ativos da fábrica. A tela tem uma barra superior com filtro por grupo (equipe), campo de busca por nome, botão <b>Novo profissional</b> e botão <b>Nova equipe</b>.</p>
+  <p>Cada profissional aparece em um cartão com foto, nome, funções e notas. Ao lado do cartão, dois botões: <b>Editar</b> e <b>Ver desempenho</b>.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:38mm">Elemento</th><th>O que faz</th></tr></thead>
+    <tbody>
+      <tr><td><b>Filtro por grupo</b></td><td>Mostra apenas os profissionais de uma equipe específica. Alimentado pelas equipes cadastradas.</td></tr>
+      <tr><td><b>Busca por nome</b></td><td>Filtra a lista enquanto se digita, sem recarregar a página.</td></tr>
+      <tr><td><b>Novo profissional</b></td><td>Abre o formulário de cadastro (item 4.2).</td></tr>
+      <tr><td><b>Nova equipe</b></td><td>Leva ao quadro de equipes, onde se criam times e se movem profissionais (item 4.4).</td></tr>
+      <tr><td><b>Editar</b></td><td>Abre a janela de edição do profissional (item 4.3).</td></tr>
+      <tr><td><b>Ver desempenho</b></td><td>Abre a análise individual do profissional (Capítulo 9, seção 9.4).</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <span class="label">Só aparecem profissionais ativos</span>
+    <p>A lista é montada com os profissionais de situação <b>ativa</b>. Profissionais inativados deixam de aparecer na tela e no apontamento, mas o histórico de produção deles continua no banco e nos relatórios do período em que trabalharam. Se a fábrica não tiver nenhum profissional ativo, a tela exibe uma mensagem de erro em vez da lista — nesse caso, cadastre o primeiro profissional.</p>
+  </div>
+
+  <h2><span class="n">4.2</span>Como cadastrar um profissional</h2>
+  <p>O cadastro fica em <b>Funcionários → Novo profissional</b> (endereço <span class="kbd">/adicionar-profissional</span>). A tela tem um único bloco, “Dados do Funcionário”:</p>
+
+  <table>
+    <thead><tr><th style="width:44mm">Campo</th><th>Preenchimento</th><th style="width:44mm">Observações</th></tr></thead>
+    <tbody>
+      <tr><td><b>Nome completo</b></td><td>Nome do profissional.</td><td>Aparece no ranking, nos relatórios e no painel de TV.</td></tr>
+      <tr><td><b>Idade</b></td><td>Número, mínimo 16.</td><td>Informativo.</td></tr>
+      <tr><td><b>E-mail</b></td><td>E-mail único no sistema.</td><td><b>É o login e a identificação do profissional.</b> Não pode repetir.</td></tr>
+      <tr><td><b>Função principal</b></td><td>Corte, Costura, Acabamento ou Supervisor.</td><td>Usado como referência organizacional.</td></tr>
+      <tr><td><b>Permissão</b></td><td>Admin, Gestor ou funcionario.</td><td>Define o nível de acesso (Capítulo 2).</td></tr>
+      <tr><td><b>Foto</b></td><td>Arquivo de imagem do computador.</td><td>Sem foto, o sistema usa uma imagem padrão.</td></tr>
+      <tr><td><b>Outras funções</b></td><td>Texto livre (ex.: “Corte, Acabamento”).</td><td>Complementa a função principal.</td></tr>
+    </tbody>
+  </table>
+
+  <ol class="steps">
+    <li>Abra <b>Funcionários</b> e clique em <b>Novo profissional</b>.</li>
+    <li>Preencha nome, idade, e-mail, função principal e permissão.</li>
+    <li>Se quiser, selecione uma foto — ela é enviada antes do cadastro e vinculada ao perfil.</li>
+    <li>Clique em <b>Cadastrar Funcionário</b>. O sistema mostra o carregamento, grava e volta para a lista.</li>
+    <li>Confira o cartão do novo profissional na lista.</li>
+  </ol>
+
+  <div class="warn">
+    <span class="label">Senha inicial</span>
+    <p>O profissional criado por esta tela recebe uma <b>senha inicial padrão definida na configuração do servidor</b>, não escolhida na tela. Oriente cada pessoa a trocar a senha no primeiro acesso, pelo link “Esqueceu sua senha?”. O administrador do sistema deve informar qual é essa senha inicial ao criar os usuários — ela não aparece na interface.</p>
+  </div>
+
+  <figure>
+    <img src="img/20-novo-profissional.png" alt="Formulário de cadastro de novo funcionário">
+    <figcaption><b>Captura real 5 — Novo funcionário.</b> Nome, idade, e-mail, função principal, permissão, foto e outras funções. O e-mail informado aqui é o login do profissional e não pode se repetir.</figcaption>
+  </figure>
+
+  <h2><span class="n">4.3</span>Como editar um profissional</h2>
+  <p>O botão <b>Editar</b> abre uma janela com foto e campos. É o único lugar da interface onde telefone, CPF, identidade e notas podem ser preenchidos.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:44mm">Campo</th><th>Uso</th></tr></thead>
+    <tbody>
+      <tr><td><b>Foto</b></td><td>Clique na imagem para trocar; a nova foto substitui a anterior.</td></tr>
+      <tr><td><b>Nome</b></td><td>Corrige grafia; o nome novo passa a valer em relatórios futuros.</td></tr>
+      <tr><td><b>Telefone</b></td><td>Contato do profissional.</td></tr>
+      <tr><td><b>Idade</b></td><td>Ajuste cadastral.</td></tr>
+      <tr><td><b>CPF</b></td><td>Documento, texto livre.</td></tr>
+      <tr><td><b>Identidade</b></td><td>RG, texto livre.</td></tr>
+      <tr><td><b>Funções</b></td><td>Descrição das funções exercidas.</td></tr>
+      <tr><td><b>Equipe</b></td><td>Equipe à qual o profissional pertence.</td></tr>
+      <tr><td><b>Notas</b></td><td>Observações gerais sobre o profissional.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Depois de salvar, a janela fecha e a lista é recarregada. Se a gravação falhar, aparece o aviso “Erro ao salvar alterações” e nada muda.</p>
+
+  <h2><span class="n">4.4</span>Equipes: o quadro arrastável</h2>
+  <p>O botão <b>Nova equipe</b> leva à tela <b>Minhas Equipes</b> (endereço <span class="kbd">/minha-equipe</span>), um quadro no estilo kanban com uma coluna <b>Disponíveis</b> e uma coluna para cada equipe cadastrada. Cada coluna mostra um contador de profissionais.</p>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <rect width="720" height="250" fill="#f6faf7"/>
+        <g>
+          <rect x="20" y="30" width="200" height="190" rx="5" fill="#fff" stroke="#dfe8e2"/>
+          <text x="38" y="56" font-size="11" font-weight="bold" fill="#0d3927">Disponíveis</text>
+          <text x="186" y="56" font-size="10" fill="#7aaa8c" text-anchor="end">6</text>
+          <g fill="#eef4f0" stroke="#d3e0d8">
+            <rect x="36" y="68" width="168" height="34" rx="3"/><rect x="36" y="110" width="168" height="34" rx="3"/>
+            <rect x="36" y="152" width="168" height="34" rx="3"/>
+          </g>
+          <g font-size="9.5" fill="#1c2b23">
+            <text x="48" y="89">Ana Souza</text><text x="48" y="131">Rafael Lima</text><text x="48" y="173">Joana Alves</text>
+          </g>
+        </g>
+        <g>
+          <rect x="248" y="30" width="200" height="190" rx="5" fill="#fff" stroke="#dfe8e2"/>
+          <text x="266" y="56" font-size="11" font-weight="bold" fill="#0d3927">Equipe A</text>
+          <text x="414" y="56" font-size="10" fill="#7aaa8c" text-anchor="end">4</text>
+          <g fill="#e8f2ec" stroke="#c9ded2">
+            <rect x="264" y="68" width="168" height="34" rx="3"/><rect x="264" y="110" width="168" height="34" rx="3"/>
+          </g>
+          <g font-size="9.5" fill="#1c2b23"><text x="276" y="89">Marcos Dias</text><text x="276" y="131">Paula Reis</text></g>
+        </g>
+        <g>
+          <rect x="476" y="30" width="200" height="190" rx="5" fill="#fff" stroke="#dfe8e2"/>
+          <text x="494" y="56" font-size="11" font-weight="bold" fill="#0d3927">Equipe B</text>
+          <text x="642" y="56" font-size="10" fill="#7aaa8c" text-anchor="end">2</text>
+          <g fill="#e8f2ec" stroke="#c9ded2"><rect x="492" y="68" width="168" height="34" rx="3"/></g>
+          <g font-size="9.5" fill="#1c2b23"><text x="504" y="89">Bia Nunes</text></g>
+        </g>
+        <g stroke="#4b7d63" stroke-width="1.3" fill="none">
+          <path d="M212 120 C 228 120, 232 110, 244 110"/>
+          <path d="M440 120 C 456 120, 460 110, 472 110"/>
+        </g>
+        <text x="20" y="238" font-size="9.5" fill="#164B33">Arraste o cartão de um profissional para outra coluna para movê-lo de equipe.</text>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 2 — Quadro de equipes.</b> Representação do funcionamento da tela “Minhas Equipes”: coluna de disponíveis, colunas por equipe e movimentação por arrastar e soltar.</figcaption>
+  </figure>
+
+  <ol class="steps">
+    <li>Abra <b>Funcionários → Nova equipe</b>.</li>
+    <li>Clique em <b>+ Nova Equipe</b> e informe o nome do time.</li>
+    <li>Arraste profissionais da coluna <b>Disponíveis</b> para a coluna da equipe.</li>
+    <li>Para retirar alguém da equipe, arraste o cartão de volta para <b>Disponíveis</b>.</li>
+  </ol>
+
+  <p>O filtro por equipe, na tela de Funcionários, passa a considerar essas colunas. A equipe também aparece no campo “Equipe” da janela de edição do profissional.</p>
+
+  <h2><span class="n">4.5</span>O que os dados individuais significam</h2>
+  <p>O botão <b>Ver desempenho</b> abre a análise individual, detalhada no Capítulo 9. Em resumo, ela mostra seis indicadores no topo:</p>
+  <ul>
+    <li><b>Produção total</b> — peças processadas no período (todas as etapas), com a contagem de peças únicas quando disponível.</li>
+    <li><b>Horas trabalhadas</b> — soma dos minutos lançados, convertida em horas, com o número de registros.</li>
+    <li><b>Eficiência média</b> — o indicador de Tempo Fábrica, com a eficiência de ficha ao lado para comparação.</li>
+    <li><b>Tempo médio por peça</b> — tempo realmente gasto por peça.</li>
+    <li><b>Tempo Fábrica médio</b> — o tempo esperado por peça, com o tempo padrão da etapa ao lado.</li>
+    <li><b>OPs trabalhadas</b> — quantas OPs, etapas e dias o profissional tocou no período.</li>
+  </ul>
+
+  <div class="tip">
+    <span class="label">Como usar na prática</span>
+    <p>Compare sempre <b>tempo médio por peça</b> com <b>Tempo Fábrica médio</b>: a diferença entre eles é o ganho ou a perda de ritmo. Eficiência sozinha não conta a história — um profissional pode ter eficiência alta produzindo pouco, se o tempo lançado for curto.</p>
+  </div>
+
+  <h2><span class="n">4.6</span>Faltas e ausências</h2>
+  <p>As ausências são registradas na própria tela de apontamento, no botão <b>Ausência</b> ao lado do nome do profissional. Existem dois tipos: <b>dia inteiro</b> e <b>parcial</b>, com um ou mais períodos e observação livre. O sistema bloqueia o lançamento de produção nos horários de ausência e desconta o tempo correspondente do dia.</p>
+  <p>A consulta de faltas do período fica disponível no servidor e é carregada junto com o apontamento, para que a tela já abra com as ausências registradas.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Lista de ativos · cadastro com foto · edição completa · equipes em kanban · análise individual · ausências registradas no apontamento. Todos <span class="st st-ok">disponíveis</span>.</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 5 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 05</div>
+    <h1>Gestão de ordens de produção</h1>
+    <p class="dek">Como cadastrar uma OP em três etapas, montar a sequência produtiva, importar por planilha ou PDF, duplicar e acompanhar o ciclo de status.</p>
+  </div>
+
+  <p class="lead">A ordem de produção é o documento que amarra cliente, peça, quantidade, prazo, etapas e metas. Tudo o que a fábrica aponta depois é registrado “dentro” de uma OP.</p>
+
+  <h2><span class="n">5.1</span>Onde ficam as OPs</h2>
+  <p>Há três portas de entrada para as ordens de produção:</p>
+  <table class="compact">
+    <thead><tr><th style="width:46mm">Tela</th><th>Para que serve</th></tr></thead>
+    <tbody>
+      <tr><td><b>Adicionar OP</b> (<span class="kbd">/adicionar-peca</span>)</td><td>Cadastro de uma nova OP, com etapas e tempos.</td></tr>
+      <tr><td><b>Produção geral</b> (<span class="kbd">/Producao</span>)</td><td>Quadro por situação, com arrastar e soltar para mudar o status.</td></tr>
+      <tr><td><b>Relatórios</b> (<span class="kbd">/relatorios</span>)</td><td>Lista tabular com filtros, PDF, detalhamento, duplicação e exclusão.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">5.2</span>Cadastro em três etapas</h2>
+  <p>O cadastro foi desenhado como um assistente. No topo, uma trilha mostra em que etapa você está; ao final, um resumo confirma os dados antes de gravar.</p>
+
+  <figure>
+    <img src="img/13-adicionar-op.png" alt="Primeira etapa do cadastro de OP">
+    <figcaption><b>Captura real 6 — Adicionar OP, etapa 1.</b> A trilha no topo mostra as três etapas do assistente. À direita, os atalhos <i>Cadastrar por planilha</i> e <i>Cadastrar OP por PDF</i>; abaixo, os dados do pedido.</figcaption>
+  </figure>
+
+  <h3>Etapa 1 — Informações Básicas</h3>
+  <table>
+    <thead><tr><th style="width:44mm">Campo</th><th>O que informar</th><th style="width:48mm">Efeito</th></tr></thead>
+    <tbody>
+      <tr><td><b>Descrição da peça</b></td><td>Nome que identifica a OP na fábrica.</td><td>Aparece em todas as listas, no apontamento e nos relatórios.</td></tr>
+      <tr><td><b>Quantidade</b></td><td>Total de peças do pedido.</td><td>Vira a quantidade-meta de cada etapa da OP.</td></tr>
+      <tr><td><b>Valor da peça (R$)</b></td><td>Valor unitário combinado.</td><td>Informativo e financeiro; não entra no cálculo de eficiência.</td></tr>
+      <tr><td><b>Data de entrega</b></td><td>Prazo do pedido.</td><td>Exibido no detalhe da OP e nas estatísticas.</td></tr>
+      <tr><td><b>Pedido por</b></td><td>Cliente ou origem do pedido.</td><td>Exibido no cabeçalho das estatísticas da OP.</td></tr>
+      <tr><td><b>Tempo padrão (min)</b></td><td>Tempo padrão total da peça, se conhecido.</td><td>Referência da peça; também usado em telas de produção.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Nesta mesma etapa ficam dois atalhos importantes: <b>Cadastrar por planilha</b> e <b>Cadastrar OP por PDF</b> (itens 5.4 e 5.5).</p>
+
+  <h3>Etapa 2 — Processo de Produção</h3>
+  <p>As etapas cadastradas na fábrica aparecem como “chips”. Clicando em uma etapa, ela é adicionada à linha de produção; arrastando os blocos, você define a ordem real do fluxo. O botão de remover retira a etapa da OP sem apagá-la do cadastro.</p>
+  <p>Abaixo da linha de produção, um gráfico compara o tempo padrão da peça com a soma dos tempos das etapas escolhidas — é o primeiro alerta de ficha incoerente.</p>
+
+  <h3>Etapa 3 — Revisão e Cadastro</h3>
+  <p>O resumo mostra todos os dados digitados e, principalmente, <b>profissionais indicados por etapa</b>: para cada etapa da OP, o sistema sugere o profissional com melhor eficiência naquela etapa, com o percentual ao lado. É uma recomendação, não uma alocação — a alocação real acontece no apontamento.</p>
+  <p>O botão <b>Cadastrar Peça</b> grava a OP. A partir daí ela aparece no quadro de produção e no apontamento.</p>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4b7d63"/></marker></defs>
+        <rect width="760" height="250" fill="#f6faf7"/>
+        <g>
+          <rect x="24" y="70" width="120" height="56" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="84" y="94" font-size="11" font-weight="bold" fill="#0d3927" text-anchor="middle">Etapa 1</text>
+          <text x="84" y="110" font-size="9" fill="#5b6f64" text-anchor="middle">dados do pedido</text>
+        </g>
+        <g>
+          <rect x="184" y="70" width="140" height="56" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="254" y="94" font-size="11" font-weight="bold" fill="#0d3927" text-anchor="middle">Etapa 2</text>
+          <text x="254" y="110" font-size="9" fill="#5b6f64" text-anchor="middle">sequência de etapas</text>
+        </g>
+        <g>
+          <rect x="364" y="70" width="130" height="56" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="429" y="94" font-size="11" font-weight="bold" fill="#0d3927" text-anchor="middle">Etapa 3</text>
+          <text x="429" y="110" font-size="9" fill="#5b6f64" text-anchor="middle">revisão e cadastro</text>
+        </g>
+        <g>
+          <rect x="534" y="56" width="200" height="84" rx="4" fill="#0d3927"/>
+          <text x="634" y="82" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">OP criada</text>
+          <text x="634" y="100" font-size="9" fill="#cfe6d8" text-anchor="middle">disponível no apontamento</text>
+          <text x="634" y="116" font-size="9" fill="#cfe6d8" text-anchor="middle">e no quadro de produção</text>
+        </g>
+        <g stroke="#4b7d63" stroke-width="1.3" fill="none" marker-end="url(#ar2)">
+          <path d="M148 98 L178 98"/><path d="M328 98 L358 98"/><path d="M498 98 L528 98"/>
+        </g>
+        <g font-size="9.5" fill="#164B33">
+          <text x="24" y="160">Atalhos da etapa 1:</text>
+          <text x="24" y="178">• Cadastrar por planilha (.xlsx)</text>
+          <text x="24" y="194">• Cadastrar OP por PDF (até 8 MB)</text>
+          <text x="24" y="210">• Preenchimento manual</text>
+        </g>
+        <g font-size="9.5" fill="#164B33">
+          <text x="360" y="160">Regras aplicadas ao gravar:</text>
+          <text x="360" y="178">• cada etapa da OP recebe a quantidade-meta do pedido</text>
+          <text x="360" y="194">• etapas citadas mas não cadastradas são criadas na hora</text>
+          <text x="360" y="210">• a OP nasce como “não iniciada”</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 3 — Fluxo de cadastro da OP.</b> O assistente conduz do pedido à sequência produtiva e ao resumo; a gravação cria a OP e seus vínculos de etapa.</figcaption>
+  </figure>
+
+  <h2><span class="n">5.3</span>Ciclo de status da OP</h2>
+  <p>Uma OP percorre quatro situações, todas visíveis no quadro <b>Produção geral</b>:</p>
+
+  <table>
+    <thead><tr><th style="width:42mm">Status</th><th>Significado</th><th>Como chega lá</th></tr></thead>
+    <tbody>
+      <tr><td><b>Não iniciadas</b></td><td>Cadastrada, sem apontamento relevante.</td><td>É o estado inicial de toda OP nova.</td></tr>
+      <tr><td><b>Em andamento</b></td><td>Já tem produção registrada.</td><td>Ao lançar produção ou arrastar o cartão no quadro.</td></tr>
+      <tr><td><b>Aguardando coleta</b></td><td>Produção encerrada, aguardando retirada pelo cliente.</td><td>Arrastando o cartão ou alterando o status.</td></tr>
+      <tr><td><b>Concluídas</b></td><td>Pedido finalizado.</td><td>Manual, ou automaticamente quando a produção da etapa final atinge 98% da quantidade.</td></tr>
+    </tbody>
+  </table>
+
+  <p>O quadro mostra, em cada coluna, o número de OPs e o total de peças. Na coluna de concluídas, apenas as seis últimas são exibidas, com um aviso de quantas ficaram de fora — para não estourar a tela.</p>
+  <p>Existe também uma rotina automática no servidor, executada nos dias úteis ao fim do expediente, que conclui as OPs cuja produção na etapa final já atingiu o limiar e limpa notificações antigas.</p>
+
+  <div class="tip">
+    <span class="label">Arrastar muda o status</span>
+    <p>Arrastar um cartão entre colunas é a forma mais rápida de corrigir a situação de uma OP. Se a mudança for indevida, arraste de volta — o sistema grava o novo status imediatamente.</p>
+  </div>
+
+  <figure>
+    <img src="img/14-producao-geral.png" alt="Quadro de produção por status">
+    <figcaption><b>Captura real 7 — Produção geral.</b> Cada coluna é uma situação da OP, com total de peças e de ordens. Arrastar um cartão entre colunas muda o status.</figcaption>
+  </figure>
+
+  <h2><span class="n">5.4</span>Importação por planilha</h2>
+  <p>No topo da primeira etapa do cadastro, o botão <b>Cadastrar por planilha</b> abre uma janela para envio de arquivo <b>.xlsx</b>. O processamento acontece no servidor e cria, de uma vez: a OP, as etapas (reaproveitando as existentes quando nome e tempo coincidem) e os tempos de referência dos profissionais citados.</p>
+
+  <h4>Layout esperado</h4>
+  <p>A planilha é lida em duas partes:</p>
+  <ul>
+    <li><b>Dados da peça:</b> a primeira linha em que a coluna A tem descrição e as colunas B e C têm número é tratada como <b>descrição</b>, <b>quantidade</b> e <b>valor</b>. A coluna D, se preenchida, é o <b>tempo padrão da peça</b>.</li>
+    <li><b>Etapas:</b> o sistema procura a linha de cabeçalho com os títulos <span class="kbd">descricao_etapa</span> e <span class="kbd">tempo_padrao</span>. A partir dela, cada linha com descrição preenchida vira uma etapa da OP.</li>
+    <li><b>Colunas opcionais:</b> <span class="kbd">funcionario</span> e <span class="kbd">tempo_funcionario</span> criam (ou atualizam) o tempo de referência daquele profissional naquela etapa.</li>
+  </ul>
+
+  <h4>O que a importação devolve</h4>
+  <p>Ao final, a tela informa a peça criada, quantas etapas foram criadas e quantas reaproveitadas, o tempo total das etapas, o tempo padrão da peça e quantos tempos de referência foram criados, reaproveitados ou atualizados.</p>
+
+  <div class="warn">
+    <span class="label">Limitações reais da importação por planilha</span>
+    <p>• A OP é criada <b>imediatamente</b>, sem tela de conferência — confira a planilha antes de enviar.<br>
+    • A data do pedido é gravada como a data do envio.<br>
+    • O profissional é identificado pelo <b>primeiro nome</b>. Se houver dois “Ana” na fábrica, a importação avisa que o nome é ambíguo e pede o nome completo na planilha.<br>
+    • Nomes não encontrados geram aviso e <b>não</b> criam tempo de referência.<br>
+    • Etapas existentes só são reaproveitadas quando a descrição (sem acentos e sem o tempo entre parênteses) e o tempo padrão coincidem.</p>
+  </div>
+
+  <h2><span class="n">5.5</span>Importação de OP por PDF</h2>
+  <p>O botão <b>Cadastrar OP por PDF</b> abre uma janela própria. O arquivo deve ter até <b>8 MB</b>. O servidor extrai o texto do documento e procura os dados por rótulos comuns em ordens de produção.</p>
+
+  <ol class="steps">
+    <li>Clique em <b>Cadastrar OP por PDF</b> e escolha o arquivo no computador, celular ou tablet.</li>
+    <li>Clique em <b>Processar PDF</b>. O sistema mostra “Extraindo dados...”.</li>
+    <li>Confira os campos preenchidos: descrição, quantidade, valor, data de entrega, pedido por, tempo padrão e observações. Campos que não foram encontrados aparecem com a etiqueta <b>“não identificado”</b>.</li>
+    <li>Revise as <b>etapas identificadas no documento</b>. É possível remover uma etapa pelo “x”. Etapas citadas que não existem no cadastro aparecem em um aviso separado.</li>
+    <li>Clique em <b>Usar dados extraídos</b>. Os dados passam para o formulário do cadastro, na etapa 1.</li>
+    <li>Siga para a etapa 2 e confirme a sequência de etapas; depois revise e clique em <b>Cadastrar Peça</b>.</li>
+  </ol>
+
+  <div class="note">
+    <span class="label">Importante: o PDF não cria a OP sozinho</span>
+    <p>A importação por PDF é uma <b>leitura assistida</b>. O documento é analisado e os campos são sugeridos para conferência; a OP só existe depois de você concluir o cadastro. Isso evita que um PDF mal lido gere uma ordem errada.</p>
+    <p>PDFs que são apenas imagem (documento digitalizado sem texto) não podem ser lidos: o sistema avisa que não encontrou texto suficiente. Nesse caso, digite os dados manualmente.</p>
+  </div>
+
+  <h2><span class="n">5.6</span>Duplicar, detalhar e excluir</h2>
+  <p>Na tela <b>Relatórios</b>, cada OP tem um menu de três pontos com três ações:</p>
+  <table class="compact">
+    <thead><tr><th style="width:34mm">Ação</th><th>O que acontece</th></tr></thead>
+    <tbody>
+      <tr><td><b>Detalhar</b></td><td>Abre as estatísticas da OP (Capítulo 9): progresso, eficiência por profissional, etapas e tempos.</td></tr>
+      <tr><td><b>Duplicar</b></td><td>Pede um novo nome e a nova quantidade; copia valor, prazo, tempo padrão e todas as etapas da OP original. A cópia nasce como “não iniciada”.</td></tr>
+      <tr><td><b>Excluir</b></td><td>Pede confirmação e remove a OP.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="warn">
+    <span class="label">Cuidado ao excluir</span>
+    <p>A exclusão remove a OP da operação. Produções já lançadas ficam órfãs de uma OP válida e podem distorcer relatórios. Exclua apenas ordens criadas por engano. Para pedidos cancelados, o mais seguro é mudar o status, não apagar.</p>
+  </div>
+
+  <h2><span class="n">5.7</span>Boas práticas de cadastro</h2>
+  <ul>
+    <li><b>Uma OP por pedido.</b> Não misture clientes ou modelos na mesma ordem: o rastreamento por etapa perde sentido.</li>
+    <li><b>Nomeie etapas com o verbo da operação</b> (“Pregar bolso”, “Fechar lateral”), não com o nome da máquina.</li>
+    <li><b>Ordem das etapas é a ordem real da célula.</b> O sistema usa essa ordem para definir a etapa final quando há mais de uma candidata.</li>
+    <li><b>Tempo padrão em minutos por peça</b>, com vírgula ou ponto — o sistema aceita os dois na importação.</li>
+    <li><b>Cadastre o prazo</b>; ele é o dado que transforma o painel em ferramenta de cobrança.</li>
+  </ul>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Cadastro em 3 etapas <span class="st st-ok">disponível</span> · importação por planilha <span class="st st-ok">disponível</span> · importação por PDF com conferência <span class="st st-ok">disponível</span> · duplicação <span class="st st-ok">disponível</span> · exclusão <span class="st st-ok">disponível</span> · conclusão automática em 98% <span class="st st-ok">disponível</span>.</p>
+  </div>
+</section>

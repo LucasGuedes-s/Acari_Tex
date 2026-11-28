@@ -1,0 +1,215 @@
+<!-- ══════════════════ CAPÍTULO 11 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 11</div>
+    <h1>Situações comuns e resolução de problemas</h1>
+    <p class="dek">Um roteiro de diagnóstico e as perguntas que a fábrica faz todos os dias — respondidas com o comportamento real do sistema.</p>
+  </div>
+
+  <h2><span class="n">11.1</span>Roteiro de diagnóstico em cinco passos</h2>
+  <p>Antes de acionar o suporte, siga esta sequência. Ela resolve a maior parte dos chamados.</p>
+
+  <figure>
+    <div class="fig-svg svg-wrap">
+      <svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+        <defs><marker id="ar4" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4b7d63"/></marker></defs>
+        <rect width="760" height="220" fill="#f6faf7"/>
+        <g>
+          <rect x="20" y="40" width="130" height="60" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="85" y="64" font-size="9" fill="#4b7d63" text-anchor="middle">PASSO 1</text>
+          <text x="85" y="80" font-size="10" font-weight="bold" fill="#0d3927" text-anchor="middle">É a tela certa?</text>
+          <text x="85" y="94" font-size="8" fill="#5b6f64" text-anchor="middle">confira o dia e o filtro</text>
+        </g>
+        <g>
+          <rect x="170" y="40" width="130" height="60" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="235" y="64" font-size="9" fill="#4b7d63" text-anchor="middle">PASSO 2</text>
+          <text x="235" y="80" font-size="10" font-weight="bold" fill="#0d3927" text-anchor="middle">O dado existe?</text>
+          <text x="235" y="94" font-size="8" fill="#5b6f64" text-anchor="middle">apontamento e cadastro</text>
+        </g>
+        <g>
+          <rect x="320" y="40" width="130" height="60" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="385" y="64" font-size="9" fill="#4b7d63" text-anchor="middle">PASSO 3</text>
+          <text x="385" y="80" font-size="10" font-weight="bold" fill="#0d3927" text-anchor="middle">Tem tempo?</text>
+          <text x="385" y="94" font-size="8" fill="#5b6f64" text-anchor="middle">etapa e referência</text>
+        </g>
+        <g>
+          <rect x="470" y="40" width="130" height="60" rx="4" fill="#fff" stroke="#c9ded2"/>
+          <text x="535" y="64" font-size="9" fill="#4b7d63" text-anchor="middle">PASSO 4</text>
+          <text x="535" y="80" font-size="10" font-weight="bold" fill="#0d3927" text-anchor="middle">Salvou?</text>
+          <text x="535" y="94" font-size="8" fill="#5b6f64" text-anchor="middle">indicador de conexão</text>
+        </g>
+        <g>
+          <rect x="620" y="40" width="120" height="60" rx="4" fill="#0d3927"/>
+          <text x="680" y="64" font-size="9" fill="#a9cbb8" text-anchor="middle">PASSO 5</text>
+          <text x="680" y="80" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">Suporte</text>
+          <text x="680" y="94" font-size="8" fill="#cfe6d8" text-anchor="middle">com print e horário</text>
+        </g>
+        <g stroke="#4b7d63" stroke-width="1.2" fill="none" marker-end="url(#ar4)">
+          <path d="M154 70 L166 70"/><path d="M304 70 L316 70"/><path d="M454 70 L466 70"/><path d="M604 70 L616 70"/>
+        </g>
+        <rect x="20" y="126" width="720" height="72" rx="4" fill="#e8f2ec"/>
+        <text x="36" y="148" font-size="9.5" fill="#0d3927" font-weight="bold">Antes de tudo: atualize a página (Ctrl/Cmd + Shift + R) e confirme a data de referência do apontamento.</text>
+        <text x="36" y="166" font-size="9" fill="#164B33">Quando for ao suporte, informe: usuário, tela, data e hora, o que esperava ver e o que apareceu. Um print da tela inteira resolve mais que um recorte.</text>
+        <text x="36" y="184" font-size="9" fill="#164B33">Nunca corrija números editando o banco de dados nem duplicando OPs: isso quebra o histórico e contamina os indicadores.</text>
+      </svg>
+    </div>
+    <figcaption><b>Diagrama 6 — Roteiro de diagnóstico.</b> A ordem de verificação evita chamados por filtro errado, data trocada ou etapa sem tempo cadastrado.</figcaption>
+  </figure>
+
+  <h2><span class="n">11.2</span>Acesso e login</h2>
+
+  <div class="qa"><p class="q">Esqueci a senha. Como recupero?</p><div class="a"><p>Na tela de acesso, clique em <b>Esqueceu sua senha?</b>, informe o e-mail cadastrado e siga o link recebido. A nova senha é definida na tela seguinte, digitando duas vezes o mesmo valor. Se o e-mail não chegar, confira spam e confirme com o administrador se o endereço está correto no cadastro.</p></div></div>
+
+  <div class="qa"><p class="q">O sistema pede login de novo no meio do dia. Por quê?</p><div class="a"><p>A sessão tem validade de 24 horas. Se o crachá expirar, a próxima ação é recusada e o sistema pede acesso novamente. Basta entrar outra vez; nenhum dado é perdido.</p></div></div>
+
+  <div class="qa"><p class="q">Não vejo o menu Configurações.</p><div class="a"><p>O item só aparece para usuários com permissão de administrador <b>e</b> função cadastrada como “Administrador”. Se você é administrador mas a função está diferente, peça ao suporte para ajustar o cadastro. O endereço <span class="kbd">/configuracoes</span> continua acessível digitando direto.</p></div></div>
+
+  <div class="qa"><p class="q">Qual é a senha inicial de um profissional novo?</p><div class="a"><p>É uma senha padrão definida na configuração do servidor, não escolhida na tela de cadastro. Peça ao suporte ou ao responsável pela implantação para informar a senha vigente e oriente o profissional a trocá-la no primeiro acesso.</p></div></div>
+
+  <h2><span class="n">11.3</span>Cadastro e ordens de produção</h2>
+
+  <div class="qa"><p class="q">Cadastrei a OP, mas ela não aparece no apontamento.</p><div class="a"><p>No apontamento, só aparecem as OPs marcadas na <b>Configuração do Dia</b>. Marque a OP na lista da esquerda. Se ela não estiver na lista, verifique se foi realmente gravada (Relatórios → lista de OPs) e se a data de referência é a mesma do cadastro do dia.</p></div></div>
+
+  <div class="qa"><p class="q">A importação por planilha criou a OP errada. E agora?</p><div class="a"><p>A importação grava sem etapa de conferência. Exclua a OP criada por engano em <b>Relatórios</b> (menu de três pontos) e envie a planilha corrigida. Se já houver produção lançada nessa OP, não exclua: peça orientação ao suporte, porque a exclusão deixaria lançamentos órfãos.</p></div></div>
+
+  <div class="qa"><p class="q">O PDF não foi lido: “não foi possível extrair dados”.</p><div class="a"><p>Provavelmente o PDF é uma imagem digitalizada, sem texto. O sistema lê texto, não foto de papel. Peça o PDF original ao cliente ou digite os dados manualmente. Verifique também se o arquivo tem até 8 MB.</p></div></div>
+
+  <div class="qa"><p class="q">Posso mudar a ordem das etapas de uma OP já criada?</p><div class="a"><p>Sim, no cadastro da OP (etapa 2 do assistente, ou pelo detalhe da OP). A ordem importa: ela define qual etapa é considerada final quando há mais de uma candidata.</p></div></div>
+
+  <div class="qa"><p class="q">Excluí uma OP e os números do mês mudaram.</p><div class="a"><p>A exclusão remove a OP e deixa as produções vinculadas sem ordem válida, o que altera totais e relatórios. Por isso a orientação é nunca excluir OP com produção. Para cancelamentos, mude o status. Se precisar recuperar, acione o suporte imediatamente — a recuperação depende de backup.</p></div></div>
+
+  <h2><span class="n">11.4</span>Apontamento</h2>
+
+  <div class="qa"><p class="q">Lancei a produção e ela não aparece no Dashboard.</p><div class="a"><p>Confira três coisas: (1) o indicador de conexão da tela de apontamento — se estiver “Offline” ou com “Pendentes”, o dado ainda não chegou ao servidor; (2) a data de referência do apontamento e a data do Dashboard; (3) se a OP está entre as selecionadas do dia. O painel se atualiza a cada lançamento confirmado.</p></div></div>
+
+  <div class="qa"><p class="q">Digitei 90 minutos em uma hora e o sistema mudou o valor.</p><div class="a"><p>É a regra dos 60 minutos. O sistema redistribui proporcionalmente entre as linhas daquela hora e mantém o total em 60. Confira as linhas da hora e ajuste os minutos de cada etapa conforme a realidade.</p></div></div>
+
+  <div class="qa"><p class="q">Como corrijo um lançamento errado?</p><div class="a"><p>Digite por cima do valor. O sistema identifica a mesma combinação (dia, hora, profissional, OP, etapa) e atualiza em vez de duplicar. Para apagar, digite zero na quantidade.</p></div></div>
+
+  <div class="qa"><p class="q">A internet caiu. Perdi o apontamento?</p><div class="a"><p>Não, desde que a aba continue aberta. Os lançamentos ficam em uma fila no navegador e são reenviados quando a conexão volta. Evite fechar ou desligar o computador com pendências: confira o indicador antes.</p></div></div>
+
+  <div class="qa"><p class="q">O profissional faltou meio período. Como registro?</p><div class="a"><p>Use o botão <b>Ausência</b> ao lado do nome, escolha <b>parcial</b> e informe o período. O lançamento naqueles horários fica bloqueado e o tempo é descontado do dia.</p></div></div>
+
+  <div class="qa"><p class="q">Posso lançar produção de um dia anterior?</p><div class="a"><p>Sim, mudando a data de referência antes de lançar. Atenção: a <b>meta do dia</b> é sempre gravada com a data atual do servidor, então não é possível definir meta retroativa por essa tela. Para fechamentos antigos, lance a produção e registre a meta em separado.</p></div></div>
+
+  <h2><span class="n">11.5</span>Números e eficiência</h2>
+
+  <div class="qa"><p class="q">A eficiência está em 0% mesmo com produção lançada.</p><div class="a"><p>A etapa usada no lançamento não tem tempo padrão nem tempo de referência. Cadastre o tempo em <b>Etapas</b>. Produção sem tempo entra no volume, mas não gera eficiência.</p></div></div>
+
+  <div class="qa"><p class="q">A eficiência passou de 100%. Está errado?</p><div class="a"><p>Não necessariamente. Significa que a fábrica produziu mais rápido que o tempo padrão. Se isso é rotina, o tempo padrão está folgado e deve ser revisto — caso contrário, a meta fica fácil e o indicador perde valor.</p></div></div>
+
+  <div class="qa"><p class="q">O relatório e a análise do profissional mostram eficiências diferentes.</p><div class="a"><p>É esperado quando existem ficha e referência diferentes para a mesma etapa: o relatório usa o menor tempo, a análise individual usa o maior. Para comparar, olhe o mesmo indicador nas duas telas ou padronize os tempos.</p></div></div>
+
+  <div class="qa"><p class="q">A soma das eficiências dos profissionais não bate com a eficiência geral.</p><div class="a"><p>Eficiência não é média de eficiências: é soma de tempos dividida por soma de minutos. Um profissional com muitos minutos pesa mais no total. A conta correta está sempre na fórmula aberta do painel.</p></div></div>
+
+  <h2><span class="n">11.6</span>Configuração e relatórios</h2>
+
+  <div class="qa"><p class="q">Cliquei em “Salvar Alterações” nas Configurações e deu erro.</p><div class="a"><p>É uma limitação da versão atual: a tela lê os dados, mas o servidor não possui a rota de gravação. Nada é perdido, mas nada é salvo. Solicite a alteração ao suporte até que a gravação seja liberada.</p></div></div>
+
+  <div class="qa"><p class="q">Liguei as “Notificações” e os “Relatórios Automáticos” e nada aconteceu.</p><div class="a"><p>Esses interruptores não têm gravação nem rotina de envio automático nesta versão. As notificações reais são as do sino (alertas de produção e avisos administrativos).</p></div></div>
+
+  <div class="qa"><p class="q">Onde encontro o relatório completo com a fórmula?</p><div class="a"><p>Ele existe no servidor, mas não tem tela nesta versão. Para uso diário, use o PDF do Dashboard e o detalhe da OP. Se precisar do relatório periódico formal, solicite a liberação ao suporte.</p></div></div>
+
+  <div class="qa"><p class="q">Onde tiro dúvidas rápidas?</p><div class="a"><p>No menu <b>Dúvidas</b>, que abre a Central de Ajuda com 33 artigos em 8 categorias, busca e a explicação da fórmula de eficiência. É o caminho mais rápido para o dia a dia.</p></div></div>
+
+  <figure>
+    <img src="img/03-duvidas.png" alt="Central de Ajuda do Linha Tex">
+    <figcaption><b>Captura real 12 — Central de Ajuda.</b> A tela “Dúvidas” reúne os artigos por categoria, com busca e a fórmula oficial da eficiência (exemplo de 83,33%). Captura obtida executando a aplicação.</figcaption>
+  </figure>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Roteiro de diagnóstico · 21 perguntas frequentes · respostas baseadas no comportamento verificado do sistema · limitações declaradas (configuração, meta retroativa, relatório sem tela, financeiro fora do menu).</p>
+  </div>
+</section>
+
+<!-- ══════════════════ CAPÍTULO 12 ══════════════════ -->
+<section class="sheet chapter">
+  <div class="chapter-head">
+    <div class="chapter-num">Capítulo 12</div>
+    <h1>Benefícios e utilização estratégica</h1>
+    <p class="dek">O que o Linha Tex comprova com os dados que a fábrica lança, o que depende de disciplina e como transformar o sistema em rotina de gestão.</p>
+  </div>
+
+  <h2><span class="n">12.1</span>O que o sistema entrega de fato</h2>
+  <p>Os benefícios abaixo não são promessas de marketing: cada um decorre de uma funcionalidade verificada no código e descrita nos capítulos anteriores.</p>
+
+  <table>
+    <thead><tr><th style="width:48mm">Benefício</th><th>Como o sistema entrega</th></tr></thead>
+    <tbody>
+      <tr><td><b>Número do dia em tempo real</b></td><td>Cada célula do apontamento é gravada por conexão permanente e atualiza o painel. O gestor vê a produção enquanto ela acontece.</td></tr>
+      <tr><td><b>Conta única e auditável</b></td><td>Uma só fórmula de eficiência, aplicada em painel, relatórios e análise, com a memória de cálculo exibida. Fim das planilhas divergentes.</td></tr>
+      <tr><td><b>Rastreabilidade por peça, etapa e pessoa</b></td><td>Cada lançamento guarda dia, hora, profissional, OP e etapa. Qualquer número pode ser explicado até a célula de origem.</td></tr>
+      <tr><td><b>Comparação justa de desempenho</b></td><td>Eficiência de ficha, de referência e evolução contra o próprio período anterior — em vez de comparação intuitiva entre pessoas.</td></tr>
+      <tr><td><b>Visão de gargalo</b></td><td>O pipeline de etapas da OP mostra onde o fluxo trava, com peças, tempos e eficiência por operação.</td></tr>
+      <tr><td><b>Histórico preservado</b></td><td>Tempos de referência são escolhidos pela data da produção: mudar um padrão hoje não reescreve o passado.</td></tr>
+      <tr><td><b>Continuidade operacional</b></td><td>Apontamento com fila local: a fábrica continua lançando mesmo com internet instável.</td></tr>
+      <tr><td><b>Comunicação com a equipe</b></td><td>Painel de TV com resumo, ranking e etapas sem produção, atualizado sozinho.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">12.2</span>O que depende da fábrica, não do sistema</h2>
+  <p>Nenhum software mede o que não foi lançado. Estes quatro pontos determinam se o Linha Tex vira gestão ou apenas mais uma tela:</p>
+  <ol class="steps">
+    <li><b>Apontamento completo.</b> Todas as horas trabalhadas, de todos os profissionais, todos os dias. Uma hora vazia derruba a eficiência e esconde produção.</li>
+    <li><b>Tempos calibrados.</b> Tempo padrão por etapa, medido ou acordado, e revisado quando o processo muda. Ficha velha produz indicador inútil.</li>
+    <li><b>Metas realistas.</b> Meta acima da capacidade desmotiva; meta abaixo esconde folga. Recalibre a cada ciclo de melhoria.</li>
+    <li><b>Rotina de leitura.</b> Alguém precisa olhar o painel todos os dias e agir sobre o desvio — não apenas no fechamento do mês.</li>
+  </ol>
+
+  <div class="note">
+    <span class="label">A regra de ouro</span>
+    <p>O sistema é tão bom quanto o apontamento. Se a fábrica lança “por estimativa” no fim do dia, o painel vira ficção com aparência de precisão.</p>
+  </div>
+
+  <h2><span class="n">12.3</span>Três cenários de uso</h2>
+
+  <h3>Facção pequena (até 15 profissionais)</h3>
+  <p>Uma pessoa acumula gestão e apontamento. O ganho imediato é sair da planilha: uma OP por pedido, etapas com tempo padrão, apontamento no celular durante o dia e leitura do painel no fim da tarde. A meta do dia passa a ser calculada, não chutada. O painel de TV em um monitor na costura resolve a comunicação.</p>
+
+  <h3>Facção média (15 a 60 profissionais)</h3>
+  <p>Já existe supervisão. O foco muda para <b>gargalo e consistência</b>: comparar etapas, identificar a operação que segura o fluxo, usar a análise individual para treinar e realocar. A cronoanálise passa a valer a pena, porque há volume para medir. O modo “fábrica” (eficiência de referência) ajuda a separar problema de pessoa de problema de ficha.</p>
+
+  <h3>Confecção com múltiplas células</h3>
+  <p>O uso se organiza por equipe e por OP. O quadro de equipes permite enxergar a composição de cada célula, e o detalhe da OP mostra como cada time avançou. O limite atual está na comparação entre unidades: o sistema é organizado por estabelecimento (CNPJ), e cada um tem seu próprio ambiente.</p>
+
+  <h2><span class="n">12.4</span>Plano de 90 dias</h2>
+  <table>
+    <thead><tr><th style="width:26mm">Período</th><th>Foco</th><th>Entregas</th></tr></thead>
+    <tbody>
+      <tr><td><b>Dias 1–30</b></td><td>Fundação</td><td>Cadastro de etapas com tempo padrão; profissionais e equipes; primeiras OPs reais; apontamento diário completo. Meta: 100% dos dias com lançamento.</td></tr>
+      <tr><td><b>Dias 31–60</b></td><td>Calibração</td><td>Cronoanálise das etapas gargalo; revisão dos tempos padrão; metas do dia baseadas em capacidade; início da leitura diária do painel.</td></tr>
+      <tr><td><b>Dias 61–90</b></td><td>Gestão</td><td>Análise individual por profissional; plano de treinamento nos pontos fracos; reunião semanal com dados; painel de TV na fábrica.</td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">12.5</span>Como saber se está funcionando</h2>
+  <p>Cinco sinais objetivos de que o sistema entrou na rotina:</p>
+  <ul>
+    <li><b>Cobertura de apontamento</b> — todos os profissionais ativos aparecem no painel todos os dias.</li>
+    <li><b>Estabilidade da eficiência</b> — o indicador varia menos de um dia para o outro (sinal de apontamento consistente).</li>
+    <li><b>Tempo padrão revisitado</b> — pelo menos uma etapa recalibrada por mês.</li>
+    <li><b>Decisão registrada</b> — alguém consegue citar uma mudança feita por causa do painel (realocação, treinamento, compra de equipamento).</li>
+    <li><b>Prazo cumprido</b> — OPs concluídas dentro da data de entrega, acompanhadas pelo status.</li>
+  </ul>
+
+  <h2><span class="n">12.6</span>Limites atuais, com honestidade</h2>
+  <table>
+    <thead><tr><th style="width:52mm">Limite</th><th>Impacto e contorno</th></tr></thead>
+    <tbody>
+      <tr><td>Configurações não gravam</td><td>Alterações de cadastro da fábrica dependem do suporte. Use a tela para consulta.</td></tr>
+      <tr><td>Meta do dia sempre no dia atual</td><td>Não é possível meta retroativa pela tela. Feche o dia no mesmo dia.</td></tr>
+      <tr><td>Relatório de produção sem tela</td><td>Existe no servidor; acesso por integração. Use os PDFs do painel e da OP no dia a dia.</td></tr>
+      <tr><td>Financeiro fora do menu</td><td>Acessível apenas por endereço direto; trate como recurso em avaliação.</td></tr>
+      <tr><td>CycleCount exige câmera</td><td>Sem equipamento de visão computacional, o módulo fica sem dados.</td></tr>
+      <tr><td>Sem aplicativo nativo</td><td>O uso é pelo navegador, com instalação como atalho (PWA). Funciona bem em celular e tablet.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Reconhecer esses limites é parte de usar bem a ferramenta: o valor do Linha Tex está no que ele mede bem — apontamento, eficiência, etapas e prazos — e não no que ainda está em construção.</p>
+
+  <div class="check">
+    <span class="label">Checklist do capítulo</span>
+    <p>Oito benefícios verificáveis · quatro condições de disciplina · três cenários de uso · plano de 90 dias · cinco indicadores de sucesso · seis limites declarados.</p>
+  </div>
+</section>
