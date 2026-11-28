@@ -5,7 +5,7 @@ import { useAuthStore } from "@/store/store";
 import { v4 as uuidv4 } from "uuid";
 import router from "@/router";
 
-const socket = io("http://linhatex.cloud"); // ajuste se necessário
+const socket = io("https://linhatex.cloud"); // ajuste se necessário
 
 // estado local de toasts
 const toasts = reactive([]);

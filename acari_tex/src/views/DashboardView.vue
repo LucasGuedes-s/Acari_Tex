@@ -280,7 +280,7 @@ export default {
       const cnpj = this.store.pegar_usuario?.cnpj || 'desconhecido';
       this.cnpjSocket = cnpj;
 
-      this.socket = io('http://linhatex.cloud', {
+      this.socket = io('https://linhatex.cloud', {
         autoConnect: true,
         reconnection: true,
         reconnectionAttempts: 5,

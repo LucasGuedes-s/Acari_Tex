@@ -6,8 +6,8 @@ import router from './router';
  * Lista de backends (ordem de prioridade)
  */
 const BASE_URLS = [
-  'http://linhatex.cloud',
-  'http://acari-tex.onrender.com',
+  'https://linhatex.cloud',
+  //'http://acari-tex.onrender.com',
   //'http://localhost:3333'
 ];
 

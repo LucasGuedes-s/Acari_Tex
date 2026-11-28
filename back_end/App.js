@@ -62,10 +62,12 @@ const iniciarSockets = require('./socket')
 
 const io = new Server(server, {
   cors: {
-    origin: '*',
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key']
   },
 });
+
 iniciarSockets(io)
 
 app.use((req, res, next) => {
