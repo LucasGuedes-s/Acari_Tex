@@ -5,7 +5,7 @@ import { useAuthStore } from "@/store/store";
 import { v4 as uuidv4 } from "uuid";
 import router from "@/router";
 
-const socket = io("http://189.24.28.184"); // ajuste se necessário
+const socket = io("http://189.24.28.184:3333"); // ajuste se necessário
 
 // estado local de toasts
 const toasts = reactive([]);

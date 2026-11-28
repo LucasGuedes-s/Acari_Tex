@@ -280,7 +280,7 @@ export default {
       const cnpj = this.store.pegar_usuario?.cnpj || 'desconhecido';
       this.cnpjSocket = cnpj;
 
-      this.socket = io('http://189.24.28.184', {
+      this.socket = io('http://189.24.28.184:3333', {
         autoConnect: true,
         reconnection: true,
         reconnectionAttempts: 5,
