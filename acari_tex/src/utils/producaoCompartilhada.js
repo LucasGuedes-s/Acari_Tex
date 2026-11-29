@@ -221,6 +221,23 @@ export function resolverTempoReferencia(funcionario, linha, etapasPorId, overrid
   return resolverTempoReferenciaComOrigem(funcionario, linha, etapasPorId, overrides, dataConsulta).tempo
 }
 
+/**
+ * Tempo de Referência aplicado ao INDICADOR de referência (Eficiência
+ * Referência).
+ *
+ * Diferente de `resolverTempoEfetivoReferencia` — que devolve o SAM (o MENOR
+ * entre ficha e referência) usado pela Eficiência Geral — aqui NÃO se aplica
+ * a regra do menor tempo: o indicador de referência usa a base de referência
+ * cadastrada para o profissional + etapa/OP + data.
+ *
+ * Sem Tempo de Referência válido devolve null (nunca a ficha), para que as
+ * duas eficiências não compartilhem a mesma base por engano.
+ */
+export function resolverTempoReferenciaIndicador(funcionario, linha, etapasPorId, overrides = null, dataConsulta = null) {
+  const tempo = resolverTempoReferencia(funcionario, linha, etapasPorId, overrides, dataConsulta)
+  return Number.isFinite(Number(tempo)) && Number(tempo) > 0 ? Number(tempo) : null
+}
+
 export function resolverTempoReferenciaCentral({ funcionario, linha, etapasPorId, overrides = null, dataConsulta = null } = {}) {
   const r = resolverTempoReferenciaComOrigem(funcionario, linha, etapasPorId, overrides, dataConsulta)
   return { valor: r.tempo, origem: r.origem, registroId: r.registroId, nomeFunc: r.nomeFunc }
@@ -432,7 +449,9 @@ export function calcularEficienciaLinhaPadrao(linha, funcionario, etapasPorId) {
 }
 
 export function calcularEficienciaLinhaReferencia(funcionario, linha, etapasPorId, overrides = null, dataConsulta = null) {
-  const sam = resolverTempoEfetivoReferencia(funcionario, linha, etapasPorId, overrides, dataConsulta)
+  // Base de REFERÊNCIA (sem a regra do menor tempo, que pertence à Geral).
+  const sam = resolverTempoReferenciaIndicador(funcionario, linha, etapasPorId, overrides, dataConsulta)
+  if (sam == null) return null
   let producaoPonderada = 0
   let tempoTrabalhado = 0
   for (const [hora, reg] of Object.entries(linha?.registros || {})) {
@@ -452,8 +471,10 @@ export function calcularEficienciaRegistroPadrao(quantidade, tempoProduzido, lin
 }
 
 export function calcularEficienciaRegistroReferencia(quantidade, tempoProduzido, linha, funcionario, etapasPorId, overrides = null, dataConsulta = null) {
-  const sam = resolverTempoEfetivoReferencia(funcionario, linha, etapasPorId, overrides, dataConsulta)
-  if (!quantidade || !tempoProduzido || !sam) return 0
+  // Base de REFERÊNCIA — null quando não existe Tempo Referência (o SAM da
+  // Geral usa resolverTempoEfetivoReferencia e não deve vazar para cá).
+  const sam = resolverTempoReferenciaIndicador(funcionario, linha, etapasPorId, overrides, dataConsulta)
+  if (!quantidade || !tempoProduzido || !sam) return null
   return calcularEficiencia({ producaoPonderada: quantidade * sam, funcionarios: 1, tempoTrabalhado: tempoProduzido })
 }
 
@@ -470,12 +491,13 @@ export function agruparProducaoFuncionarioPorOp(funcionario, etapasPorId, data =
 
   for (const [opId, linha] of linhasRepresentativas.entries()) {
     const samFicha = resolverTempoPadrao(linha, etapasPorId)
-    const samReferencia = resolverTempoEfetivoReferencia(funcionario, linha, etapasPorId, overrides, dataConsulta)
+    const samReferencia = resolverTempoReferenciaIndicador(funcionario, linha, etapasPorId, overrides, dataConsulta)
 
     let quantidadeProduzida = 0
     let tempoNecessarioFicha = 0
     let tempoNecessarioReferencia = 0
     let tempoProduzido = 0
+    let referenciaCompleta = true
     const horariosSet = new Set()
     const etapasSet = new Set()
 
@@ -485,7 +507,8 @@ export function agruparProducaoFuncionarioPorOp(funcionario, etapasPorId, data =
 
       quantidadeProduzida += reg.quantidade
       tempoNecessarioFicha += reg.quantidade * samFicha
-      tempoNecessarioReferencia += reg.quantidade * samReferencia
+      if (samReferencia == null) referenciaCompleta = false
+      else tempoNecessarioReferencia += reg.quantidade * samReferencia
       tempoProduzido += Number(reg.tempoProduzido)
       horariosSet.add(hora)
       etapasSet.add(linha.descricao || linha.etapaId || '—')
@@ -497,7 +520,10 @@ export function agruparProducaoFuncionarioPorOp(funcionario, etapasPorId, data =
         quantidadeProduzida,
         tempoProduzido,
         tempoNecessarioFicha,
-        tempoNecessarioReferencia,
+        // null quando alguma etapa com produção não tem Tempo Referência:
+        // não existe total de referência honesto para o grupo.
+        tempoNecessarioReferencia: referenciaCompleta ? tempoNecessarioReferencia : null,
+        referenciaCompleta,
         horariosConsiderados: [...horariosSet].sort((a, b) => horaParaMinutos(a) - horaParaMinutos(b)),
         etapas: [...etapasSet],
       })
@@ -512,6 +538,7 @@ export function calcularEficienciaFuncionarioNaOp(grupoOpFuncionario, referencia
   const necessario = referencia
     ? grupoOpFuncionario.tempoNecessarioReferencia
     : grupoOpFuncionario.tempoNecessarioFicha
+  if (necessario == null) return null
   return calcularEficiencia({
     producaoPonderada: necessario,
     funcionarios: 1,
@@ -527,6 +554,7 @@ export function calcularTotaisFuncionarioDia(funcionario, etapasPorId, overrides
   let tempoRegistrado = 0
   let tempoFicha = 0
   let tempoReferencia = 0
+  let referenciaCompleta = true
 
   const detalhesReferencia = []
   const temposRefDistintos = new Map()
@@ -536,7 +564,6 @@ export function calcularTotaisFuncionarioDia(funcionario, etapasPorId, overrides
 
     const samFicha = resolverTempoPadrao(linha, etapasPorId)
     const { tempo: tempoRefLinha, origem } = resolverTempoReferenciaComOrigem(funcionario, linha, etapasPorId, overrides, dataConsulta)
-    const samReferencia = resolverSam({ tempoReferencia: tempoRefLinha, tempoPadrao: samFicha })
 
     let temProducaoLinha = false
     for (const [hora, reg] of Object.entries(linha.registros || {})) {
@@ -547,7 +574,11 @@ export function calcularTotaisFuncionarioDia(funcionario, etapasPorId, overrides
       quantidade += reg.quantidade
       tempoRegistrado += reg.tempoProduzido
       tempoFicha += reg.quantidade * samFicha
-      tempoReferencia += reg.quantidade * samReferencia
+      if (tempoRefLinha != null && Number(tempoRefLinha) > 0) {
+        tempoReferencia += reg.quantidade * Number(tempoRefLinha)
+      } else {
+        referenciaCompleta = false
+      }
     }
     if (temProducaoLinha) {
       const etapaDesc = linha.descricao || linha.etapaId || '—'
@@ -574,10 +605,15 @@ export function calcularTotaisFuncionarioDia(funcionario, etapasPorId, overrides
   quantidade = Math.round(quantidade * 100) / 100
   tempoRegistrado = Math.round(tempoRegistrado * 100) / 100
   tempoFicha = Math.round(tempoFicha * 100) / 100
-  tempoReferencia = Math.round(tempoReferencia * 100) / 100
+  // Base de REFERÊNCIA (Tempo Referência do profissional), nunca o SAM da
+  // Geral. Se alguma etapa com produção não tem referência, o total é
+  // indisponível — não se completa com a ficha.
+  tempoReferencia = referenciaCompleta ? Math.round(tempoReferencia * 100) / 100 : null
 
   const eficienciaFicha = calcularEficiencia({ producaoPonderada: tempoFicha, funcionarios: 1, tempoTrabalhado: tempoRegistrado })
-  const eficienciaReferencia = calcularEficiencia({ producaoPonderada: tempoReferencia, funcionarios: 1, tempoTrabalhado: tempoRegistrado })
+  const eficienciaReferencia = tempoReferencia == null
+    ? null
+    : calcularEficiencia({ producaoPonderada: tempoReferencia, funcionarios: 1, tempoTrabalhado: tempoRegistrado })
 
   return {
     quantidade,
@@ -589,7 +625,9 @@ export function calcularTotaisFuncionarioDia(funcionario, etapasPorId, overrides
     detalhesReferencia,
     resumoRef: [...temposRefDistintos.values()],
     formulaFicha: `${tempoFicha} ÷ ${tempoRegistrado} × 100 = ${eficienciaFicha}%`,
-    formulaReferencia: `${tempoReferencia} ÷ ${tempoRegistrado} × 100 = ${eficienciaReferencia}%`,
+    formulaReferencia: tempoReferencia == null
+      ? 'indisponível — há etapa com produção sem Tempo Referência do profissional'
+      : `${tempoReferencia} ÷ ${tempoRegistrado} × 100 = ${eficienciaReferencia}%`,
   }
 }
 
@@ -608,7 +646,7 @@ export function detalharEficienciaPorFuncionarioEOp(funcionariosDia, etapasPorId
     for (const g of grupos) {
       const eficienciaFicha = calcularEficienciaFuncionarioNaOp(g, false)
       const eficienciaReferencia = calcularEficienciaFuncionarioNaOp(g, true)
-      const temReferenciaDistinta = g.tempoNecessarioReferencia !== g.tempoNecessarioFicha
+      const temReferenciaDistinta = g.referenciaCompleta && g.tempoNecessarioReferencia !== g.tempoNecessarioFicha
 
       const tempoConsiderado = temReferenciaDistinta ? g.tempoNecessarioReferencia : g.tempoNecessarioFicha
       const eficienciaPrincipal = temReferenciaDistinta ? eficienciaReferencia : eficienciaFicha
@@ -656,12 +694,14 @@ export function agruparProducaoPorOp(funcionariosDia, etapasPorId, data = null) 
       temposPadraoDistintos: new Set(),
       tempoProduzidoFicha: 0,
       tempoProduzidoReferencia: 0,
+      referenciaCompleta: true,
       tempoTrabalhadoRegistrado: 0,
     }
 
     for (const { funcionario, linha } of participantes) {
       const samFicha = resolverTempoPadrao(linha, etapasPorId)
-      const samReferencia = resolverTempoEfetivoReferencia(funcionario, linha, etapasPorId, null, dataConsulta)
+      // Referência pura: base do indicador de referência (sem resolverSam).
+      const samReferencia = resolverTempoReferenciaIndicador(funcionario, linha, etapasPorId, null, dataConsulta)
       grupo.temposPadraoDistintos.add(samFicha)
 
       for (const [hora, reg] of Object.entries(linha.registros || {})) {
@@ -670,10 +710,15 @@ export function agruparProducaoPorOp(funcionariosDia, etapasPorId, data = null) 
 
         grupo.producao += reg.quantidade
         grupo.tempoProduzidoFicha += reg.quantidade * samFicha
-        grupo.tempoProduzidoReferencia += reg.quantidade * samReferencia
+        if (samReferencia == null) grupo.referenciaCompleta = false
+        else grupo.tempoProduzidoReferencia += reg.quantidade * samReferencia
         grupo.tempoTrabalhadoRegistrado += Number(reg.tempoProduzido)
       }
     }
+
+    // Total de referência só existe quando TODA a produção da OP tem
+    // Tempo de Referência — nunca se completa com a ficha.
+    if (!grupo.referenciaCompleta) grupo.tempoProduzidoReferencia = null
 
     gruposMap.set(opId, grupo)
   }
@@ -698,6 +743,7 @@ export function calcularEficienciaOpAgrupada(grupoOp) {
 
 export function calcularEficienciaOpAgrupadaReferencia(grupoOp) {
   if (!grupoOp?.tempoTrabalhadoRegistrado) return 0
+  if (grupoOp.tempoProduzidoReferencia == null) return null
   return calcularEficiencia({
     producaoPonderada: grupoOp.tempoProduzidoReferencia,
     funcionarios: 1,
@@ -717,6 +763,7 @@ export function calcularEficienciaOpExata(grupoOp) {
 
 export function calcularEficienciaOpReferenciaExata(grupoOp) {
   if (!grupoOp?.tempoTrabalhadoRegistrado) return 0
+  if (grupoOp.tempoProduzidoReferencia == null) return null
   return calcularEficienciaExata({
     producaoPonderada: grupoOp.tempoProduzidoReferencia,
     funcionarios: 1,
@@ -731,7 +778,10 @@ export function resumoConsolidadoOp(grupoOp) {
     producao: grupoOp.producao,
     tempoTrabalhado: Math.round(grupoOp.tempoTrabalhadoRegistrado * 100) / 100,
     tempoPadraoTotal: Math.round(grupoOp.tempoProduzidoFicha * 100) / 100,
-    tempoReferenciaTotal: Math.round(grupoOp.tempoProduzidoReferencia * 100) / 100,
+    tempoReferenciaTotal:
+      grupoOp.tempoProduzidoReferencia == null
+        ? null
+        : Math.round(grupoOp.tempoProduzidoReferencia * 100) / 100,
     eficienciaFicha: calcularEficienciaOpExata(grupoOp),
     eficienciaReferencia: calcularEficienciaOpReferenciaExata(grupoOp),
   }
@@ -748,7 +798,15 @@ export function calcularEficienciaMediaPonderadaOps(gruposOp, referencia = false
   let tempo = 0
   for (const g of gruposOp) {
     if (!(g?.tempoTrabalhadoRegistrado > 0)) continue
-    ponderado += referencia ? g.tempoProduzidoReferencia : g.tempoProduzidoFicha
+    if (referencia) {
+      // Indicador de referência: se alguma OP tem produção sem Tempo
+      // Referência, não existe média de referência honesta (null), em vez
+      // de misturar a base da ficha.
+      if (g.tempoProduzidoReferencia == null) return null
+      ponderado += g.tempoProduzidoReferencia
+    } else {
+      ponderado += g.tempoProduzidoFicha
+    }
     tempo += g.tempoTrabalhadoRegistrado
   }
   if (!tempo) return 0

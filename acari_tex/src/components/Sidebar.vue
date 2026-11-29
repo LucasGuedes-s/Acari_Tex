@@ -84,12 +84,12 @@
             </router-link>
           </div>
 
-          <div class="list-group-item" @click="toggleSidebar">
+          <!-- <div class="list-group-item" @click="toggleSidebar">
             <router-link to="/inteligencia-produtiva" class="d-flex align-items-center text-reset" exact-active-class="ativo">
               <i class="bi bi-lightbulb icon"></i>
               <span>Inteligência Prod.</span>
             </router-link>
-          </div>
+          </div> -->
 
           <div class="list-group-item" @click="toggleSidebar">
             <router-link to="/duvidas" class="d-flex align-items-center text-reset" exact-active-class="ativo">

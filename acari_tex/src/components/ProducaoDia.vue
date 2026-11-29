@@ -179,20 +179,16 @@
             <strong class="resumo-valor" :class="clsEfic(eficienciaMediaPonderadaOps)">
               {{ formatarEficiencia(eficienciaMediaPonderadaOps) }}%
             </strong>
-            <span class="resumo-formula">
-              ({{ gruposProducaoPorOp.map(op => formatarEficiencia(op.eficienciaFicha) + '%').join(' + ') }}) ÷ {{ gruposProducaoPorOp.length }}
-            </span>
+            <span class="resumo-formula">{{ formulasMediaPonderadaOps.ficha }}</span>
           </div>
 
           <div class="resumo-card" v-if="isFabrica">
             <span class="resumo-icon">📈</span>
             <span class="resumo-label">Eficiência Média de Referência</span>
             <strong class="resumo-valor" :class="clsEfic(eficienciaMediaPonderadaOpsReferencia)">
-              {{ formatarEficiencia(eficienciaMediaPonderadaOpsReferencia) }}%
+              {{ eficienciaMediaPonderadaOpsReferencia == null ? '—' : formatarEficiencia(eficienciaMediaPonderadaOpsReferencia) + '%' }}
             </strong>
-            <span class="resumo-formula">
-              ({{ gruposProducaoPorOp.map(op => formatarEficiencia(op.eficienciaReferencia) + '%').join(' + ') }}) ÷ {{ gruposProducaoPorOp.length }}
-            </span>
+            <span class="resumo-formula">{{ formulasMediaPonderadaOps.referencia }}</span>
           </div>
         </div>
       </section>
@@ -746,7 +742,7 @@
                 <span v-if="!isFabrica" :class="clsEfic(hg.eficiencia)">{{ formatarEficiencia(hg.eficiencia) }}% eficiência</span>
                 <template v-else>
                   <span :class="clsEfic(hg.eficiencia)">F {{ formatarEficiencia(hg.eficiencia) }}%</span>
-                  <span :class="clsEfic(hg.eficienciaReferencia)">R {{ formatarEficiencia(hg.eficienciaReferencia) }}%</span>
+                  <span :class="clsEfic(hg.eficienciaReferencia)">R {{ hg.eficienciaReferencia == null ? '—' : formatarEficiencia(hg.eficienciaReferencia) + '%' }}</span>
                 </template>
               </div>
 
@@ -778,7 +774,7 @@
                   </div>
                   <div class="dp-hora-etapa-item-badges">
                     <span class="badge sm" :class="clsEfic(et.eficiencia)">F {{ et.eficiencia }}%</span>
-                    <span v-if="isFabrica" class="badge sm" :class="clsEfic(et.eficienciaReferencia)">R {{ et.eficienciaReferencia }}%</span>
+                    <span v-if="isFabrica" class="badge sm" :class="clsEfic(et.eficienciaReferencia)">R {{ et.eficienciaReferencia == null ? '—' : et.eficienciaReferencia + '%' }}</span>
                   </div>
                 </div>
               </div>
@@ -806,7 +802,7 @@ import {
   horaParaMinutos,
   isEtapaFinal,
   resolverTempoPadrao,
-  resolverTempoEfetivoReferencia,
+  resolverTempoReferenciaIndicador,
   resolverTempoReferenciaComOrigem,
   calcularTotalLinha,
   calcularPecasFinalizadasFuncionario,
@@ -1140,15 +1136,39 @@ export default {
       return calcularEficienciaMediaPonderadaOps(this.gruposOpBrutos, false)
     },
 
-    // A média de referência é a do módulo compartilhado; se ela falhar,
-    // usa a média simples dos valores já exibidos nos cards (mesma fórmula
-    // mostrada na tela), então o resumo por OP nunca fica vazio.
+    // Fórmula REAL exibida abaixo das médias: capacidade total ÷ tempo total.
+    // A média é ponderada pelo tempo trabalhado de cada OP (metodologia do
+    // Linha Tex: nunca média de percentuais), por isso o resultado não é a
+    // média simples das eficiências dos cards de OP.
+    formulasMediaPonderadaOps() {
+      const grupos = this.gruposOpBrutos.filter(g => g?.tempoTrabalhadoRegistrado > 0)
+      if (!grupos.length) {
+        return { ficha: 'sem tempo trabalhado registrado no período', referencia: 'sem tempo trabalhado registrado no período' }
+      }
+
+      const tempo = grupos.reduce((s, g) => s + g.tempoTrabalhadoRegistrado, 0)
+      const capFicha = grupos.reduce((s, g) => s + g.tempoProduzidoFicha, 0)
+      const refCompleta = grupos.every(g => g.tempoProduzidoReferencia != null)
+      const capRef = refCompleta
+        ? grupos.reduce((s, g) => s + g.tempoProduzidoReferencia, 0)
+        : null
+
+      const fmt = (n) => this.formatarDecimal(n)
+      return {
+        ficha: `(Σ capacidade ${fmt(capFicha)} min) ÷ (Σ tempo trabalhado ${fmt(tempo)} min) × 100`,
+        referencia:
+          capRef == null
+            ? 'indisponível — há OP com produção sem Tempo Referência'
+            : `(Σ capacidade ${fmt(capRef)} min) ÷ (Σ tempo trabalhado ${fmt(tempo)} min) × 100`,
+      }
+    },
+
+    // Média de referência SEMPRE na base de Tempo Referência. Se alguma OP
+    // tiver produção sem referência, o módulo devolve null e a tela mostra
+    // "—" — nunca a ficha no lugar (isso reproduziria a Eficiência Ficha).
     eficienciaMediaPonderadaOpsReferencia() {
       const v = calcularEficienciaMediaPonderadaOps(this.gruposOpBrutos, true)
-      if (valido(v)) return v
-      const lista = this.gruposProducaoPorOp
-      if (!lista.length) return 0
-      return lista.reduce((s, g) => s + Number(g.eficienciaReferencia || 0), 0) / lista.length
+      return valido(v) ? v : null
     },
 
     temReferenciaIndisponivel() {
@@ -1911,8 +1931,11 @@ export default {
       return !valido(ref) && valido(this.calcularEficienciaLinha(linha))
     },
 
+    // Tempo exibido na aba Etapas: base de REFERÊNCIA (sem a regra do menor
+    // tempo). Sem referência cadastrada, cai para o tempo padrão — e a tela
+    // sinaliza com "(usando ficha)", como já fazia.
     tempoEfetivoLinha(linha) {
-      const t = resolverTempoEfetivoReferencia(this.funcSelecionado, linha, this.etapasPorId, null, this.dataSelecionada)
+      const t = resolverTempoReferenciaIndicador(this.funcSelecionado, linha, this.etapasPorId, null, this.dataSelecionada)
       return valido(t) ? t : Number(linha.tempoPadrao || 0)
     },
 
@@ -1929,18 +1952,19 @@ export default {
         let somaProduzida = 0
         let somaProduzidaReferencia = 0
         let somaTempoProduzido = 0
+        let referenciaCompletaHora = true
 
         for (const linha of func.linhas) {
           const reg = linha.registros?.[hora]
           if (!reg || !reg.quantidade || !reg.tempoProduzido) continue
 
           const tempoPadrao = resolverTempoPadrao(linha, this.etapasPorId)
-          let tempoEfetivo = resolverTempoEfetivoReferencia(func, linha, this.etapasPorId, null, this.dataSelecionada)
-          if (!valido(tempoEfetivo)) tempoEfetivo = tempoPadrao
+          // Base de referência pura — o SAM (menor tempo) é só da Geral.
+          const tempoReferencia = resolverTempoReferenciaIndicador(func, linha, this.etapasPorId, null, this.dataSelecionada)
+          if (!valido(tempoReferencia)) referenciaCompletaHora = false
 
           const eficiencia = calcularEficienciaRegistroPadrao(reg.quantidade, reg.tempoProduzido, linha, this.etapasPorId)
-          let eficienciaReferencia = calcularEficienciaRegistroReferencia(reg.quantidade, reg.tempoProduzido, linha, func, this.etapasPorId, null, this.dataSelecionada)
-          if (!valido(eficienciaReferencia)) eficienciaReferencia = eficiencia
+          const eficienciaReferencia = calcularEficienciaRegistroReferencia(reg.quantidade, reg.tempoProduzido, linha, func, this.etapasPorId, null, this.dataSelecionada)
 
           etapas.push({
             descricao: linha.descricao || linha.etapaId || '—',
@@ -1953,7 +1977,7 @@ export default {
 
           totalPecas += reg.quantidade
           somaProduzida += reg.quantidade * tempoPadrao
-          somaProduzidaReferencia += reg.quantidade * tempoEfetivo
+          if (valido(tempoReferencia)) somaProduzidaReferencia += reg.quantidade * Number(tempoReferencia)
           somaTempoProduzido += reg.tempoProduzido
         }
 
@@ -1964,7 +1988,10 @@ export default {
           etapas,
           totalPecas,
           eficiencia: somaTempoProduzido ? Math.round((somaProduzida / somaTempoProduzido) * 10000) / 100 : 0,
-          eficienciaReferencia: somaTempoProduzido ? Math.round((somaProduzidaReferencia / somaTempoProduzido) * 10000) / 100 : 0,
+          eficienciaReferencia:
+            somaTempoProduzido && referenciaCompletaHora
+              ? Math.round((somaProduzidaReferencia / somaTempoProduzido) * 10000) / 100
+              : null,
         })
       }
 
