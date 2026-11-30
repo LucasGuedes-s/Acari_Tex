@@ -1335,6 +1335,7 @@ module.exports = {
   resolverPeriodo,
   montarNomeArquivo,
   gerarPDF,
+  montarPerfilPorProfissional,
 
   // Exportados para testes (tests/relatorioProducao_test.js)
   montarEtapasFinaisPorOp,

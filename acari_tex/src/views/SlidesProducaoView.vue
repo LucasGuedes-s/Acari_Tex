@@ -832,6 +832,7 @@ const socket = io('https://acari-tex.onrender.com')
 /* ================= PRODUÇÃO DIA (usado exclusivamente para o ranking por OP) ================= */
 const eficienciaProducaoDiaPorEmail = ref(new Map())
 const etapasPorId = ref(new Map())
+const eficienciaPorOpEProfissional = ref(new Map())
 const funcionariosProducaoDia = ref([])
 const ehFabrica = ref(false)
 const validoNum = n => Number.isFinite(Number(n)) && Number(n) > 0
@@ -855,24 +856,51 @@ function sincronizarEficienciasDoProducaoDia(funcionariosDia = []) {
     formatarDecimal: ProducaoDia.methods.formatarDecimal,
   }
 
-  const mapa = new Map()
-  for (const func of funcionariosDia) {
-    const metricas = ProducaoDia.methods.calcularMetricasFuncionario.call(contextoProducaoDia, func)
-    if (func?.email && metricas) {
-      mapa.set(func.email, {
-        geral: metricas.geral,
-        ficha: metricas.ficha,
-        referencia: metricas.referencia,
-        producao: metricas.producao,
-        tempoRegistrado: metricas.tempoRegistrado,
-        totais: metricas.totais,
-      })
+  function calcularEficienciaPorOp(funcionariosDia, contextoBase) {
+    const mapaPorOp = new Map()
+
+    for (const func of funcionariosDia) {
+      if (!func?.email) continue
+      const opsDaPessoa = new Set((func.linhas || []).map(l => String(l.opId ?? 'sem-op')))
+
+      for (const opId of opsDaPessoa) {
+        // Cópia profunda: nada do cálculo por OP toca nos dados do pódio.
+        const recorte = JSON.parse(
+          JSON.stringify({
+            ...func,
+            linhas: func.linhas.filter(l => String(l.opId ?? 'sem-op') === opId),
+          })
+        )
+        const m = ProducaoDia.methods.calcularMetricasFuncionario.call({ ...contextoBase }, recorte)
+        if (m) mapaPorOp.set(`${opId}::${func.email}`, m)
+      }
     }
+
+    return mapaPorOp
   }
 
-  ehFabrica.value = isFabrica
-  funcionariosProducaoDia.value = funcionariosDia
-  eficienciaProducaoDiaPorEmail.value = mapa
+    // 1) Por OP (isolado, em cópias) — só alimenta o slide "Desempenho por OP"
+    eficienciaPorOpEProfissional.value = calcularEficienciaPorOp(funcionariosDia, contextoProducaoDia)
+
+    // 2) Pódio — exatamente o cálculo original, por último
+    const mapa = new Map()
+    for (const func of funcionariosDia) {
+      const metricas = ProducaoDia.methods.calcularMetricasFuncionario.call(contextoProducaoDia, func)
+      if (func?.email && metricas) {
+        mapa.set(func.email, {
+          geral: metricas.geral,
+          ficha: metricas.ficha,
+          referencia: metricas.referencia,
+          producao: metricas.producao,
+          tempoRegistrado: metricas.tempoRegistrado,
+          totais: metricas.totais,
+        })
+      }
+    }
+
+    ehFabrica.value = isFabrica
+    funcionariosProducaoDia.value = funcionariosDia
+    eficienciaProducaoDiaPorEmail.value = mapa
 }
 
 async function carregarDadosProducaoDia() {
@@ -1015,19 +1043,12 @@ const destaques = computed(
   () => painel.value?.destaques || { maiorEficiencia: null, naMeta: [], quantidadeNaMeta: 0 }
 )
 
-/** Eficiência Geral (oficial) da turma — mesma fórmula do dashboard:
- *  Σ tempo escolhido ÷ Σ tempo registrado × 100 */
 const eficienciaGeralTurma = computed(() => {
-  let usado = 0
-  let registrado = 0
-  for (const m of eficienciaProducaoDiaPorEmail.value.values()) {
-    if (!(m.producao > 0)) continue
-    if (m.totais?.usado != null && validoNum(m.tempoRegistrado)) {
-      usado += m.totais.usado
-      registrado += m.tempoRegistrado
-    }
-  }
-  return registrado > 0 ? Math.round((usado / registrado) * 10000) / 100 : null
+  const valor = resumo.value?.eficienciaGeral
+
+  return valor != null && Number.isFinite(Number(valor))
+    ? Number(valor)
+    : null
 })
 
 /** Eficiência Ficha/Referência por OP — mesma fonte dos cards de OP do dashboard */
@@ -1056,25 +1077,34 @@ const eficienciasOpDashboard = computed(() => {
 
 /** Ranking por OP atualizado com a eficiência do ProducaoDia */
 const grupos = computed(() => {
-  const mapa = eficienciaProducaoDiaPorEmail.value
   const eficienciasOp = eficienciasOpDashboard.value
 
   return porOp.value
     .map(op => {
-      const rankingAtualizado = Array.isArray(op.rankingProfissionais)
-        ? op.rankingProfissionais
-            .map(p => {
-              const metricas = mapa.get(p.email)
+      const rankingAtualizado = funcionariosProducaoDia.value.length
+        ? funcionariosProducaoDia.value
+            .map(func => {
+              const m = eficienciaPorOpEProfissional.value.get(`${String(op.idOp)}::${func.email}`)
+              const eficiencia = Number(m?.geral)
+              if (!m || !Number.isFinite(eficiencia) || eficiencia <= 0) return null
               return {
-                ...p,
-                eficiencia:
-                  metricas?.geral != null ? Number(metricas.geral) : Number(p.eficiencia || 0),
+                email: func.email,
+                nome: func.nome,
+                foto: func.foto,
+                producao: Number(m.producao) || 0,
+                eficiencia,
               }
             })
-            .sort((a, b) => b.eficiencia - a.eficiencia)
+            .filter(Boolean)
+            .sort(
+              (a, b) =>
+                b.eficiencia - a.eficiencia ||
+                b.producao - a.producao ||
+                String(a.nome).localeCompare(String(b.nome), 'pt-BR')
+            )
             .slice(0, 3)
             .map((p, idx) => ({ ...p, posicao: idx + 1 }))
-        : []
+        : (op.rankingProfissionais || []).slice(0, 3)   // fallback enquanto o ProducaoDia não carregou
 
       return {
         idOp: op.idOp,

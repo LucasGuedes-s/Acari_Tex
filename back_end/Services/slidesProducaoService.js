@@ -29,7 +29,12 @@
 
 const { PrismaClient } = require('@prisma/client')
 
-const { calcularRelatorio, resolverPeriodo } = require('./relatorioProducaoService')
+const {
+  calcularRelatorio,
+  resolverPeriodo,
+  montarPerfilPorProfissional,
+} = require('./relatorioProducaoService')
+
 const {
   dateToSP,
   parseDataUTC,
@@ -311,10 +316,10 @@ function montarPorOp(
     hoje,
     pecaFinalConfigurada,
     profissionaisRanking = [],
+    perfisPorEmail = new Map(),
   } = {}
 ) {
   const mapa = new Map()
-  const pessoasPorOp = new Map()
   const totaisFinaisPorOp = new Map()
 
   // Identifica a última etapa de cada OP pela mesma regra dos relatórios.
@@ -337,14 +342,18 @@ function montarPorOp(
     const tempoTrabalhado = Number(item.tempoTrabalhado) || 0
     const tempoAplicado = Number(item.tempoReferencia) || 0
     const etapa = item.etapa || 'Sem etapa'
-    const email = item.funcionarioEmail
+
+    const idOp = String(item.op).trim()
+    const email = String(item.funcionarioEmail || '')
+      .trim()
+      .toLowerCase()
 
     // Inicializa a OP.
-    if (!mapa.has(item.op)) {
-      mapa.set(item.op, new Map())
+    if (!mapa.has(idOp)) {
+      mapa.set(idOp, new Map())
     }
 
-    const etapas = mapa.get(item.op)
+    const etapas = mapa.get(idOp)
 
     // Inicializa a etapa dentro da OP.
     if (!etapas.has(etapa)) {
@@ -369,74 +378,42 @@ function montarPorOp(
     if (email) {
       etapaOp.profissionais.add(email)
     }
+  }
 
-    
-    // Identifica se o lançamento pertence à etapa final da OP.
-    const passouPelaEtapaFinal =
-      item.etapaFinal === true &&
-      Number(item.saldoLiquido) > 0
+    // Recupera a consolidação oficial de cada profissional por OP.
+    // A eficiência já vem calculada pelo relatorioProducaoService.
+    const perfisProfissionais = montarPerfilPorProfissional(detalhes)
 
-    // Todos os profissionais com apontamentos válidos na OP entram
-    // no ranking, independentemente da etapa em que trabalharam.
-    if (email) {
-      if (!pessoasPorOp.has(item.op)) {
-        pessoasPorOp.set(item.op, new Map())
-      }
+    const rankingPorOp = new Map()
 
-      const pessoas = pessoasPorOp.get(item.op)
-      const dadosRanking = rankingPorEmail.get(email)
+    for (const perfil of perfisProfissionais) {
+      const email = String(perfil.email || '').trim().toLowerCase()
+      const dadosGerais = rankingPorEmail.get(email)
 
-      if (!pessoas.has(email)) {
-        pessoas.set(email, {
+      for (const dadosOp of perfil.porOP || []) {
+        const idOp = String(dadosOp.idOp).trim()
+
+        if (!rankingPorOp.has(idOp)) {
+          rankingPorOp.set(idOp, [])
+        }
+
+        rankingPorOp.get(idOp).push({
           email,
-          nome: dadosRanking?.nome || item.profissional || email,
-          foto: dadosRanking?.foto || null,
-          posicaoRankingGeral: dadosRanking?.posicao ?? null,
-          producao: 0,
-          producaoFinalizada: 0,
-          tempoTrabalhado: 0,
-          tempoAplicado: 0,
+          nome: perfil.nome || email,
+          foto: dadosGerais?.foto || null,
+          producao: dadosOp.producao,
+          tempoTrabalhado: dadosOp.tempoTrabalhado,
+          tempoAplicado: dadosOp.tempoReferencia,
+          eficiencia: dadosOp.eficiencia,
         })
       }
-
-      const pessoa = pessoas.get(email)
-
-      // Acumula a participação do profissional em TODAS as etapas.
-      pessoa.producao += quantidade
-      pessoa.tempoTrabalhado += tempoTrabalhado
-      pessoa.tempoAplicado += tempoAplicado
-
-      // Mantém a quantidade finalizada separada.
-      if (passouPelaEtapaFinal) {
-        pessoa.producaoFinalizada += quantidade
-      }
     }
-
-    // A partir daqui, somente os registros da etapa final entram
-    // nos totais oficiais de eficiência da OP.
-    if (!passouPelaEtapaFinal) continue
-
-    if (!totaisFinaisPorOp.has(item.op)) {
-      totaisFinaisPorOp.set(item.op, {
-        tempoTrabalhado: 0,
-        tempoAplicado: 0,
-        tempoFicha: 0,
-        tempoReferenciaPuro: 0,
-      })
-    }
-
-    const totalFinal = totaisFinaisPorOp.get(item.op)
-
-    totalFinal.tempoTrabalhado += tempoTrabalhado
-    totalFinal.tempoAplicado += tempoAplicado
-    totalFinal.tempoFicha += Number(item.tempoFicha) || 0
-    totalFinal.tempoReferenciaPuro +=
-      Number(item.tempoReferenciaPuro) || 0
-  }
 
   return (ops || [])
     .map(op => {
-      const dadosEtapas = mapa.get(op.idOp) || new Map()
+      const idOp = String(op.idOp)
+
+      const dadosEtapas = mapa.get(idOp) || new Map()
 
       const listaEtapas = [...dadosEtapas.values()]
         .map(e => ({
@@ -459,33 +436,15 @@ function montarPorOp(
 
       
       // Ranking de todos os profissionais envolvidos na OP.
-      // A eficiência considera os apontamentos de todas as etapas.
-      const rankingProfissionais = [
-        ...(pessoasPorOp.get(op.idOp)?.values() || []),
-      ]
-        .filter(p => p.producao > 0)
-        .map(p => {
-          const eficiencia =
-            // minutosDisponiveis > 0
-            480 > 0
-              // ? (p.tempoReferenciaPuro / minutosDisponiveis) * 100
-              ? (p.tempoReferenciaPuro / 480) * 100
-              : 0
-
-          return {
-            ...p,
-            tempoTrabalhado: round2(p.tempoTrabalhado),
-            tempoAplicado: round2(p.tempoAplicado),
-            tempoReferenciaPuro: round2(p.tempoReferenciaPuro),
-            eficiencia: Number(eficiencia.toFixed(2)),
-          }
-        })
+      const rankingProfissionais = (rankingPorOp.get(idOp) || [])
+        .filter(p =>
+          Number(p.producao) > 0 &&
+          Number(p.tempoTrabalhado) > 0
+        )
         .sort(
           (a, b) =>
-            (b.eficiencia || 0) - (a.eficiencia || 0) ||
-            (a.posicaoRankingGeral ?? Number.MAX_SAFE_INTEGER) -
-              (b.posicaoRankingGeral ?? Number.MAX_SAFE_INTEGER) ||
-            b.producao - a.producao ||
+            Number(b.eficiencia) - Number(a.eficiencia) ||
+            Number(b.producao) - Number(a.producao) ||
             String(a.nome).localeCompare(String(b.nome), 'pt-BR')
         )
         .slice(0, 3)
@@ -494,11 +453,10 @@ function montarPorOp(
           posicao: indice + 1,
         }))
 
-
-      const cadastro = opsDetalhe?.get(op.idOp) || null
+      const cadastro = opsDetalhe?.get(idOp) || null
 
       const idsEtapasFinais =
-        etapasFinaisPorOp.get(op.idOp) || new Set()
+        etapasFinaisPorOp.get(idOp) || new Set()
 
       const etapasFluxo = (cadastro?.etapas || [])
         .map(e => ({
@@ -511,7 +469,7 @@ function montarPorOp(
       const etapaFinal =
         etapasFluxo.find(e => e.final)?.etapa || null
 
-      const totalFinal = totaisFinaisPorOp.get(op.idOp) || {
+      const totalFinal = totaisFinaisPorOp.get(idOp) || {
         tempoTrabalhado: 0,
         tempoAplicado: 0,
         tempoFicha: 0,
@@ -533,7 +491,7 @@ function montarPorOp(
       )
 
       return {
-        idOp: op.idOp,
+        idOp: idOp,
         descricao: op.descricao,
         meta: op.metaTotal || 0,
         quantidadePecas: cadastro?.quantidade_pecas ?? null,
@@ -890,6 +848,15 @@ async function obterPainelProducao(cnpj, params) {
   } = await calcularRelatorio(cnpj, periodo, { incluirDetalhes: true })
 
   const { resumo, funcionarios, porEtapa, detalhes, ops } = consolidado
+  
+  // Eficiência oficial de cada profissional, separada por OP.
+  // Reutiliza exatamente a consolidação dos relatórios.
+  const perfisPorEmail = new Map(
+    montarPerfilPorProfissional(detalhes).map(p => [
+      String(p.email || '').trim().toLowerCase(),
+      p,
+    ])
+  )
 
   // Jornada do estabelecimento (limite de tempo de UMA pessoa por dia).
   const jornadaMinutos = Number(estabelecimento.tempo_de_producao) > 0
@@ -996,11 +963,12 @@ async function obterPainelProducao(cnpj, params) {
     ops.map(op => op.idOp)
   )
   const porOp = montarPorOp(ops, detalhes, {
-  opsDetalhe,
-  hoje: dateToSP(new Date()),
-  pecaFinalConfigurada: estabelecimento.peca_final,
-  profissionaisRanking: profissionais,
-})
+    opsDetalhe,
+    hoje: dateToSP(new Date()),
+    pecaFinalConfigurada: estabelecimento.peca_final,
+    profissionaisRanking: profissionais,
+    perfisPorEmail,
+  })
 
   // Etapas que fazem parte do fluxo das OPs do dia — essas são acompanhadas
   // mesmo que ainda não tenham peça apontada.
