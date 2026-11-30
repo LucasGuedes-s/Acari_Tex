@@ -5,7 +5,7 @@
       <div>
         <h4>Evolução e projeção da produção</h4>
         <p>
-          Produção diária dos últimos 30 dias e projeção para os próximos 7 dias,
+          Produção diária dos últimos 30 dias úteis e projeção para os próximos 7 dias úteis,
           considerando a média histórica de cada dia da semana.
         </p>
       </div>
@@ -30,14 +30,14 @@
       </div>
 
       <div>
-        <span>Projeção para 7 dias</span>
+        <span>Projeção para 7 dias úteis</span>
         <strong>{{ formatarNumero(projecaoTotal) }} peças</strong>
       </div>
     </div>
 
     <small class="observacao">
       A projeção considera a média de produção de cada dia da semana,
-      calculada com base nos últimos 30 dias, incluindo dias sem produção.
+      calculada com base nos últimos 30 dias, de segunda a sexta, incluindo dias úteis sem produção.
     </small>
   </div>
 </template>
@@ -62,6 +62,11 @@ function formatarData(data) {
       day: '2-digit',
       month: '2-digit',
     })
+}
+
+function ehDiaUtil(iso) {
+  const diaSemana = new Date(`${String(iso).slice(0, 10)}T12:00:00`).getDay()
+  return diaSemana !== 0 && diaSemana !== 6 // 0 = domingo, 6 = sábado
 }
 
 export default {
@@ -111,7 +116,7 @@ export default {
           })
         )
 
-        const historico = resposta.data?.evolucao || []
+        const historico = (resposta.data?.evolucao || []).filter(dia => ehDiaUtil(dia.data))
 
         const diasComProducao = historico.filter(
           dia => dia.temProducao && Number(dia.quantidadePecas) > 0
@@ -122,60 +127,44 @@ export default {
           return
         }
 
-        // Calcula a média de produção separadamente para cada dia da semana.
-        // getDay(): 0 = domingo, 1 = segunda, ..., 6 = sábado.
-        const producaoPorDiaSemana = Array.from(
-          { length: 7 },
-          () => ({
-            total: 0,
-            quantidadeDias: 0,
-          })
-        )
+        // Média por dia da semana (só dias úteis entram no histórico)
+        const producaoPorDiaSemana = Array.from({ length: 7 }, () => ({
+          total: 0,
+          quantidadeDias: 0,
+        }))
 
-        // Percorre os últimos 30 dias do histórico.
         historico.forEach(dia => {
-          const data = new Date(`${dia.data}T12:00:00`)
-          const diaSemana = data.getDay()
-
-          const quantidade = Number(dia.quantidadePecas || 0)
-
-          producaoPorDiaSemana[diaSemana].total += quantidade
+          const diaSemana = new Date(`${String(dia.data).slice(0, 10)}T12:00:00`).getDay()
+          producaoPorDiaSemana[diaSemana].total += Number(dia.quantidadePecas || 0)
           producaoPorDiaSemana[diaSemana].quantidadeDias++
         })
 
-        // Calcula a média individual de cada dia da semana.
-        const mediasPorDiaSemana = producaoPorDiaSemana.map(dia => {
-          if (dia.quantidadeDias === 0) return 0
+        const mediasPorDiaSemana = producaoPorDiaSemana.map(dia =>
+          dia.quantidadeDias === 0 ? 0 : dia.total / dia.quantidadeDias
+        )
 
-          return dia.total / dia.quantidadeDias
-        })
-
-        // Gera os próximos 7 dias e aplica a média correspondente
-        // ao dia da semana de cada data futura.
-        const ultimaData = historico[historico.length - 1].data
-        const dataBase = new Date(`${ultimaData}T12:00:00`)
-
+        // Próximos 7 dias úteis
+        const ultimaData = String(historico[historico.length - 1].data).slice(0, 10)
+        const cursor = new Date(`${ultimaData}T12:00:00`)
         const diasFuturos = []
 
-        for (let i = 1; i <= 7; i++) {
-          const data = new Date(dataBase)
-          data.setDate(dataBase.getDate() + i)
+        while (diasFuturos.length < 7) {
+          cursor.setDate(cursor.getDate() + 1)
 
-          const diaSemana = data.getDay()
+          const diaSemana = cursor.getDay()
+          if (diaSemana === 0 || diaSemana === 6) continue
 
           diasFuturos.push({
-            data: dataISO(data),
+            data: dataISO(cursor),
             quantidadeProjetada: mediasPorDiaSemana[diaSemana],
           })
         }
 
-        // Soma as projeções individuais.
         const totalProjetado = diasFuturos.reduce(
           (total, dia) => total + dia.quantidadeProjetada,
           0
         )
 
-        // Média diária dos próximos 7 dias projetados.
         mediaDiaria.value = totalProjetado / 7
         projecaoTotal.value = totalProjetado
 
