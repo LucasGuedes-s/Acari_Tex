@@ -43,8 +43,17 @@ async function postAlertaProdutividade(req, res, next){
     if (!tempoUtilizado || Number(tempoUtilizado) <= 0) {
       return res.status(400).json({ sucesso: false, mensagem: 'Tempo utilizado inválido.' })
     }
-    if (tipo && tipo !== 'baixa_produtividade') {
-      return res.status(400).json({ sucesso: false, mensagem: 'Tipo de alerta não suportado.' })
+    
+    const TIPOS_ALERTA_VALIDOS = [
+        'baixa_produtividade',
+        'alta_produtividade'
+    ]
+
+    if (tipo && !TIPOS_ALERTA_VALIDOS.includes(tipo)) {
+        return res.status(400).json({
+            sucesso: false,
+            mensagem: 'Tipo de alerta não suportado.'
+        })
     }
 
     const notificacao = await Empresa.registrarAlertaProdutividade({

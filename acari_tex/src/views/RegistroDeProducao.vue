@@ -891,7 +891,7 @@ export default {
   name: 'ApontamentoDia',
   components: { SidebarNav, carregandoTela },
   setup() {
-    return { store: useAuthStore(), monitorProdutividade: useMonitorProdutividade({ limiarEficiencia: LIMIAR_EFICIENCIA_REFERENCIA, intervaloMinutos: 30 }), }
+    return { store: useAuthStore(), monitorProdutividade: useMonitorProdutividade({ limiarEficiencia: LIMIAR_EFICIENCIA_REFERENCIA, limiarEficienciaAlta: 120, intervaloMinutos: 30 }), }
 
   },
 
@@ -1455,6 +1455,30 @@ export default {
     alternarDetalhes(funcionario, grupo) {
       const chave = this.chaveDetalhes(funcionario, grupo)
       this.detalhesAbertos = { ...this.detalhesAbertos, [chave]: !this.detalhesAbertos[chave] }
+    },
+
+    calcularEficienciaParaAlerta(funcionario, linha) {
+      const sam = this.resolverTempoUtilizado(funcionario, linha)
+
+      let producaoPonderada = 0
+      let tempoTrabalhado = 0
+
+      for (const [hora, reg] of Object.entries(linha?.registros || {})) {
+        if (this.horaBloqueadaPorAusencia(funcionario, hora)) continue
+
+        const quantidade = Number(reg?.quantidade || 0)
+
+        if (quantidade > 0) {
+          producaoPonderada += quantidade * sam
+          tempoTrabalhado += Number(reg.tempoProduzido || 60)
+        }
+      }
+
+      return calcularEficiencia({
+        producaoPonderada,
+        funcionarios: 1,
+        tempoTrabalhado,
+      })
     },
 
     /**
@@ -2782,17 +2806,11 @@ export default {
      * (delegando 100% para os métodos existentes).
      */
     calcularEficienciaLinhaComRegra(linha, funcionario) {
-      const tipoDeProducao = this.store.pegar_usuario?.tipo_de_producao
-      return tipoDeProducao === 'fabrica'
-        ? this.calcularEficienciaLinhaPadrao(linha, funcionario)
-        : this.calcularEficienciaLinhaReferencia(funcionario, linha)
+      return this.calcularEficienciaLinhaReferencia(funcionario, linha)
     },
 
     resolverTempoEfetivoComRegra(funcionario, linha) {
-      const tipoDeProducao = this.store.pegar_usuario?.tipo_de_producao
-      return tipoDeProducao === 'fabrica'
-        ? this.resolverTempoPadrao(linha)
-        : this.resolverTempoEfetivoReferencia(funcionario, linha)
+      return this.resolverTempoEfetivoReferencia(funcionario, linha)
     },
 
     calcularPecasPorHoraLinha(linha, funcionario) {
@@ -3333,7 +3351,7 @@ if (ehRegistroTarde && ehMomentoManha) {
         this.definirStatusCelula(chave, 'saved', { lastSavedAt: Date.now() })
 
         // ── Monitor de produtividade ──
-        const eficiencia = this.calcularEficienciaLinhaComRegra(linha, real)
+        const eficiencia = this.calcularEficienciaParaAlerta(real, linha)
         const { esperadoPorHora, registradoPorHora, quantidade, tempoTrabalhado } =
           this.calcularPecasPorHoraLinha(linha, real)
 
@@ -3348,9 +3366,7 @@ if (ehRegistroTarde && ehMomentoManha) {
           opNome: this.nomeDaOp(linha.opId),
           empresaId: this.store.pegar_usuario?.cnpj,
           tempoPadrao: this.resolverTempoPadrao(linha),
-          tempoReferencia: this.store.pegar_usuario?.tipo_de_producao === 'fabrica'
-            ? null
-            : this.resolverTempoEfetivoReferencia(real, linha),
+          tempoReferencia: this.tempoReferenciaDisponivel(real, linha),
           token: this.store.pegar_token,
         })
         setTimeout(() => {

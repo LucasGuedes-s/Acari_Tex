@@ -155,10 +155,14 @@ async function registrarAlertaProdutividade(dados) {
   partes.push(`Tempo utilizado: ${tempoUtilizado} min`)
   partes.push(`Quantidade produzida: ${quantidadeProduzida}`)
 
+  const altaProdutividade = tipo === 'alta_produtividade'
+  
   return prisma.notificacoes.create({
     data: {
       estabelecimentoCnpj,
-      titulo: 'Baixa produtividade detectada',
+       titulo: altaProdutividade
+        ? 'Produtividade acima da meta'
+        : 'Baixa produtividade detectada',
       mensagem: partes.join(' · '),
       etapa: etapaNome || 'Coletiva',
     },
