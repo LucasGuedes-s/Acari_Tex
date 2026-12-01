@@ -1,53 +1,17 @@
 /**
  * relatorioProducaoService.js
  * ─────────────────────────────────────────────────────────────────────────────
- * Relatórios de Produção (JSON detalhado + PDF).
+ * Relatórios de Produção (JSON detalhado + PDF Executivo Completo em 8 Seções).
  *
  * FONTES DE REGRA (sem duplicar lógica):
  *   - utils/producaoCalculos.js → fonte ÚNICA das regras de cálculo
- *     (datas fuso SP, dedupe, SAM/Tempo Fábrica, eficiência, etapa final,
- *     agregações por dia/funcionário/OP/etapa e detalhes auditáveis).
- *   - utils/etapaFinal.js → regra única de "etapa final" (consumida via
- *     utils/producaoCalculos.js).
- *
- * Com isso, relatórios e análise profissional (analiseProfissionalService.js)
- * usam EXATAMENTE as mesmas regras para os mesmos registros:
- * mesma deduplicação, mesmo SAM (referência OP → etapa → padrão, escolhida
- * pela data da produção), mesma eficiência (Math.round) e mesma fronteira
- * de período ([gte, lt) — o último dia entra INTEIRO).
- *
- * PRODUÇÃO CONCLUÍDA (regra dos relatórios):
- *   Totais "concluídos" contabilizam somente a etapa final do fluxo da OP
- *   (regra única isEtapaFinal; peca_final configurada tem prioridade).
- *   Produção de etapas intermediárias aparece como "registrada" e na
- *   seção "Produção por Etapa". Estornos (quantidade < 0) são preservados
- *   e podem zerar a produção concluída via saldo por chave.
- *
- * TEMPO UTILIZADO (regra dos relatórios):
- *   SEMPRE o menor tempo válido entre o Tempo Padrão da etapa e o Tempo de
- *   Referência do profissional (resolvido pela data da produção). Sem
- *   referência válida → padrão; sem padrão válido → referência; sem
- *   nenhum → 0 (nunca inventa valor). Fonte única: `selecionarTempoUtilizado`
- *   em utils/producaoCalculos.js.
- *
- * EFICIÊNCIA:
- *   Eficiência (%) = Σ(Quantidade × Tempo Utilizado) × 100 ÷ (Funcionários × Tempo Trabalhado)
- *   Lançamentos com quantidade <= 0 não entram; tempo_produzido ausente → 60 min.
- *
- * TRÊS CRITÉRIOS + GERAL (calculados de forma independente, por TOTAIS):
- *   eficienciaTempoPadrao     → Σ(qtd × Tempo Padrão)
- *   eficienciaTempoReferencia → Σ(qtd × Tempo de Referência válido)
- *   eficienciaTempoAplicado   → Σ(qtd × Tempo Aplicado)
- *   eficienciaGeral           → consolidado do Tempo Aplicado no agrupamento
- *                               (não é uma 4ª metodologia nem média de %).
- *   Ver `montarEficienciasPorCriterio` em utils/producaoCalculos.js.
+ *   - utils/etapaFinal.js       → regra única de "etapa final"
  */
 
 const { PrismaClient } = require('@prisma/client')
 const PDFDocument = require('pdfkit')
 
 const {
-  // Datas / fuso
   FUSO_SP,
   dateToSP,
   parseDataUTC,
@@ -57,7 +21,6 @@ const {
   noPeriodo,
   diaDaProducao,
   formatarBR,
-  // Fórmulas / regras
   round2,
   calcularEficiencia,
   montarEficienciasPorCriterio,
@@ -71,31 +34,48 @@ const {
 const prisma = new PrismaClient()
 
 // ══════════════════════════════════════════════════════════════════════════════
-// CONSTANTES
+// CONSTANTES VISUAIS E DE DOMÍNIO
 // ══════════════════════════════════════════════════════════════════════════════
 
 const CORES = {
   primaria: '#0D6632',
   primariaEscura: '#084D24',
+  primariaMedia: '#198754',
   primariaClara: '#E7F8EF',
+  primariaSuave: '#CFEAD9',
+  acentoAzul: '#1D4ED8',
+  acentoAzulClaro: '#EFF6FF',
   texto: '#052E14',
-  textoSuave: '#648F73',
-  linha: '#DCEAE3',
+  textoSecundario: '#334155',
+  textoSuave: '#64748B',
+  linha: '#CBD5E1',
+  linhaSuave: '#E2E8F0',
   branco: '#FFFFFF',
-  fundoCard: '#F7FCF9',
+  fundoCard: '#F8FAFC',
+  fundoVerdeCard: '#F2FBF6',
   alto: '#0C6B34',
-  medio: '#8A6E00',
-  baixo: '#B12626',
+  altoFundo: '#DCFCE7',
+  medio: '#92400E',
+  medioFundo: '#FEF3C7',
+  baixo: '#B91C1C',
+  baixoFundo: '#FEE2E2',
+  estorno: '#7C2D12',
+  estornoFundo: '#FFEDD5',
 }
 
 const DIAS_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
-const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+const DIAS_SEMANA_CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const MESES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+]
 
 const FORMULA_EFICIENCIA =
-  'Eficiência (%) = (Σ Peças × SAM × 100) ÷ (Funcionários × Tempo Trabalhado)'
+  'Eficiência (%) = (Σ Peças × Tempo Utilizado × 100) ÷ (Funcionários × Tempo Trabalhado)'
 
-// Log de debug opt-in (não polui produção): RELATORIO_DEBUG=1
+const LIMIAR_EFICIENCIA_ALTA = 100
+const LIMIAR_EFICIENCIA_ATENCAO = 75
+
 const DEBUG = process.env.RELATORIO_DEBUG === '1'
 const debugLog = (...args) => {
   if (DEBUG) console.log('[relatorioProducao]', ...args)
@@ -105,15 +85,6 @@ const debugLog = (...args) => {
 // DEFINIÇÃO DO PERÍODO
 // ══════════════════════════════════════════════════════════════════════════════
 
-/**
- * Resolve o período a partir dos parâmetros validados pelo controller.
- *
- * Tipos: diario | semanal | quinzenal | mensal | personalizado.
- *
- * Retorna SEMPRE datas ISO (YYYY-MM-DD) + Dates UTC de meia-noite. A consulta
- * usa intervalo [gte, lt): o último dia entra INTEIRO (23:59:59.999),
- * corrigindo o bug antigo de perder registros do dataFim.
- */
 function resolverPeriodo(params) {
   const { tipo, dataInicial, dataFinal, mes, ano, quinzena } = params
 
@@ -228,16 +199,7 @@ function montarNomeArquivo(tipo, params) {
 // CONSULTA + CONSOLIDAÇÃO (núcleo compartilhado por JSON e PDF)
 // ══════════════════════════════════════════════════════════════════════════════
 
-/**
- * Monta o contexto de cálculo (1 consulta por tabela, sem N+1) e consolida
- * os lançamentos com as regras oficiais de utils/producaoCalculos.js.
- *
- * @returns {Object} { periodo, estabelecimento, consolidado, duplicadosRemovidos }
- */
 async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}) {
-  // Janela ampliada (±3h): captura lançamentos reais gravados à noite em SP
-  // que caem no dia UTC seguinte; o recorte exato do período é feito em
-  // memória com diaDaProducao + noPeriodo (rigor de fuso).
   const { gte, lt } = rangeConsultaAmpliada(periodo.dataInicio, periodo.dataFim)
 
   const [
@@ -245,17 +207,24 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
     producoes,
     todosTempoRef,
     metas,
-    funcionariosAtivos,
+    listaFuncionariosAtivos,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
       where: { cnpj },
-      select: { nome: true, peca_final: true, tempo_de_producao: true },
+      select: {
+        cnpj: true,
+        nome: true,
+        endereco: true,
+        telefone: true,
+        logo: true,
+        peca_final: true,
+        tempo_de_producao: true,
+      },
     }),
 
     prisma.producao.findMany({
       where: {
         id_Estabelecimento: cnpj,
-        // [gte, lt): inclui o dataFim INTEIRO (correção de fuso/fronteira).
         data_inicio: { gte, lt },
       },
       include: {
@@ -274,13 +243,11 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
             tempo_padrao: true,
           },
         },
-        // dataReferencia, tipoRegistro, hora_registro, horaNumero e
-        // tempo_produzido são escalares de Producao — o Prisma já os retorna.
       },
       orderBy: [
-        { id_funcionario: 'asc' },
         { data_inicio: 'asc' },
         { horaNumero: 'asc' },
+        { id_funcionario: 'asc' },
       ],
     }),
 
@@ -302,7 +269,6 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
     prisma.metaDia.findMany({
       where: {
         estabelecimentoCnpj: cnpj,
-        // Filtro espelha a mesma fronteira [gte, lt) da produção.
         data: { gte, lt },
       },
       include: {
@@ -310,8 +276,10 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
       },
     }),
 
-    prisma.usuarios.count({
+    prisma.usuarios.findMany({
       where: { estabelecimentoCnpj: cnpj, status: 'ativo' },
+      select: { email: true, nome: true, funcoes: true, permissoes: true },
+      orderBy: { nome: 'asc' },
     }),
   ])
 
@@ -321,24 +289,16 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
     throw err
   }
 
-  // ═══ Filtro EXATO de período em memória (regra híbrida de fuso) ═══
-  // Mantém apenas lançamentos cujo DIA DA PRODUÇÃO (regra híbrida)
-  // pertence ao período solicitado, INCLUSIVE as fronteiras.
   const producoesNoPeriodo = producoes.filter(p =>
     noPeriodo(diaDaProducao(p.data_inicio), periodo.dataInicio, periodo.dataFim)
   )
 
   debugLog(
-    `período ${periodo.dataInicio} → ${periodo.dataFim} | gte=${gte.toISOString()} lt=${lt.toISOString()} | lançamentos=${producoes.length} (no período: ${producoesNoPeriodo.length})`
+    `período ${periodo.dataInicio} → ${periodo.dataFim} | lançamentos=${producoes.length} (no período: ${producoesNoPeriodo.length})`
   )
 
-  // ═══ Map de referências por etapa (id_da_funcao → TempoReferencia[]) ═══
   const etapasReferenciaMap = agruparReferenciasPorEtapa(todosTempoRef)
 
-  // ═══ Metas por dia/OP (mesmo fuso SP da produção) ═══
-  // A meta pertence ao DIA configurado (armazenado como meia-noite local
-  // pelo metaDia.service). Usar o mesmo diaDaProducao evita deslocar a
-  // meta para o dia anterior.
   const metasPorDia = new Map()
   for (const meta of metas) {
     const diaStr = diaDaProducao(meta.data)
@@ -348,8 +308,7 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
     }
   }
 
-  // ═══ OPs envolvidas (uma única consulta) ═══
-  const opIds = [...new Set(producoes.map(p => p.id_da_op).filter(id => id != null))]
+  const opIds = [...new Set(producoesNoPeriodo.map(p => p.id_da_op).filter(id => id != null))]
 
   let opsMap = new Map()
   let etapasFinaisPorOp = new Map()
@@ -363,6 +322,10 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
           descricao: true,
           quantidade_pecas: true,
           tempo_padrao: true,
+          pedido_por: true,
+          status: true,
+          data_do_pedido: true,
+          data_de_entrega: true,
         },
       }),
       prisma.pecasOP.findMany({
@@ -372,6 +335,8 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
           etapas: {
             select: {
               id_da_funcao: true,
+              quantidade_meta: true,
+              status: true,
               etapa: { select: { descricao: true } },
             },
           },
@@ -386,47 +351,32 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
     })
   }
 
-  // ═══ Dedupe oficial (mesma regra da análise profissional) ═══
   const { producoes: producoesValidas, removidos: duplicadosRemovidos } =
     removerProducoesDuplicadas(producoesNoPeriodo)
 
-  debugLog(
-    `após dedupe: ${producoesValidas.length} lançamentos (${duplicadosRemovidos} duplicado(s) removido(s))`
-  )
-
-  // ═══ Consolidação com as regras oficiais ═══
   const consolidado = analisarLancamentos(producoesValidas, {
     etapasReferenciaMap,
     opsMap,
     etapasFinaisPorOp,
     metasPorDia,
     incluirDetalhes,
-    // Relatórios: SEMPRE o menor tempo válido entre Tempo Padrão e
-    // Tempo de Referência (regra única em utils/producaoCalculos.js).
     usarMenorTempo: true,
   })
-
-  debugLog(
-    `resumo: registradas=${consolidado.resumo.producaoRegistrada} concluídas=${consolidado.resumo.producaoConcluida} eficiência=${consolidado.resumo.eficiencia}%`
-  )
 
   return {
     periodo,
     estabelecimento,
     consolidado,
     duplicadosRemovidos,
-    funcionariosAtivos,
+    funcionariosAtivos: listaFuncionariosAtivos.length,
+    listaFuncionariosAtivos,
+    opsMap,
   }
 }
 
 /**
- * Perfil por profissional (produção por dia, OP e etapa) derivado dos
- * detalhes auditáveis — sem consultas extras ao banco.
- *
- * Cada agrupamento (profissional, dia, OP, etapa) recebe os TRÊS critérios de
- * eficiência e o indicador geral, sempre calculados a partir dos TOTAIS
- * acumulados daquele agrupamento — nunca pela média das percentagens de
- * subgrupos.
+ * Perfil detalhado por profissional (produção por dia, OP e etapa) derivado
+ * dos detalhes auditáveis — sem consultas extras ao banco.
  */
 function montarPerfilPorProfissional(detalhes) {
   const perfil = new Map()
@@ -434,6 +384,7 @@ function montarPerfilPorProfissional(detalhes) {
   const novoAcumulador = extra => ({
     ...extra,
     producao: 0,
+    producaoConcluida: 0,
     tempoTrabalhado: 0,
     tempoFicha: 0,
     tempoReferenciaPuro: 0,
@@ -442,16 +393,17 @@ function montarPerfilPorProfissional(detalhes) {
 
   const acumular = (alvo, d) => {
     alvo.producao += d.quantidade
+    alvo.producaoConcluida += d.etapaFinal && d.saldoLiquido > 0 ? d.quantidade : 0
     alvo.tempoTrabalhado += d.tempoTrabalhado
     alvo.tempoFicha += d.tempoFicha || 0
     alvo.tempoReferenciaPuro += d.tempoReferenciaPuro || 0
     alvo.tempoReferencia += d.tempoReferencia
   }
 
-  // Totais brutos → eficiências (inteiras) → tempos arredondados.
   const finalizar = (alvo, extra = {}) => ({
     ...extra,
     producao: alvo.producao,
+    producaoConcluida: alvo.producaoConcluida,
     tempoTrabalhado: round2(alvo.tempoTrabalhado),
     tempoFicha: round2(alvo.tempoFicha),
     tempoReferenciaPuro: round2(alvo.tempoReferenciaPuro),
@@ -468,7 +420,7 @@ function montarPerfilPorProfissional(detalhes) {
     }),
   })
 
-  for (const d of detalhes) {
+  for (const d of detalhes || []) {
     if (!d.calculado) continue
 
     if (!perfil.has(d.funcionarioEmail)) {
@@ -503,6 +455,7 @@ function montarPerfilPorProfissional(detalhes) {
     .map(p => ({
       ...finalizar(p, { email: p.email, nome: p.nome }),
       etapas: [...p.etapas],
+      diasTrabalhados: p.dias.size,
       porDia: [...p.dias.values()]
         .sort((a, b) => a.data.localeCompare(b.data))
         .map(d => finalizar(d, { data: d.data })),
@@ -513,12 +466,65 @@ function montarPerfilPorProfissional(detalhes) {
         .sort((a, b) => b.producao - a.producao || String(a.etapa).localeCompare(String(b.etapa)))
         .map(e => finalizar(e, { etapa: e.etapa })),
     }))
-    .sort((a, b) => b.producao - a.producao || String(a.nome).localeCompare(String(b.nome)))
+    .sort(
+      (a, b) =>
+        b.eficienciaGeral - a.eficienciaGeral ||
+        b.producao - a.producao ||
+        String(a.nome).localeCompare(String(b.nome))
+    )
+}
+
+/**
+ * Monta o ranking de profissionais agrupado por OP a partir do perfil detalhado.
+ */
+function montarRankingPorOP(perfisProfissionais, opsEnriquecidas) {
+  const opMetaMap = new Map(opsEnriquecidas.map(o => [o.idOp, o]))
+  const mapaOps = new Map()
+
+  for (const prof of perfisProfissionais) {
+    for (const opItem of prof.porOP) {
+      if (!mapaOps.has(opItem.idOp)) {
+        const info = opMetaMap.get(opItem.idOp)
+        mapaOps.set(opItem.idOp, {
+          idOp: opItem.idOp,
+          descricao: info?.descricao || `OP ${opItem.idOp}`,
+          cliente: info?.cliente || null,
+          profissionais: [],
+        })
+      }
+
+      mapaOps.get(opItem.idOp).profissionais.push({
+        nome: prof.nome,
+        email: prof.email,
+        producao: opItem.producao,
+        producaoConcluida: opItem.producaoConcluida,
+        tempoTrabalhado: opItem.tempoTrabalhado,
+        tempoFicha: opItem.tempoFicha,
+        tempoReferenciaPuro: opItem.tempoReferenciaPuro,
+        tempoReferencia: opItem.tempoReferencia,
+        eficienciaTempoPadrao: opItem.eficienciaTempoPadrao,
+        eficienciaTempoReferencia: opItem.eficienciaTempoReferencia,
+        eficienciaTempoAplicado: opItem.eficienciaTempoAplicado,
+        eficienciaGeral: opItem.eficienciaGeral,
+      })
+    }
+  }
+
+  return [...mapaOps.values()]
+    .map(grupo => ({
+      ...grupo,
+      profissionais: grupo.profissionais.sort(
+        (a, b) =>
+          b.eficienciaGeral - a.eficienciaGeral ||
+          b.producao - a.producao ||
+          String(a.nome).localeCompare(String(b.nome))
+      ),
+    }))
+    .sort((a, b) => a.idOp - b.idOp)
 }
 
 /**
  * Relatório completo em JSON (dados detalhados e auditáveis).
- * Mesmos números do PDF — ambos usam calcularRelatorio().
  */
 async function gerarRelatorioCompleto(cnpj, params) {
   const periodo = resolverPeriodo(params)
@@ -542,7 +548,6 @@ async function gerarRelatorioCompleto(cnpj, params) {
     },
 
     resumo: {
-      // Compat: nome antigo "producaoTotal" = peças concluídas (etapa final).
       pecas: resumo.producaoConcluida,
       producaoTotal: resumo.producaoConcluida,
       producaoRegistrada: resumo.producaoRegistrada,
@@ -559,11 +564,9 @@ async function gerarRelatorioCompleto(cnpj, params) {
       tempoFabrica: resumo.tempoReferencia,
       eficiencia: resumo.eficiencia,
       eficienciaFicha: resumo.eficienciaFicha,
-      // Três critérios de tempo, calculados de forma independente:
       eficienciaTempoPadrao: resumo.eficienciaTempoPadrao,
       eficienciaTempoReferencia: resumo.eficienciaTempoReferencia,
       eficienciaTempoAplicado: resumo.eficienciaTempoAplicado,
-      // Indicador consolidado (Tempo Aplicado) — não é uma 4ª metodologia.
       eficienciaGeral: resumo.eficienciaGeral,
       tempoMedioPorPeca: resumo.tempoMedioPorPeca,
       tempoReferenciaMedio: resumo.tempoReferenciaMedio,
@@ -582,7 +585,7 @@ async function gerarRelatorioCompleto(cnpj, params) {
           'Σ(Quantidade × Tempo Aplicado) × 100 ÷ (Funcionários × Tempo Trabalhado), com Tempo Aplicado = menor tempo válido entre Padrão e Referência.',
         eficienciaGeral:
           'Consolidado do critério Tempo Aplicado sobre todos os lançamentos do agrupamento — calculado por totais, nunca pela média das percentagens.',
-        sam: 'Tempo utilizado = MENOR valor válido entre o Tempo de Referência do profissional (OP/etapa, depois etapa) e o Tempo Padrão da etapa. Sem referência válida, usa o Tempo Padrão; sem padrão válido, usa a referência; sem nenhum, não há tempo aplicável (0).',
+        sam: 'Tempo utilizado = MENOR valor válido entre o Tempo de Referência do profissional (OP/etapa, depois etapa) e o Tempo Padrão da etapa.',
         producaoConcluida:
           'Produção concluída considera somente a etapa final do fluxo de cada OP; etapas intermediárias aparecem em producaoRegistrada e porEtapa.',
       },
@@ -602,9 +605,9 @@ async function gerarRelatorioCompleto(cnpj, params) {
     porDia,
     dias: porDia,
 
-    melhorDia: porDia.filter(d => d.producaoConcluida > 0)
+    melhorDia: porDia.filter(d => d.producao > 0)
       .reduce((max, d) => (!max || d.eficiencia > max.eficiencia ? d : max), null),
-    piorDia: porDia.filter(d => d.producaoConcluida > 0)
+    piorDia: porDia.filter(d => d.producao > 0)
       .reduce((min, d) => (!min || d.eficiencia < min.eficiencia ? d : min), null),
 
     detalhes,
@@ -614,17 +617,24 @@ async function gerarRelatorioCompleto(cnpj, params) {
 }
 
 /**
- * Relatório em PDF (mesmos números do JSON).
+ * Relatório em PDF Executivo Completo (8 Seções).
  */
 async function gerarRelatorioProducao(cnpj, params) {
   const periodo = resolverPeriodo(params)
-  const { estabelecimento, consolidado, funcionariosAtivos } = await calcularRelatorio(cnpj, periodo, {
-    incluirDetalhes: false,
+  const {
+    estabelecimento,
+    consolidado,
+    duplicadosRemovidos,
+    funcionariosAtivos,
+    listaFuncionariosAtivos,
+    opsMap,
+  } = await calcularRelatorio(cnpj, periodo, {
+    incluirDetalhes: true,
   })
 
-  const { resumo, porDia, funcionarios, ops, porEtapa } = consolidado
+  const { resumo, porDia, funcionarios, ops, porEtapa, detalhes } = consolidado
 
-  if (resumo.registros === 0 && resumo.producaoRegistrada === 0) {
+  if (resumo.registros === 0 && resumo.producaoRegistrada === 0 && (!detalhes || detalhes.length === 0)) {
     return {
       pdf: null,
       nomeArquivo: null,
@@ -633,84 +643,150 @@ async function gerarRelatorioProducao(cnpj, params) {
     }
   }
 
-  // ── Adaptar o consolidado para o formato do PDF (compatibilidade) ──
-  const dados = {
-    producaoTotal: resumo.producaoConcluida,
-    metaTotal: resumo.metaTotal,
-    eficienciaGeral: resumo.eficiencia,
-    eficienciaGeralFicha: resumo.eficienciaFicha,
-    eficienciaGeralTempoPadrao: resumo.eficienciaTempoPadrao,
-    eficienciaGeralTempoReferencia: resumo.eficienciaTempoReferencia,
-    eficienciaGeralTempoAplicado: resumo.eficienciaTempoAplicado,
-    funcionariosAtivos,
-    funcionariosComProducao: funcionarios.length,
-    opsCount: ops.length,
-    diasTrabalhados: porDia.filter(d => d.producaoConcluida > 0).length,
-    producaoRegistradaTotal: resumo.producaoRegistrada,
-    tempoTrabalhadoTotal: resumo.tempoTrabalhado,
-    tempoFichaTotal: resumo.tempoFicha,
-    tempoReferenciaTotal: resumo.tempoReferencia,
+  // ── Enriquecimento de OPs com cliente, status e % de conclusão ──
+  const opsEnriquecidas = ops.map(o => {
+    const opDb = opsMap.get(o.idOp)
+    const metaOrdem = Number(opDb?.quantidade_pecas || o.metaTotal || 0)
+    const percentualConclusao = metaOrdem > 0 ? round2((o.producaoConcluida / metaOrdem) * 100) : null
 
-    dias: porDia.map(d => ({
-      ...d,
-      date: parseDataUTC(d.data),
-    })),
+    let situacao = opDb?.status || 'Em andamento'
+    if (percentualConclusao !== null) {
+      if (percentualConclusao >= 100) situacao = 'Concluída'
+      else if (o.producaoRegistrada > 0) situacao = `Em andamento (${Math.round(percentualConclusao)}%)`
+      else situacao = 'Iniciada'
+    }
 
-    rankingFuncionarios: funcionarios.map(f => ({
-      nome: f.nome,
-      email: f.email,
-      foto: f.foto,
-      producao: f.producaoRegistrada,
-      producaoConcluida: f.producaoConcluida,
-      eficienciaFicha: f.eficienciaFicha,
-      eficienciaReferencia: f.eficienciaReferencia,
-      eficienciaTempoPadrao: f.eficienciaTempoPadrao,
-      eficienciaTempoReferencia: f.eficienciaTempoReferencia,
-      eficienciaTempoAplicado: f.eficienciaTempoAplicado,
-      eficienciaGeral: f.eficienciaGeral,
-      diasTrabalhados: f.diasTrabalhados,
-    })),
-
-    melhorDia: porDia.filter(d => d.producaoConcluida > 0)
-      .reduce((max, d) => (!max || d.eficiencia > max.eficiencia ? d : max), null),
-    piorDia: porDia.filter(d => d.producaoConcluida > 0)
-      .reduce((min, d) => (!min || d.eficiencia < min.eficiencia ? d : min), null),
-
-    melhorFuncionario: funcionarios
-      .filter(f => f.producaoConcluida > 0)
-      .reduce(
-        (max, f) =>
-          !max ||
-          f.producaoConcluida > max.producaoConcluida ||
-          (f.producaoConcluida === max.producaoConcluida && f.eficienciaReferencia > max.eficienciaReferencia)
-            ? f
-            : max,
-        null
-      ),
-
-    ops: ops.map(o => ({
+    return {
       idOp: o.idOp,
       descricao: o.descricao,
+      cliente: opDb?.pedido_por || null,
+      dataEntrega: opDb?.data_de_entrega || null,
+      metaOrdem,
+      metaPeriodo: o.metaTotal,
       producao: o.producaoConcluida,
       producaoRegistrada: o.producaoRegistrada,
-      metaTotal: o.metaTotal,
+      percentualConclusao,
+      situacao,
       eficiencia: o.eficiencia,
       eficienciaTempoPadrao: o.eficienciaTempoPadrao,
       eficienciaTempoReferencia: o.eficienciaTempoReferencia,
       eficienciaTempoAplicado: o.eficienciaTempoAplicado,
       eficienciaGeral: o.eficienciaGeral,
       funcionarios: o.profissionais,
-    })),
+      etapas: o.etapas,
+      tempoTrabalhado: o.tempoTrabalhado,
+      tempoReferencia: o.tempoReferencia,
+    }
+  })
 
+  // ── Perfil detalhado e Ranking por OP ──
+  const perfisProfissionais = montarPerfilPorProfissional(detalhes)
+  const rankingPorOP = montarRankingPorOP(perfisProfissionais, opsEnriquecidas)
+
+  // ── Profissionais ativos sem apontamentos no período ──
+  const emailsComApontamento = new Set(funcionarios.map(f => String(f.email).toLowerCase()))
+  const profissionaisSemApontamento = (listaFuncionariosAtivos || []).filter(
+    u => !emailsComApontamento.has(String(u.email).toLowerCase())
+  )
+
+  // ── Dias produtivos, médias e extremos ──
+  const diasAtivos = porDia.filter(d => d.producao > 0)
+  const totalDiasPeriodo = porDia.length || 1
+  const mediaDiariaConcluida = round2(resumo.producaoConcluida / totalDiasPeriodo)
+  const mediaDiariaApontada = round2(resumo.producaoRegistrada / totalDiasPeriodo)
+  const mediaDiariaEficiencia =
+    diasAtivos.length > 0
+      ? Math.round(diasAtivos.reduce((acc, d) => acc + d.eficienciaTempoAplicado, 0) / diasAtivos.length)
+      : 0
+
+  const melhorDia = diasAtivos.reduce(
+    (max, d) => (!max || d.eficienciaTempoAplicado > max.eficienciaTempoAplicado ? d : max),
+    null
+  )
+  const piorDia = diasAtivos.reduce(
+    (min, d) => (!min || d.eficienciaTempoAplicado < min.eficienciaTempoAplicado ? d : min),
+    null
+  )
+
+  const percentualMetaAtingida =
+    resumo.metaTotal > 0 ? round2((resumo.producaoConcluida / resumo.metaTotal) * 100) : null
+
+  const dados = {
+    meta: {
+      estabelecimentoNome: estabelecimento.nome || 'Estabelecimento não informado',
+      estabelecimentoCnpj: estabelecimento.cnpj || cnpj,
+      estabelecimentoEndereco: estabelecimento.endereco || null,
+      periodoLabel: periodo.periodoLabel,
+      tipoLabel: periodo.tipoLabel,
+      responsavelEmissao: params.responsavelEmissao || null,
+      dataHoraEmissao: new Date().toLocaleString('pt-BR', { timeZone: FUSO_SP }),
+    },
+
+    // Seção 2: Resumo Executivo
+    producaoTotal: resumo.producaoConcluida,
+    producaoRegistradaTotal: resumo.producaoRegistrada,
+    metaTotal: resumo.metaTotal,
+    percentualMetaAtingida,
+    eficienciaGeral: resumo.eficiencia,
+    eficienciaGeralTempoPadrao: resumo.eficienciaTempoPadrao,
+    eficienciaGeralTempoReferencia: resumo.eficienciaTempoReferencia,
+    eficienciaGeralTempoAplicado: resumo.eficienciaTempoAplicado,
+    funcionariosAtivos,
+    funcionariosComProducao: funcionarios.length,
+    opsCount: ops.length,
+    etapasCount: porEtapa.length,
+    diasTrabalhados: resumo.diasTrabalhados,
+    tempoTrabalhadoTotal: resumo.tempoTrabalhado,
+    tempoProdutivoTotal: resumo.tempoReferencia,
+    tempoFichaTotal: resumo.tempoFicha,
+    registrosConsiderados: resumo.registros,
+    registrosIgnorados: resumo.registrosIgnorados,
+    duplicadosRemovidos,
+
+    // Seção 3: Evolução Diária
+    dias: porDia.map(d => ({
+      ...d,
+      date: parseDataUTC(d.data),
+    })),
+    melhorDia,
+    piorDia,
+    mediaDiariaConcluida,
+    mediaDiariaApontada,
+    mediaDiariaEficiencia,
+
+    // Seção 4: OPs
+    ops: opsEnriquecidas,
+
+    // Seção 5: Profissionais
+    rankingProfissionais: perfisProfissionais,
+    rankingPorOP,
+
+    // Seção 6: Etapas
     etapas: porEtapa.map(e => ({
+      idEtapa: e.idEtapa,
       descricao: e.descricao,
+      tempoPadraoUnitario: e.tempoPadrao,
+      tempoReferenciaMedio: e.tempoReferenciaMedio,
+      tempoFichaTotal: e.tempoFicha,
+      tempoAplicadoTotal: e.tempoReferencia,
+      tempoTrabalhadoTotal: e.tempoTrabalhado,
       producao: e.producaoRegistrada,
+      producaoConcluida: e.producaoConcluida,
+      profissionais: e.profissionais,
+      ops: e.ops,
       eficiencia: e.eficiencia,
       eficienciaTempoPadrao: e.eficienciaTempoPadrao,
       eficienciaTempoReferencia: e.eficienciaTempoReferencia,
       eficienciaTempoAplicado: e.eficienciaTempoAplicado,
       eficienciaGeral: e.eficienciaGeral,
+      baixaProdutividade: e.producaoRegistrada > 0 && e.eficienciaTempoAplicado < LIMIAR_EFICIENCIA_ATENCAO,
     })),
+
+    // Seção 7: Detalhamento dos Apontamentos
+    detalhes: detalhes || [],
+
+    // Seção 8: Indicadores de Atenção
+    profissionaisSemApontamento,
   }
 
   const pdfBuffer = await gerarPDF(dados, periodo.periodoLabel, periodo.tipoLabel, estabelecimento.nome)
@@ -725,7 +801,7 @@ async function gerarRelatorioProducao(cnpj, params) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// GERAÇÃO DO PDF
+// GERAÇÃO DO PDF (8 SEÇÕES COMPLETAS)
 // ══════════════════════════════════════════════════════════════════════════════
 
 function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
@@ -734,12 +810,12 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
 
     const doc = new PDFDocument({
       size: 'A4',
-      margins: { top: 50, bottom: 50, left: 45, right: 45 },
+      margins: { top: 52, bottom: 48, left: 40, right: 40 },
       bufferPages: true,
       info: {
         Title: `${tipoLabel} - ${periodoLabel}`,
         Author: nomeEstabelecimento || 'Linha Tex',
-        Subject: 'Relatório de Produção',
+        Subject: 'Relatório Executivo de Produção - Linha Tex',
       },
     })
 
@@ -747,54 +823,117 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
     doc.on('end', () => resolve(Buffer.concat(chunks)))
     doc.on('error', reject)
 
-    const LARGURA_UTIL = doc.page.width - 90
     const COR = CORES
+    const MARGEM_ESQ = 40
+    const MARGEM_TOP = 52
+    const MARGEM_BOTTOM = 48
+    const LARGURA_UTIL = doc.page.width - MARGEM_ESQ * 2
+    let yAtual = MARGEM_TOP
 
-    // ── Helper: quebra de página ──
-    let yAtual = 50
-    const MARGEM_BOTTOM = 50
+    // ── Formatação ──
+    const fmtQtd = v => Number(v || 0).toLocaleString('pt-BR')
+    const fmtDec = (v, casas = 1) =>
+      Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })
+    const fmtPct = v =>
+      `${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+    const fmtMinutos = min => {
+      const total = Math.round(Number(min || 0))
+      if (total <= 0) return '0 min'
+      const h = Math.floor(total / 60)
+      const m = total % 60
+      if (h === 0) return `${m} min`
+      return `${fmtQtd(total)} min (${h}h${String(m).padStart(2, '0')})`
+    }
+    const fmtHorasCurto = min => {
+      const total = Math.round(Number(min || 0))
+      const h = Math.floor(total / 60)
+      const m = total % 60
+      return `${h}h${String(m).padStart(2, '0')}`
+    }
+
+    function corEficiencia(valor) {
+      if (valor >= LIMIAR_EFICIENCIA_ALTA) return COR.alto
+      if (valor >= LIMIAR_EFICIENCIA_ATENCAO) return COR.medio
+      if (valor > 0) return COR.baixo
+      return COR.textoSuave
+    }
+
+    function fundoEficiencia(valor) {
+      if (valor >= LIMIAR_EFICIENCIA_ALTA) return COR.altoFundo
+      if (valor >= LIMIAR_EFICIENCIA_ATENCAO) return COR.medioFundo
+      if (valor > 0) return COR.baixoFundo
+      return COR.fundoCard
+    }
+
+    // ── Controle de Página e Cabeçalho Interno ──
+    function desenharCabecalhoInterno() {
+      doc.rect(0, 0, doc.page.width, 32).fill(COR.primariaEscura)
+      doc.font('Helvetica-Bold').fontSize(8.5).fillColor(COR.branco)
+      doc.text('LINHA TEX', MARGEM_ESQ, 11, { width: 120, lineBreak: false })
+
+      doc.font('Helvetica').fontSize(8).fillColor(COR.primariaSuave)
+      doc.text(
+        `${dados.meta?.estabelecimentoNome || nomeEstabelecimento || ''}  |  ${periodoLabel}`,
+        MARGEM_ESQ + 120,
+        11.5,
+        { width: LARGURA_UTIL - 120, align: 'right', lineBreak: false }
+      )
+    }
+
+    function novaPagina() {
+      doc.addPage()
+      desenharCabecalhoInterno()
+      yAtual = MARGEM_TOP
+    }
 
     function verificarPagina(alturaNecessaria) {
       if (yAtual + alturaNecessaria > doc.page.height - MARGEM_BOTTOM) {
-        doc.addPage()
-        yAtual = 50
+        novaPagina()
         return true
       }
       return false
     }
 
-    // ── Helper: cor por eficiência ──
-    function corEficiencia(valor) {
-      if (valor >= 100) return COR.alto
-      if (valor >= 75) return COR.medio
-      if (valor > 0) return COR.baixo
-      return COR.textoSuave
+    function desenharTituloSecao(numero, titulo, subtitulo = null) {
+      verificarPagina(subtitulo ? 38 : 26)
+
+      doc.roundedRect(MARGEM_ESQ, yAtual, 22, 16, 3).fill(COR.primaria)
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(COR.branco)
+      doc.text(String(numero).padStart(2, '0'), MARGEM_ESQ, yAtual + 4, {
+        width: 22,
+        align: 'center',
+        lineBreak: false,
+      })
+
+      doc.font('Helvetica-Bold').fontSize(12).fillColor(COR.texto)
+      doc.text(titulo, MARGEM_ESQ + 28, yAtual + 2.5, { width: LARGURA_UTIL - 28, lineBreak: false })
+
+      yAtual += 19
+      doc.moveTo(MARGEM_ESQ, yAtual).lineTo(MARGEM_ESQ + LARGURA_UTIL, yAtual).lineWidth(0.8).stroke(COR.primariaSuave)
+      yAtual += 5
+
+      if (subtitulo) {
+        doc.font('Helvetica').fontSize(7.5).fillColor(COR.textoSuave)
+        const hSub = medirAlturaTexto(subtitulo, LARGURA_UTIL, 7.5)
+        doc.text(subtitulo, MARGEM_ESQ, yAtual, { width: LARGURA_UTIL })
+        yAtual += hSub + 5
+      }
     }
 
-    // ── Helpers: diagramação (somente render; nenhuma regra de dados) ──
-    const MARGEM_ESQ = 45
-
-    // Escala as larguras definidas para que a tabela preencha TODA a largura
-    // útil, mantendo as proporções. Antes, as colunas somavam ~390pt contra
-    // ~505pt úteis, deixando uma faixa vazia à direita da tabela.
+    // ── Helpers de Texto e Tabelas ──
     function escalarColunas(colunas) {
       const soma = colunas.reduce((s, c) => s + c.width, 0)
       const fator = LARGURA_UTIL / soma
       return colunas.map(c => ({ ...c, width: c.width * fator }))
     }
 
-    // Altura real de um texto com a largura dada ( considera quebras de
-    // linha). Base de todos os layouts dinâmicos — nada é posicionado por
-    // offset fixo "no chute".
     function medirAlturaTexto(texto, largura, tamanho, fonte = 'Helvetica') {
       doc.font(fonte).fontSize(tamanho)
       return doc.heightOfString(String(texto), { width: largura })
     }
 
-    // Garante célula de UMA linha: textos longos recebem reticências em vez
-    // de quebrar e colidir com a linha seguinte (linhas têm altura fixa).
     function cortarParaUmaLinha(texto, largura) {
-      const str = String(texto)
+      const str = String(texto ?? '')
       if (doc.widthOfString(str) <= largura) return str
       let cortado = str
       while (cortado.length > 1 && doc.widthOfString(`${cortado}…`) > largura) {
@@ -804,517 +943,1077 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
     }
 
     function desenharCabecalhoTabela(colunas, corFundo, y) {
-      doc.rect(MARGEM_ESQ, y, LARGURA_UTIL, 16).fill(corFundo)
+      doc.rect(MARGEM_ESQ, y, LARGURA_UTIL, 17).fill(corFundo)
       let x = MARGEM_ESQ
       for (const col of colunas) {
-        doc.fontSize(7.5).font('Helvetica-Bold').fillColor(COR.branco)
-        doc.text(cortarParaUmaLinha(col.header, col.width - 8), x + 4, y + 4.5, {
-          width: col.width - 8,
+        doc.fontSize(7).font('Helvetica-Bold').fillColor(COR.branco)
+        doc.text(cortarParaUmaLinha(col.header, col.width - 6), x + 3, y + 5, {
+          width: col.width - 6,
           align: col.align,
           lineBreak: false,
         })
         x += col.width
       }
-      return y + 16
+      return y + 17
     }
 
-    function desenharLinhaTabela(colunas, celulas, y, fillColor) {
-      doc.rect(MARGEM_ESQ, y, LARGURA_UTIL, 14).fill(fillColor)
+    function desenharLinhaTabela(colunas, celulas, y, fillColor, alturaLinha = 14) {
+      doc.rect(MARGEM_ESQ, y, LARGURA_UTIL, alturaLinha).fill(fillColor)
+      doc.moveTo(MARGEM_ESQ, y + alturaLinha)
+        .lineTo(MARGEM_ESQ + LARGURA_UTIL, y + alturaLinha)
+        .lineWidth(0.25)
+        .stroke(COR.linhaSuave)
+
       let x = MARGEM_ESQ
       for (let i = 0; i < colunas.length; i++) {
         const col = colunas[i]
         const celula = celulas[i]
-        doc.fontSize(7.5).font('Helvetica').fillColor(celula.cor || COR.texto)
-        doc.text(cortarParaUmaLinha(celula.texto, col.width - 8), x + 4, y + 3.5, {
-          width: col.width - 8,
+        doc.fontSize(7).font(celula.negrito ? 'Helvetica-Bold' : 'Helvetica').fillColor(celula.cor || COR.textoSecundario)
+        doc.text(cortarParaUmaLinha(celula.texto, col.width - 6), x + 3, y + (alturaLinha - 7) / 2, {
+          width: col.width - 6,
           align: col.align,
           lineBreak: false,
         })
         x += col.width
       }
-      return y + 14
+      return y + alturaLinha
     }
 
-    // ── Helper: formatação ──
-    function fmtQtd(v) {
-      return Number(v || 0).toLocaleString('pt-BR')
+    // ── Helper: Logotipo Vetorial Linha Tex ──
+    function desenharLogoLinhaTex(x, y) {
+      // Emblema estilizado representando trama têxtil e agulha/linha
+      doc.roundedRect(x, y, 48, 48, 8).fill(COR.branco)
+
+      // Linhas de trama cruzadas
+      doc.save()
+      doc.lineWidth(2.4).strokeColor(COR.primaria)
+      doc.moveTo(x + 11, y + 16).lineTo(x + 37, y + 16).stroke()
+      doc.moveTo(x + 11, y + 24).lineTo(x + 37, y + 24).stroke()
+      doc.moveTo(x + 11, y + 32).lineTo(x + 37, y + 32).stroke()
+
+      doc.lineWidth(2.4).strokeColor(COR.primariaMedia)
+      doc.moveTo(x + 18, y + 10).lineTo(x + 18, y + 38).stroke()
+      doc.moveTo(x + 30, y + 10).lineTo(x + 30, y + 38).stroke()
+      doc.restore()
+
+      // Marca textual
+      doc.font('Helvetica-Bold').fontSize(24).fillColor(COR.branco)
+      doc.text('LINHA TEX', x + 60, y + 6, { lineBreak: false })
+
+      doc.font('Helvetica').fontSize(9.5).fillColor(COR.primariaSuave)
+      doc.text('GESTÃO INDUSTRIAL E INTELIGÊNCIA PRODUTIVA', x + 61, y + 33, { lineBreak: false })
     }
-    function fmtPct(v) {
-      return `${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
-    }
 
-    // ══════════════════════════════════════════════════════════════
-    // CABEÇALHO
-    // ══════════════════════════════════════════════════════════════
-    doc.rect(0, 0, doc.page.width, 70).fill(COR.primaria)
-    doc.rect(0, 70, doc.page.width, 2).fill(COR.primariaEscura)
+    // ══════════════════════════════════════════════════════════════════════════
+    // SEÇÃO 1 — CAPA E IDENTIFICAÇÃO
+    // ══════════════════════════════════════════════════════════════════════════
+    doc.rect(0, 0, doc.page.width, 235).fill(COR.primariaEscura)
+    doc.rect(0, 235, doc.page.width, 5).fill(COR.primariaMedia)
 
-    doc.fontSize(20).font('Helvetica-Bold').fillColor(COR.branco)
-    doc.text('LINHA TEX', 45, 18, { width: LARGURA_UTIL })
+    desenharLogoLinhaTex(MARGEM_ESQ, 44)
 
-    doc.fontSize(14).font('Helvetica-Bold')
-    doc.text('RELATÓRIO DE PRODUÇÃO', 45, 38, { width: LARGURA_UTIL })
+    doc.font('Helvetica').fontSize(10).fillColor(COR.primariaSuave)
+    doc.text(tipoLabel.toUpperCase(), MARGEM_ESQ, 122, { width: LARGURA_UTIL })
 
-    doc.fontSize(9).font('Helvetica').fillColor('#B0D4C0')
-    doc.text(`Período: ${periodoLabel}`, 45, 54, { width: LARGURA_UTIL / 2 })
-    doc.text(`Tipo: ${tipoLabel}`, 45 + LARGURA_UTIL / 2, 54, { width: LARGURA_UTIL / 2 })
+    doc.font('Helvetica-Bold').fontSize(26).fillColor(COR.branco)
+    doc.text('RELATÓRIO EXECUTIVO\nDE PRODUÇÃO', MARGEM_ESQ, 138, { width: LARGURA_UTIL, lineGap: 2 })
 
-    yAtual = 85
-
-    // ══════════════════════════════════════════════════════════════
-    // FÓRMULA UTILIZADA
-    // ══════════════════════════════════════════════════════════════
-    verificarPagina(50)
-
-    doc.fontSize(11).font('Helvetica-Bold').fillColor(COR.texto)
-    doc.rect(45, yAtual, 3, 14).fill(COR.primaria)
-    doc.text('Fórmula utilizada', 55, yAtual + 2)
-    yAtual += 18
-
-    // Caixa com altura conforme o conteúdo real: cada parágrafo ocupa seu
-    // próprio bloco (medido), sem offsets fixos que colidem quando o texto
-    // quebra em mais de uma linha.
-    const larguraTextoCaixa = LARGURA_UTIL - 14
-    const notaSam =
-      'Tempo utilizado = menor valor válido entre o Tempo de Referência do funcionário (OP/etapa, depois etapa) e o Tempo Padrão da etapa; sem referência válida vale o Tempo Padrão, sem padrão válido vale a referência.'
-    const notaEtapaFinal =
-      'Produção concluída considera somente a etapa final do fluxo de cada OP; etapas intermediárias aparecem apenas em "Produção por Etapa".'
-    // Deixa explícito o que cada percentual do relatório significa — evita
-    // apresentar números sem identificar o critério de tempo utilizado.
-    const notaCriterios =
-      'Indicadores: TEMPO PADRÃO considera só o Tempo Padrão da etapa; TEMPO REFERÊNCIA considera só o Tempo de Referência válido do profissional (sem substituir pelo padrão); TEMPO APLICADO usa o menor tempo válido entre os dois; EFICIÊNCIA GERAL é o consolidado do Tempo Aplicado de todas as produções do agrupamento, calculado por totais (nunca pela média das percentagens).'
-
-    const alturaFormula = medirAlturaTexto(FORMULA_EFICIENCIA, larguraTextoCaixa, 8.5, 'Helvetica-Bold')
-    const alturaNotaSam = medirAlturaTexto(notaSam, larguraTextoCaixa, 7.5)
-    const alturaNotaCriterios = medirAlturaTexto(notaCriterios, larguraTextoCaixa, 7.5)
-    const alturaNotaEtapaFinal = medirAlturaTexto(notaEtapaFinal, larguraTextoCaixa, 7.5)
-    const alturaCaixa =
-      8 + alturaFormula + 5 + alturaNotaSam + 4 + alturaNotaCriterios + 4 + alturaNotaEtapaFinal + 8
-
-    doc.rect(45, yAtual, LARGURA_UTIL, alturaCaixa).fill(COR.fundoCard)
-    doc.rect(45, yAtual, LARGURA_UTIL, alturaCaixa).lineWidth(0.5).stroke(COR.linha)
-
-    let yCaixa = yAtual + 8
-
-    doc.fontSize(8.5).font('Helvetica-Bold').fillColor(COR.primariaEscura)
-    doc.text(FORMULA_EFICIENCIA, 52, yCaixa, { width: larguraTextoCaixa })
-    yCaixa += alturaFormula + 5
-
-    doc.fontSize(7.5).font('Helvetica').fillColor(COR.textoSuave)
-    doc.text(notaSam, 52, yCaixa, { width: larguraTextoCaixa })
-    yCaixa += alturaNotaSam + 4
-
-    doc.text(notaCriterios, 52, yCaixa, { width: larguraTextoCaixa })
-    yCaixa += alturaNotaCriterios + 4
-
-    doc.text(notaEtapaFinal, 52, yCaixa, { width: larguraTextoCaixa })
-
-    yAtual += alturaCaixa + 8
-
-    // ══════════════════════════════════════════════════════════════
-    // RESUMO EXECUTIVO
-    // ══════════════════════════════════════════════════════════════
-    verificarPagina(60)
-
-    doc.fontSize(11).font('Helvetica-Bold').fillColor(COR.texto)
-    doc.rect(45, yAtual, 3, 14).fill(COR.primaria)
-    doc.text('Resumo Executivo', 55, yAtual + 2)
-    yAtual += 18
-
-    const cardsResumo = [
-      { label: 'PRODUÇÃO CONCLUÍDA', valor: fmtQtd(dados.producaoTotal), cor: COR.texto },
-      { label: 'PRODUÇÃO REGISTRADA', valor: fmtQtd(dados.producaoRegistradaTotal), cor: COR.textoSuave },
-      { label: 'META TOTAL', valor: fmtQtd(dados.metaTotal), cor: COR.texto },
-      { label: 'EFIC. TEMPO PADRÃO', valor: fmtPct(dados.eficienciaGeralTempoPadrao), cor: corEficiencia(dados.eficienciaGeralTempoPadrao) },
-      { label: 'EFIC. TEMPO REFERÊNCIA', valor: fmtPct(dados.eficienciaGeralTempoReferencia), cor: corEficiencia(dados.eficienciaGeralTempoReferencia) },
-      { label: 'EFIC. TEMPO APLICADO', valor: fmtPct(dados.eficienciaGeralTempoAplicado), cor: corEficiencia(dados.eficienciaGeralTempoAplicado) },
-      { label: 'EFICIÊNCIA GERAL', valor: fmtPct(dados.eficienciaGeral), cor: corEficiencia(dados.eficienciaGeral) },
-      { label: 'FUNCIONÁRIOS', valor: `${dados.funcionariosComProducao}/${dados.funcionariosAtivos}`, cor: COR.texto },
-      { label: 'OPs', valor: String(dados.opsCount), cor: COR.texto },
-      { label: 'DIAS TRABALHADOS', valor: String(dados.diasTrabalhados), cor: COR.texto },
+    // Cartão de Identificação Institucional
+    yAtual = 262
+    const meta = dados.meta || {}
+    const infoCapa = [
+      { label: 'ESTABELECIMENTO', valor: meta.estabelecimentoNome || nomeEstabelecimento || 'Não informado' },
+      { label: 'CNPJ', valor: meta.estabelecimentoCnpj || '—' },
+      { label: 'PERÍODO ANALISADO', valor: `${periodoLabel} (${tipoLabel})` },
+      { label: 'DATA E HORÁRIO DE EMISSÃO', valor: meta.dataHoraEmissao || new Date().toLocaleString('pt-BR', { timeZone: FUSO_SP }) },
+      ...(meta.responsavelEmissao
+        ? [{ label: 'RESPONSÁVEL PELA EMISSÃO', valor: meta.responsavelEmissao }]
+        : []),
     ]
 
-    const cardsPorLinha = 3
-    const espacoCard = 6
-    const larguraCard = (LARGURA_UTIL - espacoCard * (cardsPorLinha - 1)) / cardsPorLinha
-    const alturaCard = 36
+    const alturaCardCapa = 22 + infoCapa.length * 24
+    doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, alturaCardCapa, 6).fill(COR.fundoCard)
+    doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, alturaCardCapa, 6).lineWidth(0.7).stroke(COR.linha)
 
-    for (let i = 0; i < cardsResumo.length; i++) {
-      const linha = Math.floor(i / cardsPorLinha)
-      const coluna = i % cardsPorLinha
-      const card = cardsResumo[i]
+    let yInfo = yAtual + 14
+    for (const item of infoCapa) {
+      doc.font('Helvetica-Bold').fontSize(7.5).fillColor(COR.textoSuave)
+      doc.text(item.label, MARGEM_ESQ + 16, yInfo, { width: 170, lineBreak: false })
 
-      if (coluna === 0 && i > 0) yAtual += alturaCard + espacoCard
+      doc.font('Helvetica-Bold').fontSize(10).fillColor(COR.texto)
+      doc.text(item.valor, MARGEM_ESQ + 190, yInfo - 1, { width: LARGURA_UTIL - 206, lineBreak: false })
 
-      const x = 45 + coluna * (larguraCard + espacoCard)
-      verificarPagina(alturaCard + 4)
-
-      doc.roundedRect(x, yAtual, larguraCard, alturaCard, 3).fill(COR.fundoCard)
-      doc.roundedRect(x, yAtual, larguraCard, alturaCard, 3).lineWidth(0.3).stroke(COR.linha)
-
-      doc.fontSize(7).font('Helvetica').fillColor(COR.textoSuave)
-      doc.text(card.label, x + 6, yAtual + 6, { width: larguraCard - 12 })
-
-      doc.fontSize(14).font('Helvetica-Bold').fillColor(card.cor)
-      doc.text(card.valor, x + 6, yAtual + 18, { width: larguraCard - 12 })
+      yInfo += 24
     }
 
-    yAtual += alturaCard + 14
+    yAtual += alturaCardCapa + 20
 
-    // ══════════════════════════════════════════════════════════════
-    // RESUMO DIÁRIO
-    // ══════════════════════════════════════════════════════════════
-    verificarPagina(40)
+    // Destaques Executivos Rápidos na Capa
+    const destaquesCapa = [
+      {
+        titulo: 'PRODUÇÃO CONCLUÍDA',
+        valor: `${fmtQtd(dados.producaoTotal)} pçs`,
+        sub: dados.metaTotal > 0 ? `Meta: ${fmtQtd(dados.metaTotal)} pçs (${fmtPct(dados.percentualMetaAtingida)})` : 'Sem meta cadastrada no período',
+        cor: COR.primaria,
+      },
+      {
+        titulo: 'EFICIÊNCIA GERAL (APLICADA)',
+        valor: fmtPct(dados.eficienciaGeral),
+        sub: `Padrão: ${fmtPct(dados.eficienciaGeralTempoPadrao)}  |  Ref.: ${fmtPct(dados.eficienciaGeralTempoReferencia)}`,
+        cor: corEficiencia(dados.eficienciaGeral),
+      },
+      {
+        titulo: 'ABRANGÊNCIA OPERACIONAL',
+        valor: `${dados.opsCount} OPs  •  ${dados.etapasCount} Etapas`,
+        sub: `${dados.funcionariosComProducao} de ${dados.funcionariosAtivos} profissionais ativos atuaram`,
+        cor: COR.texto,
+      },
+    ]
 
-    doc.fontSize(11).font('Helvetica-Bold').fillColor(COR.texto)
-    doc.rect(45, yAtual, 3, 14).fill(COR.primaria)
-    doc.text('Resumo Diário', 55, yAtual + 2)
-    yAtual += 18
+    const largDest = (LARGURA_UTIL - 16) / 3
+    destaquesCapa.forEach((d, idx) => {
+      const x = MARGEM_ESQ + idx * (largDest + 8)
+      doc.roundedRect(x, yAtual, largDest, 64, 5).fill(COR.fundoVerdeCard)
+      doc.roundedRect(x, yAtual, largDest, 64, 5).lineWidth(0.6).stroke(COR.primariaSuave)
 
+      doc.font('Helvetica-Bold').fontSize(7).fillColor(COR.textoSuave)
+      doc.text(d.titulo, x + 10, yAtual + 9, { width: largDest - 20, lineBreak: false })
+
+      doc.font('Helvetica-Bold').fontSize(14).fillColor(d.cor)
+      doc.text(d.valor, x + 10, yAtual + 23, { width: largDest - 20, lineBreak: false })
+
+      doc.font('Helvetica').fontSize(7).fillColor(COR.textoSecundario)
+      doc.text(d.sub, x + 10, yAtual + 43, { width: largDest - 20 })
+    })
+
+    yAtual += 82
+
+    // Nota Metodológica Oficial no rodapé da Capa
+    const larguraCaixaNota = LARGURA_UTIL - 20
+    const textoNotaMetodologica =
+      `${FORMULA_EFICIENCIA}\n` +
+      '• Tempo Padrão: considera exclusivamente o tempo padrão cadastrado na etapa.\n' +
+      '• Tempo Referência: considera exclusivamente o tempo cronometrado/referência válido do profissional (sem fallback para padrão).\n' +
+      '• Tempo Aplicado (Eficiência Geral): utiliza o menor tempo válido entre Padrão e Referência, calculado pelos totais acumulados.\n' +
+      '• Produção Concluída: contabiliza somente as peças finalizadas na última etapa do fluxo de cada OP, descontados os estornos.'
+
+    const hNota = medirAlturaTexto(textoNotaMetodologica, larguraCaixaNota, 7.5) + 18
+    doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, hNota, 4).fill(COR.fundoCard)
+    doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, hNota, 4).lineWidth(0.5).stroke(COR.linha)
+
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(COR.primariaEscura)
+    doc.text('Critérios Técnicos e Metodologia de Cálculo', MARGEM_ESQ + 10, yAtual + 7, { width: larguraCaixaNota })
+
+    doc.font('Helvetica').fontSize(7.2).fillColor(COR.textoSecundario)
+    doc.text(textoNotaMetodologica, MARGEM_ESQ + 10, yAtual + 19, { width: larguraCaixaNota, lineGap: 1.5 })
+
+    // Inicia o conteúdo analítico na página 2
+    novaPagina()
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // SEÇÃO 2 — RESUMO EXECUTIVO
+    // ══════════════════════════════════════════════════════════════════════════
+    desenharTituloSecao(
+      2,
+      'Resumo Executivo',
+      'Visão consolidada dos indicadores de volume produtivo, cumprimento de metas, tempos e eficiência.'
+    )
+
+    const cardsResumo = [
+      {
+        label: 'PRODUÇÃO TOTAL CONCLUÍDA',
+        valor: `${fmtQtd(dados.producaoTotal)} pçs`,
+        detalhe: 'Peças finalizadas na etapa conclusiva',
+        cor: COR.primaria,
+      },
+      {
+        label: 'PRODUÇÃO REGISTRADA NAS ETAPAS',
+        valor: `${fmtQtd(dados.producaoRegistradaTotal)} pçs`,
+        detalhe: 'Soma de apontamentos em todas as etapas',
+        cor: COR.texto,
+      },
+      {
+        label: 'META PREVISTA E % ATINGIDO',
+        valor: dados.metaTotal > 0 ? `${fmtQtd(dados.metaTotal)} pçs` : 'Sem meta',
+        detalhe: dados.percentualMetaAtingida !== null ? `${fmtPct(dados.percentualMetaAtingida)} da meta atingida` : 'Nenhuma meta vinculada',
+        cor: dados.percentualMetaAtingida !== null ? corEficiencia(dados.percentualMetaAtingida) : COR.textoSuave,
+      },
+      {
+        label: 'EFICIÊNCIA GERAL (CONSOLIDADA)',
+        valor: fmtPct(dados.eficienciaGeral),
+        detalhe: 'Baseada no Tempo Aplicado por totais',
+        cor: corEficiencia(dados.eficienciaGeral),
+      },
+      {
+        label: 'EFICIÊNCIA — TEMPO PADRÃO',
+        valor: fmtPct(dados.eficienciaGeralTempoPadrao),
+        detalhe: `Tempo padrão gerado: ${fmtHorasCurto(dados.tempoFichaTotal)}`,
+        cor: corEficiencia(dados.eficienciaGeralTempoPadrao),
+      },
+      {
+        label: 'EFICIÊNCIA — TEMPO REFERÊNCIA',
+        valor: fmtPct(dados.eficienciaGeralTempoReferencia),
+        detalhe: 'Somente lançamentos com referência válida',
+        cor: corEficiencia(dados.eficienciaGeralTempoReferencia),
+      },
+      {
+        label: 'EFICIÊNCIA — TEMPO APLICADO',
+        valor: fmtPct(dados.eficienciaGeralTempoAplicado),
+        detalhe: 'Menor tempo válido (Padrão × Ref.)',
+        cor: corEficiencia(dados.eficienciaGeralTempoAplicado),
+      },
+      {
+        label: 'TEMPO TRABALHADO (DISPONÍVEL)',
+        valor: fmtMinutos(dados.tempoTrabalhadoTotal),
+        detalhe: `${dados.diasTrabalhados} dia(s) com apontamento`,
+        cor: COR.texto,
+      },
+      {
+        label: 'TEMPO PRODUTIVO (APLICADO)',
+        valor: fmtMinutos(dados.tempoProdutivoTotal),
+        detalhe: 'Tempo padrão/ref. convertido em produção',
+        cor: COR.primariaEscura,
+      },
+      {
+        label: 'PROFISSIONAIS ENVOLVIDOS',
+        valor: `${dados.funcionariosComProducao} / ${dados.funcionariosAtivos}`,
+        detalhe: `${dados.funcionariosComProducao} com apontamento de ${dados.funcionariosAtivos} ativos`,
+        cor: COR.texto,
+      },
+      {
+        label: 'OPs TRABALHADAS',
+        valor: String(dados.opsCount),
+        detalhe: 'Ordens de Produção movimentadas',
+        cor: COR.texto,
+      },
+      {
+        label: 'ETAPAS MOVIMENTADAS',
+        valor: String(dados.etapasCount),
+        detalhe: `${dados.registrosConsiderados} apontamento(s) válido(s)`,
+        cor: COR.texto,
+      },
+    ]
+
+    const colsCards = 3
+    const gapCard = 7
+    const largCard = (LARGURA_UTIL - gapCard * (colsCards - 1)) / colsCards
+    const altCard = 46
+
+    for (let i = 0; i < cardsResumo.length; i += colsCards) {
+      verificarPagina(altCard + gapCard)
+      for (let c = 0; c < colsCards; c++) {
+        const card = cardsResumo[i + c]
+        if (!card) break
+        const x = MARGEM_ESQ + c * (largCard + gapCard)
+
+        doc.roundedRect(x, yAtual, largCard, altCard, 4).fill(COR.fundoCard)
+        doc.roundedRect(x, yAtual, largCard, altCard, 4).lineWidth(0.4).stroke(COR.linha)
+
+        doc.font('Helvetica-Bold').fontSize(6.5).fillColor(COR.textoSuave)
+        doc.text(card.label, x + 8, yAtual + 6, { width: largCard - 16, lineBreak: false })
+
+        doc.font('Helvetica-Bold').fontSize(12.5).fillColor(card.cor)
+        doc.text(card.valor, x + 8, yAtual + 17, { width: largCard - 16, lineBreak: false })
+
+        doc.font('Helvetica').fontSize(6.5).fillColor(COR.textoSecundario)
+        doc.text(card.detalhe, x + 8, yAtual + 34, { width: largCard - 16, lineBreak: false })
+      }
+      yAtual += altCard + gapCard
+    }
+
+    yAtual += 6
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // SEÇÃO 3 — EVOLUÇÃO DA PRODUÇÃO
+    // ══════════════════════════════════════════════════════════════════════════
+    desenharTituloSecao(
+      3,
+      'Evolução da Produção',
+      'Comportamento diário de peças concluídas vs. meta prevista, evolução da eficiência e extremos do período.'
+    )
+
+    // Cards de Destaques Diários (Melhor Dia, Pior Dia, Médias Diárias)
+    const cardsEvolucao = [
+      {
+        titulo: 'MELHOR DIA DO PERÍODO',
+        linha1: dados.melhorDia
+          ? `${formatarBR(dados.melhorDia.data)} (${DIAS_SEMANA_CURTO[new Date(dados.melhorDia.data + 'T12:00:00Z').getUTCDay()]})`
+          : 'Sem dados',
+        linha2: dados.melhorDia
+          ? `Concluídas: ${fmtQtd(dados.melhorDia.producaoConcluida)}  |  Efic.: ${fmtPct(dados.melhorDia.eficienciaTempoAplicado)}`
+          : '—',
+        cor: COR.alto,
+      },
+      {
+        titulo: 'PIOR DIA DO PERÍODO',
+        linha1: dados.piorDia
+          ? `${formatarBR(dados.piorDia.data)} (${DIAS_SEMANA_CURTO[new Date(dados.piorDia.data + 'T12:00:00Z').getUTCDay()]})`
+          : 'Sem dados',
+        linha2: dados.piorDia
+          ? `Concluídas: ${fmtQtd(dados.piorDia.producaoConcluida)}  |  Efic.: ${fmtPct(dados.piorDia.eficienciaTempoAplicado)}`
+          : '—',
+        cor: COR.baixo,
+      },
+      {
+        titulo: 'MÉDIA DIÁRIA DO PERÍODO',
+        linha1: `${fmtDec(dados.mediaDiariaConcluida)} pçs concluídas/dia`,
+        linha2: `Apontadas: ${fmtDec(dados.mediaDiariaApontada)} pçs/dia  |  Efic. média: ${fmtPct(dados.mediaDiariaEficiencia)}`,
+        cor: COR.primaria,
+      },
+    ]
+
+    verificarPagina(48)
+    cardsEvolucao.forEach((c, idx) => {
+      const x = MARGEM_ESQ + idx * (largCard + gapCard)
+      doc.roundedRect(x, yAtual, largCard, 42, 4).fill(COR.fundoVerdeCard)
+      doc.roundedRect(x, yAtual, largCard, 42, 4).lineWidth(0.4).stroke(COR.primariaSuave)
+
+      doc.font('Helvetica-Bold').fontSize(6.5).fillColor(COR.textoSuave)
+      doc.text(c.titulo, x + 8, yAtual + 6, { width: largCard - 16, lineBreak: false })
+
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(c.cor)
+      doc.text(c.linha1, x + 8, yAtual + 17, { width: largCard - 16, lineBreak: false })
+
+      doc.font('Helvetica').fontSize(6.8).fillColor(COR.textoSecundario)
+      doc.text(c.linha2, x + 8, yAtual + 30, { width: largCard - 16, lineBreak: false })
+    })
+    yAtual += 50
+
+    // Gráfico Vetorial: Produção Diária vs. Meta & Evolução da Eficiência
+    if (dados.dias.length > 0) {
+      const alturaGrafico = 135
+      verificarPagina(alturaGrafico + 12)
+
+      doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, alturaGrafico, 4).fill(COR.fundoCard)
+      doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, alturaGrafico, 4).lineWidth(0.4).stroke(COR.linha)
+
+      // Legenda do Gráfico
+      doc.font('Helvetica-Bold').fontSize(7.5).fillColor(COR.texto)
+      doc.text('Gráfico de Produção Diária (Concluídas vs. Meta) e Eficiência (%)', MARGEM_ESQ + 10, yAtual + 7)
+
+      const legX = MARGEM_ESQ + LARGURA_UTIL - 225
+      doc.rect(legX, yAtual + 8, 7, 7).fill(COR.primaria)
+      doc.font('Helvetica').fontSize(6.5).fillColor(COR.textoSecundario).text('Concluídas', legX + 10, yAtual + 8)
+
+      doc.rect(legX + 62, yAtual + 8, 7, 7).fill('#94A3B8')
+      doc.text('Meta', legX + 72, yAtual + 8)
+
+      doc.moveTo(legX + 102, yAtual + 11.5).lineTo(legX + 114, yAtual + 11.5).lineWidth(1.5).stroke(COR.acentoAzul)
+      doc.circle(legX + 108, yAtual + 11.5, 2).fill(COR.acentoAzul)
+      doc.text('Eficiência Aplicada (%)', legX + 117, yAtual + 8)
+
+      // Área de Plotagem
+      const plotX = MARGEM_ESQ + 36
+      const plotY = yAtual + 24
+      const plotW = LARGURA_UTIL - 72
+      const plotH = 82
+
+      const diasGrafico = dados.dias.slice(-31) // até 31 dias no eixo X
+      const maxPecas = Math.max(
+        10,
+        ...diasGrafico.map(d => Math.max(d.producaoConcluida || 0, d.meta || 0))
+      )
+      const maxEfic = Math.max(120, ...diasGrafico.map(d => d.eficienciaTempoAplicado || 0))
+
+      // Linhas de grade horizontais
+      for (let g = 0; g <= 4; g++) {
+        const gy = plotY + (plotH * g) / 4
+        doc.moveTo(plotX, gy).lineTo(plotX + plotW, gy).lineWidth(0.3).stroke(COR.linha)
+        const valEsq = Math.round(maxPecas * (1 - g / 4))
+        const valDir = Math.round(maxEfic * (1 - g / 4))
+        doc.font('Helvetica').fontSize(6).fillColor(COR.textoSuave)
+        doc.text(fmtQtd(valEsq), MARGEM_ESQ + 4, gy - 3, { width: 28, align: 'right', lineBreak: false })
+        doc.text(`${valDir}%`, plotX + plotW + 4, gy - 3, { width: 28, align: 'left', lineBreak: false })
+      }
+
+      const slotW = plotW / diasGrafico.length
+      const barW = Math.min(12, Math.max(3, slotW * 0.34))
+      const pontosLinha = []
+
+      diasGrafico.forEach((d, idx) => {
+        const cx = plotX + idx * slotW + slotW / 2
+
+        // Barra Meta
+        if (d.meta > 0) {
+          const hMeta = (d.meta / maxPecas) * plotH
+          doc.rect(cx + 0.5, plotY + plotH - hMeta, barW, hMeta).fill('#CBD5E1')
+        }
+
+        // Barra Concluídas
+        if (d.producaoConcluida > 0) {
+          const hProd = (d.producaoConcluida / maxPecas) * plotH
+          doc.rect(cx - barW - 0.5, plotY + plotH - hProd, barW, hProd).fill(COR.primaria)
+        }
+
+        // Ponto da Linha de Eficiência
+        const pyEfic = plotY + plotH - ((d.eficienciaTempoAplicado || 0) / maxEfic) * plotH
+        pontosLinha.push({ x: cx, y: pyEfic, val: d.eficienciaTempoAplicado })
+
+        // Rótulo Eixo X (DD/MM)
+        const [, mm, dd] = d.data.split('-')
+        if (diasGrafico.length <= 16 || idx % 2 === 0 || idx === diasGrafico.length - 1) {
+          doc.font('Helvetica').fontSize(5.8).fillColor(COR.textoSuave)
+          doc.text(`${dd}/${mm}`, cx - 12, plotY + plotH + 4, { width: 24, align: 'center', lineBreak: false })
+        }
+      })
+
+      // Desenha linha de eficiência sobre as barras
+      if (pontosLinha.length > 0) {
+        doc.save()
+        doc.lineWidth(1.4).strokeColor(COR.acentoAzul)
+        pontosLinha.forEach((pt, idx) => {
+          if (idx === 0) doc.moveTo(pt.x, pt.y)
+          else doc.lineTo(pt.x, pt.y)
+        })
+        doc.stroke()
+
+        pontosLinha.forEach(pt => {
+          doc.circle(pt.x, pt.y, 2).fill(COR.acentoAzul)
+        })
+        doc.restore()
+      }
+
+      yAtual += alturaGrafico + 10
+    }
+
+    // Tabela Diária Completa
     const colunasDiario = escalarColunas([
-      { header: 'Data', width: 46, align: 'left' },
-      { header: 'Dia', width: 34, align: 'left' },
+      { header: 'Data', width: 42, align: 'left' },
+      { header: 'Dia', width: 32, align: 'left' },
       { header: 'Concluídas', width: 44, align: 'right' },
+      { header: 'Meta', width: 38, align: 'right' },
+      { header: '% Meta', width: 36, align: 'right' },
       { header: 'Apontadas', width: 44, align: 'right' },
-      { header: 'Meta', width: 34, align: 'right' },
-      { header: 'Padrão', width: 46, align: 'right' },
-      { header: 'Ref.', width: 44, align: 'right' },
-      { header: 'Aplic.', width: 44, align: 'right' },
-      { header: 'Funcionários', width: 44, align: 'right' },
+      { header: 'Efic. Padrão', width: 42, align: 'right' },
+      { header: 'Efic. Ref.', width: 40, align: 'right' },
+      { header: 'Efic. Aplic.', width: 42, align: 'right' },
+      { header: 'Prof.', width: 26, align: 'right' },
     ])
 
-    // Reserva cabeçalho + 2 linhas: evita cabeçalho órfão no fim da página.
-    verificarPagina(44)
+    verificarPagina(42)
     yAtual = desenharCabecalhoTabela(colunasDiario, COR.primaria, yAtual)
 
     for (let i = 0; i < dados.dias.length; i++) {
       const dia = dados.dias[i]
-      verificarPagina(14)
+      if (verificarPagina(14)) {
+        yAtual = desenharCabecalhoTabela(colunasDiario, COR.primaria, yAtual)
+      }
 
+      const [ano, mes, diaNum] = dia.data.split('-').map(Number)
+      const nomeDia = DIAS_SEMANA_CURTO[new Date(Date.UTC(ano, mes - 1, diaNum)).getUTCDay()]
+      const pctMetaDia = dia.meta > 0 ? round2((dia.producaoConcluida / dia.meta) * 100) : null
       const fillColor = i % 2 === 0 ? COR.fundoCard : COR.branco
-      doc.rect(45, yAtual, LARGURA_UTIL, 14).fill(fillColor)
-
-      const dataSP = dia.data
-      const [ano, mes, diaNum] = dataSP.split('-').map(Number)
-      const nomeDia = DIAS_SEMANA[new Date(Date.UTC(ano, mes - 1, diaNum)).getUTCDay()]
 
       const linha = [
-        { texto: `${diaNum}/${String(mes).padStart(2, '0')}`, align: 'left' },
+        { texto: `${String(diaNum).padStart(2, '0')}/${String(mes).padStart(2, '0')}`, align: 'left', negrito: true },
         { texto: nomeDia, align: 'left' },
-        { texto: fmtQtd(dia.producaoConcluida), align: 'right' },
-        { texto: fmtQtd(dia.producao), align: 'right', cor: COR.textoSuave },
+        { texto: fmtQtd(dia.producaoConcluida), align: 'right', negrito: true },
         { texto: dia.meta > 0 ? fmtQtd(dia.meta) : '—', align: 'right' },
-        { texto: dia.producao > 0 ? fmtPct(dia.eficienciaTempoPadrao) : '—', align: 'right', cor: dia.producao > 0 ? corEficiencia(dia.eficienciaTempoPadrao) : COR.textoSuave },
-        { texto: dia.producao > 0 ? fmtPct(dia.eficienciaTempoReferencia) : '—', align: 'right', cor: dia.producao > 0 ? corEficiencia(dia.eficienciaTempoReferencia) : COR.textoSuave },
-        { texto: dia.producao > 0 ? fmtPct(dia.eficienciaTempoAplicado) : '—', align: 'right', cor: dia.producao > 0 ? corEficiencia(dia.eficienciaTempoAplicado) : COR.textoSuave },
+        {
+          texto: pctMetaDia !== null ? fmtPct(pctMetaDia) : '—',
+          align: 'right',
+          cor: pctMetaDia !== null ? corEficiencia(pctMetaDia) : COR.textoSuave,
+        },
+        { texto: fmtQtd(dia.producao), align: 'right', cor: COR.textoSuave },
+        {
+          texto: dia.producao > 0 ? fmtPct(dia.eficienciaTempoPadrao) : '—',
+          align: 'right',
+          cor: dia.producao > 0 ? corEficiencia(dia.eficienciaTempoPadrao) : COR.textoSuave,
+        },
+        {
+          texto: dia.producao > 0 ? fmtPct(dia.eficienciaTempoReferencia) : '—',
+          align: 'right',
+          cor: dia.producao > 0 ? corEficiencia(dia.eficienciaTempoReferencia) : COR.textoSuave,
+        },
+        {
+          texto: dia.producao > 0 ? fmtPct(dia.eficienciaTempoAplicado) : '—',
+          align: 'right',
+          negrito: true,
+          cor: dia.producao > 0 ? corEficiencia(dia.eficienciaTempoAplicado) : COR.textoSuave,
+        },
         { texto: String(dia.funcionarios), align: 'right' },
       ]
 
       yAtual = desenharLinhaTabela(colunasDiario, linha, yAtual, fillColor)
     }
 
-    yAtual += 10
+    yAtual += 12
 
-    // ══════════════════════════════════════════════════════════════
-    // RANKING DE FUNCIONÁRIOS
-    // ══════════════════════════════════════════════════════════════
-    if (dados.rankingFuncionarios.length > 0) {
-      verificarPagina(40)
-
-      doc.fontSize(11).font('Helvetica-Bold').fillColor(COR.texto)
-      doc.rect(45, yAtual, 3, 14).fill(COR.primaria)
-      doc.text('Ranking de Produção', 55, yAtual + 2)
-      yAtual += 18
-
-      const colunasRanking = escalarColunas([
-        { header: 'Pos.', width: 26, align: 'center' },
-        { header: 'Funcionário', width: 92, align: 'left' },
-        { header: 'Concluídas', width: 42, align: 'right' },
-        { header: 'Apontadas', width: 42, align: 'right' },
-        { header: 'Padrão', width: 42, align: 'right' },
-        { header: 'Ref.', width: 40, align: 'right' },
-        { header: 'Aplic.', width: 42, align: 'right' },
-        { header: 'Geral', width: 40, align: 'right' },
-        { header: 'Dias', width: 24, align: 'right' },
-      ])
-
-      verificarPagina(44)
-      yAtual = desenharCabecalhoTabela(colunasRanking, COR.primaria, yAtual)
-
-      const rankingLimitado = dados.rankingFuncionarios.slice(0, 20)
-      for (let i = 0; i < rankingLimitado.length; i++) {
-        const func = rankingLimitado[i]
-        verificarPagina(14)
-
-        const fillColor = i % 2 === 0 ? COR.fundoCard : COR.branco
-        doc.rect(45, yAtual, LARGURA_UTIL, 14).fill(fillColor)
-
-        // Sem emoji de medalha: as fontes padrão do PDF não possuem esses
-        // glifos e eles renderizavam como caracteres quebrados. Posição
-        // numérica é limpa e alinhada com a coluna.
-        const posicao = String(i + 1)
-        const linha = [
-          { texto: posicao, align: 'center' },
-          { texto: func.nome || func.email, align: 'left' },
-          { texto: fmtQtd(func.producaoConcluida), align: 'right' },
-          { texto: fmtQtd(func.producao), align: 'right', cor: COR.textoSuave },
-          { texto: func.producao > 0 ? fmtPct(func.eficienciaTempoPadrao) : '—', align: 'right', cor: func.producao > 0 ? corEficiencia(func.eficienciaTempoPadrao) : COR.textoSuave },
-          { texto: func.producao > 0 ? fmtPct(func.eficienciaTempoReferencia) : '—', align: 'right', cor: func.producao > 0 ? corEficiencia(func.eficienciaTempoReferencia) : COR.textoSuave },
-          { texto: func.producao > 0 ? fmtPct(func.eficienciaTempoAplicado) : '—', align: 'right', cor: func.producao > 0 ? corEficiencia(func.eficienciaTempoAplicado) : COR.textoSuave },
-          { texto: func.producao > 0 ? fmtPct(func.eficienciaGeral) : '—', align: 'right', cor: func.producao > 0 ? corEficiencia(func.eficienciaGeral) : COR.textoSuave },
-          { texto: String(func.diasTrabalhados), align: 'right' },
-        ]
-
-        yAtual = desenharLinhaTabela(colunasRanking, linha, yAtual, fillColor)
-      }
-
-      yAtual += 10
-    }
-
-    // ══════════════════════════════════════════════════════════════
-    // PRODUÇÃO POR OP
-    // ══════════════════════════════════════════════════════════════
+    // ══════════════════════════════════════════════════════════════════════════
+    // SEÇÃO 4 — DESEMPENHO POR OP
+    // ══════════════════════════════════════════════════════════════════════════
     if (dados.ops.length > 0) {
-      verificarPagina(40)
-
-      doc.fontSize(11).font('Helvetica-Bold').fillColor(COR.texto)
-      doc.rect(45, yAtual, 3, 14).fill(COR.primaria)
-      doc.text('Produção por OP', 55, yAtual + 2)
-      yAtual += 18
+      desenharTituloSecao(
+        4,
+        'Desempenho por Ordem de Produção (OP)',
+        'Acompanhamento de metas, peças concluídas, percentual de conclusão, eficiências pelos três critérios e situação.'
+      )
 
       const colunasOp = escalarColunas([
-        { header: 'OP', width: 34, align: 'center' },
-        { header: 'Descrição', width: 74, align: 'left' },
-        { header: 'Concluídas', width: 42, align: 'right' },
-        { header: 'Apontadas', width: 42, align: 'right' },
-        { header: 'Meta', width: 34, align: 'right' },
-        { header: 'Padrão', width: 42, align: 'right' },
-        { header: 'Ref.', width: 40, align: 'right' },
-        { header: 'Aplic.', width: 42, align: 'right' },
-        { header: 'Funcionários', width: 42, align: 'right' },
+        { header: 'OP', width: 30, align: 'center' },
+        { header: 'Descrição', width: 78, align: 'left' },
+        { header: 'Cliente', width: 54, align: 'left' },
+        { header: 'Meta', width: 36, align: 'right' },
+        { header: 'Concl.', width: 36, align: 'right' },
+        { header: '% Concl.', width: 38, align: 'right' },
+        { header: 'Padrão', width: 38, align: 'right' },
+        { header: 'Ref.', width: 36, align: 'right' },
+        { header: 'Aplic.', width: 38, align: 'right' },
+        { header: 'Prof.', width: 24, align: 'right' },
+        { header: 'Situação', width: 58, align: 'left' },
       ])
 
-      verificarPagina(44)
+      verificarPagina(42)
       yAtual = desenharCabecalhoTabela(colunasOp, COR.primariaEscura, yAtual)
 
       for (let i = 0; i < dados.ops.length; i++) {
         const op = dados.ops[i]
-        verificarPagina(14)
+        if (verificarPagina(15)) {
+          yAtual = desenharCabecalhoTabela(colunasOp, COR.primariaEscura, yAtual)
+        }
 
         const fillColor = i % 2 === 0 ? COR.fundoCard : COR.branco
-        doc.rect(45, yAtual, LARGURA_UTIL, 14).fill(fillColor)
-
         const linha = [
-          { texto: String(op.idOp), align: 'center' },
-          { texto: op.descricao || '—', align: 'left' },
-          { texto: fmtQtd(op.producao), align: 'right' },
-          { texto: fmtQtd(op.producaoRegistrada), align: 'right', cor: COR.textoSuave },
-          { texto: op.metaTotal > 0 ? fmtQtd(op.metaTotal) : '—', align: 'right' },
-          { texto: op.producao > 0 ? fmtPct(op.eficienciaTempoPadrao) : '—', align: 'right', cor: op.producao > 0 ? corEficiencia(op.eficienciaTempoPadrao) : COR.textoSuave },
-          { texto: op.producao > 0 ? fmtPct(op.eficienciaTempoReferencia) : '—', align: 'right', cor: op.producao > 0 ? corEficiencia(op.eficienciaTempoReferencia) : COR.textoSuave },
-          { texto: op.producao > 0 ? fmtPct(op.eficienciaTempoAplicado) : '—', align: 'right', cor: op.producao > 0 ? corEficiencia(op.eficienciaTempoAplicado) : COR.textoSuave },
+          { texto: `#${op.idOp}`, align: 'center', negrito: true },
+          { texto: op.descricao || '—', align: 'left', negrito: true },
+          { texto: op.cliente || 'Não inf.', align: 'left', cor: op.cliente ? COR.textoSecundario : COR.textoSuave },
+          { texto: op.metaOrdem > 0 ? fmtQtd(op.metaOrdem) : '—', align: 'right' },
+          { texto: fmtQtd(op.producao), align: 'right', negrito: true },
+          {
+            texto: op.percentualConclusao !== null ? fmtPct(op.percentualConclusao) : '—',
+            align: 'right',
+            cor: op.percentualConclusao !== null ? corEficiencia(op.percentualConclusao) : COR.textoSuave,
+          },
+          {
+            texto: op.producaoRegistrada > 0 ? fmtPct(op.eficienciaTempoPadrao) : '—',
+            align: 'right',
+            cor: op.producaoRegistrada > 0 ? corEficiencia(op.eficienciaTempoPadrao) : COR.textoSuave,
+          },
+          {
+            texto: op.producaoRegistrada > 0 ? fmtPct(op.eficienciaTempoReferencia) : '—',
+            align: 'right',
+            cor: op.producaoRegistrada > 0 ? corEficiencia(op.eficienciaTempoReferencia) : COR.textoSuave,
+          },
+          {
+            texto: op.producaoRegistrada > 0 ? fmtPct(op.eficienciaTempoAplicado) : '—',
+            align: 'right',
+            negrito: true,
+            cor: op.producaoRegistrada > 0 ? corEficiencia(op.eficienciaTempoAplicado) : COR.textoSuave,
+          },
           { texto: String(op.funcionarios), align: 'right' },
+          {
+            texto: op.situacao,
+            align: 'left',
+            cor: op.percentualConclusao >= 100 ? COR.alto : COR.textoSecundario,
+          },
         ]
 
-        yAtual = desenharLinhaTabela(colunasOp, linha, yAtual, fillColor)
+        yAtual = desenharLinhaTabela(colunasOp, linha, yAtual, fillColor, 15)
       }
 
-      yAtual += 10
+      yAtual += 12
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // PRODUÇÃO POR ETAPA
-    // ══════════════════════════════════════════════════════════════
-    if (dados.etapas.length > 0) {
-      verificarPagina(40)
+    // ══════════════════════════════════════════════════════════════════════════
+    // SEÇÃO 5 — DESEMPENHO DOS PROFISSIONAIS
+    // ══════════════════════════════════════════════════════════════════════════
+    if (dados.rankingProfissionais.length > 0) {
+      desenharTituloSecao(
+        5,
+        'Desempenho dos Profissionais',
+        'Ranking geral por eficiência aplicada, tempos trabalhado/padrão/referência, etapas atuadas e ranking específico por OP.'
+      )
 
-      doc.fontSize(11).font('Helvetica-Bold').fillColor(COR.texto)
-      doc.rect(45, yAtual, 3, 14).fill(COR.primaria)
-      doc.text('Produção por Etapa', 55, yAtual + 2)
-      yAtual += 16
+      // 5.1 Ranking Geral de Eficiência
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(COR.primariaEscura)
+      doc.text('5.1 Ranking Geral de Eficiência e Produtividade Individual', MARGEM_ESQ, yAtual)
+      yAtual += 14
 
-      const notaEtapas =
-        'Apontamentos de todas as etapas do fluxo (inclui etapas intermediárias) — NÃO somar como produção concluída.'
-      doc.fontSize(7.5).font('Helvetica').fillColor(COR.textoSuave)
-      doc.text(notaEtapas, 55, yAtual + 1, { width: LARGURA_UTIL - 10 })
-      // Avança pela altura REAL da nota (quebra em 2 linhas não colide com a tabela).
-      yAtual += medirAlturaTexto(notaEtapas, LARGURA_UTIL - 10, 7.5) + 6
-
-      const colunasEtapa = escalarColunas([
-        { header: 'Etapa', width: 130, align: 'left' },
-        { header: 'Produção', width: 50, align: 'right' },
-        { header: 'Padrão', width: 52, align: 'right' },
-        { header: 'Ref.', width: 48, align: 'right' },
-        { header: 'Aplic.', width: 52, align: 'right' },
+      const colunasProf = escalarColunas([
+        { header: 'Pos.', width: 24, align: 'center' },
+        { header: 'Profissional', width: 78, align: 'left' },
+        { header: 'Apont.', width: 34, align: 'right' },
+        { header: 'Concl.', width: 34, align: 'right' },
+        { header: 'T. Trab.', width: 36, align: 'right' },
+        { header: 'T. Padrão', width: 38, align: 'right' },
+        { header: 'T. Ref.', width: 36, align: 'right' },
+        { header: 'Ef. Aplic.', width: 38, align: 'right' },
+        { header: 'Etapas Atuadas', width: 92, align: 'left' },
       ])
 
-      verificarPagina(44)
+      verificarPagina(42)
+      yAtual = desenharCabecalhoTabela(colunasProf, COR.primaria, yAtual)
+
+      for (let i = 0; i < dados.rankingProfissionais.length; i++) {
+        const prof = dados.rankingProfissionais[i]
+        if (verificarPagina(15)) {
+          yAtual = desenharCabecalhoTabela(colunasProf, COR.primaria, yAtual)
+        }
+
+        const fillColor = i % 2 === 0 ? COR.fundoCard : COR.branco
+        const etapasTexto = (prof.etapas || []).join(', ') || '—'
+
+        const linha = [
+          { texto: `${i + 1}º`, align: 'center', negrito: true },
+          { texto: prof.nome || prof.email, align: 'left', negrito: true },
+          { texto: fmtQtd(prof.producao), align: 'right' },
+          { texto: fmtQtd(prof.producaoConcluida), align: 'right', cor: COR.textoSuave },
+          { texto: fmtHorasCurto(prof.tempoTrabalhado), align: 'right' },
+          { texto: `${fmtDec(prof.tempoFicha, 0)}m`, align: 'right', cor: COR.textoSuave },
+          { texto: `${fmtDec(prof.tempoReferenciaPuro, 0)}m`, align: 'right', cor: COR.textoSuave },
+          {
+            texto: fmtPct(prof.eficienciaTempoAplicado),
+            align: 'right',
+            negrito: true,
+            cor: corEficiencia(prof.eficienciaTempoAplicado),
+          },
+          { texto: etapasTexto, align: 'left', cor: COR.textoSecundario },
+        ]
+
+        yAtual = desenharLinhaTabela(colunasProf, linha, yAtual, fillColor, 15)
+      }
+
+      yAtual += 12
+
+      // 5.2 Ranking por OP
+      if (dados.rankingPorOP && dados.rankingPorOP.length > 0) {
+        verificarPagina(45)
+        doc.font('Helvetica-Bold').fontSize(9).fillColor(COR.primariaEscura)
+        doc.text('5.2 Ranking de Profissionais por Ordem de Produção (OP)', MARGEM_ESQ, yAtual)
+        yAtual += 14
+
+        const colunasProfOp = escalarColunas([
+          { header: 'Pos.', width: 24, align: 'center' },
+          { header: 'Profissional', width: 96, align: 'left' },
+          { header: 'Peças na OP', width: 44, align: 'right' },
+          { header: 'Tempo Trab.', width: 44, align: 'right' },
+          { header: 'Efic. Padrão', width: 44, align: 'right' },
+          { header: 'Efic. Ref.', width: 44, align: 'right' },
+          { header: 'Efic. Aplicada', width: 46, align: 'right' },
+        ])
+
+        for (const grupoOp of dados.rankingPorOP) {
+          verificarPagina(42)
+
+          // Subcabeçalho da OP
+          doc.rect(MARGEM_ESQ, yAtual, LARGURA_UTIL, 16).fill(COR.primariaClara)
+          doc.font('Helvetica-Bold').fontSize(7.5).fillColor(COR.primariaEscura)
+          const tituloOp = `OP #${grupoOp.idOp} — ${grupoOp.descricao}${grupoOp.cliente ? ` (Cliente: ${grupoOp.cliente})` : ''}`
+          doc.text(cortarParaUmaLinha(tituloOp, LARGURA_UTIL - 12), MARGEM_ESQ + 6, yAtual + 4.5, {
+            width: LARGURA_UTIL - 12,
+            lineBreak: false,
+          })
+          yAtual += 16
+
+          yAtual = desenharCabecalhoTabela(colunasProfOp, COR.primariaEscura, yAtual)
+
+          grupoOp.profissionais.forEach((p, idx) => {
+            if (verificarPagina(14)) {
+              yAtual = desenharCabecalhoTabela(colunasProfOp, COR.primariaEscura, yAtual)
+            }
+            const fillColor = idx % 2 === 0 ? COR.branco : COR.fundoCard
+            const linha = [
+              { texto: `${idx + 1}º`, align: 'center', negrito: true },
+              { texto: p.nome, align: 'left' },
+              { texto: fmtQtd(p.producao), align: 'right', negrito: true },
+              { texto: fmtHorasCurto(p.tempoTrabalhado), align: 'right' },
+              { texto: fmtPct(p.eficienciaTempoPadrao), align: 'right', cor: corEficiencia(p.eficienciaTempoPadrao) },
+              { texto: fmtPct(p.eficienciaTempoReferencia), align: 'right', cor: corEficiencia(p.eficienciaTempoReferencia) },
+              {
+                texto: fmtPct(p.eficienciaTempoAplicado),
+                align: 'right',
+                negrito: true,
+                cor: corEficiencia(p.eficienciaTempoAplicado),
+              },
+            ]
+            yAtual = desenharLinhaTabela(colunasProfOp, linha, yAtual, fillColor, 14)
+          })
+
+          yAtual += 6
+        }
+      }
+
+      yAtual += 6
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // SEÇÃO 6 — ANÁLISE POR ETAPA
+    // ══════════════════════════════════════════════════════════════════════════
+    if (dados.etapas.length > 0) {
+      desenharTituloSecao(
+        6,
+        'Análise por Etapa',
+        'Comparativo operacional entre etapas, tempos padrão e aplicado, profissionais envolvidos e identificação de gargalos (< 75%).'
+      )
+
+      const colunasEtapa = escalarColunas([
+        { header: 'Etapa', width: 92, align: 'left' },
+        { header: 'Produção', width: 40, align: 'right' },
+        { header: 'T. Padrão', width: 42, align: 'right' },
+        { header: 'T. Aplicado', width: 44, align: 'right' },
+        { header: 'T. Trab.', width: 38, align: 'right' },
+        { header: 'Prof.', width: 26, align: 'right' },
+        { header: 'Efic. Padrão', width: 40, align: 'right' },
+        { header: 'Efic. Aplic.', width: 40, align: 'right' },
+        { header: 'Status Produtividade', width: 58, align: 'center' },
+      ])
+
+      verificarPagina(42)
       yAtual = desenharCabecalhoTabela(colunasEtapa, COR.primariaEscura, yAtual)
 
       for (let i = 0; i < dados.etapas.length; i++) {
-        const etapa = dados.etapas[i]
-        verificarPagina(14)
+        const et = dados.etapas[i]
+        if (verificarPagina(15)) {
+          yAtual = desenharCabecalhoTabela(colunasEtapa, COR.primariaEscura, yAtual)
+        }
 
-        const fillColor = i % 2 === 0 ? COR.fundoCard : COR.branco
-        doc.rect(45, yAtual, LARGURA_UTIL, 14).fill(fillColor)
+        const fillColor = et.baixaProdutividade
+          ? COR.baixoFundo
+          : i % 2 === 0
+            ? COR.fundoCard
+            : COR.branco
+
+        const statusEtapa = et.baixaProdutividade
+          ? 'BAIXA PRODUTIV.'
+          : et.eficienciaTempoAplicado >= LIMIAR_EFICIENCIA_ALTA
+            ? 'ALTA EFICIÊNCIA'
+            : 'DENTRO DA META'
 
         const linha = [
-          { texto: etapa.descricao || '—', align: 'left' },
-          { texto: fmtQtd(etapa.producao), align: 'right' },
-          { texto: etapa.producao > 0 ? fmtPct(etapa.eficienciaTempoPadrao) : '—', align: 'right', cor: etapa.producao > 0 ? corEficiencia(etapa.eficienciaTempoPadrao) : COR.textoSuave },
-          { texto: etapa.producao > 0 ? fmtPct(etapa.eficienciaTempoReferencia) : '—', align: 'right', cor: etapa.producao > 0 ? corEficiencia(etapa.eficienciaTempoReferencia) : COR.textoSuave },
-          { texto: etapa.producao > 0 ? fmtPct(etapa.eficienciaTempoAplicado) : '—', align: 'right', cor: etapa.producao > 0 ? corEficiencia(etapa.eficienciaTempoAplicado) : COR.textoSuave },
+          { texto: et.descricao || '—', align: 'left', negrito: true },
+          { texto: fmtQtd(et.producao), align: 'right', negrito: true },
+          { texto: `${fmtDec(et.tempoFichaTotal, 0)}m`, align: 'right', cor: COR.textoSuave },
+          { texto: `${fmtDec(et.tempoAplicadoTotal, 0)}m`, align: 'right', cor: COR.textoSuave },
+          { texto: fmtHorasCurto(et.tempoTrabalhadoTotal), align: 'right' },
+          { texto: String(et.profissionais), align: 'right' },
+          {
+            texto: et.producao > 0 ? fmtPct(et.eficienciaTempoPadrao) : '—',
+            align: 'right',
+            cor: et.producao > 0 ? corEficiencia(et.eficienciaTempoPadrao) : COR.textoSuave,
+          },
+          {
+            texto: et.producao > 0 ? fmtPct(et.eficienciaTempoAplicado) : '—',
+            align: 'right',
+            negrito: true,
+            cor: et.producao > 0 ? corEficiencia(et.eficienciaTempoAplicado) : COR.textoSuave,
+          },
+          {
+            texto: statusEtapa,
+            align: 'center',
+            negrito: et.baixaProdutividade,
+            cor: corEficiencia(et.eficienciaTempoAplicado),
+          },
         ]
 
-        yAtual = desenharLinhaTabela(colunasEtapa, linha, yAtual, fillColor)
+        yAtual = desenharLinhaTabela(colunasEtapa, linha, yAtual, fillColor, 15)
       }
 
-      yAtual += 10
-    }
+      yAtual += 8
 
-    // ══════════════════════════════════════════════════════════════
-    // ANÁLISE DO PERÍODO
-    // ══════════════════════════════════════════════════════════════
-    verificarPagina(80)
+      // Comparativo Visual de Eficiência entre Etapas (Barras Horizontais)
+      const etapasParaGrafico = dados.etapas.slice(0, 15)
+      const alturaComparativo = 24 + etapasParaGrafico.length * 14
+      verificarPagina(alturaComparativo + 8)
 
-    doc.fontSize(11).font('Helvetica-Bold').fillColor(COR.texto)
-    doc.rect(45, yAtual, 3, 14).fill(COR.primaria)
-    doc.text('Análise do Período', 55, yAtual + 2)
-    yAtual += 18
+      doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, alturaComparativo, 4).fill(COR.fundoCard)
+      doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, alturaComparativo, 4).lineWidth(0.4).stroke(COR.linha)
 
-    const analiseCards = []
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(COR.primariaEscura)
+      doc.text('Comparação Visual de Eficiência Aplicada entre Etapas (Referência: 100%)', MARGEM_ESQ + 10, yAtual + 6)
 
-    if (dados.melhorDia) {
-      const [ano, mes, diaNum] = dados.melhorDia.data.split('-').map(Number)
-      const nomeDia = DIAS_SEMANA[new Date(Date.UTC(ano, mes - 1, diaNum)).getUTCDay()]
-      analiseCards.push({
-        titulo: 'Melhor Dia',
-        campos: [
-          { label: 'Data', valor: `${diaNum}/${String(mes).padStart(2, '0')} (${nomeDia})` },
-          { label: 'Concluídas', valor: fmtQtd(dados.melhorDia.producaoConcluida) },
-          { label: 'Efic. Tempo Aplicado', valor: fmtPct(dados.melhorDia.eficienciaTempoAplicado), cor: corEficiencia(dados.melhorDia.eficienciaTempoAplicado) },
-        ],
-      })
-    }
+      const maxEficEtapa = Math.max(120, ...etapasParaGrafico.map(e => e.eficienciaTempoAplicado || 0))
+      const barStartX = MARGEM_ESQ + 150
+      const barMaxW = LARGURA_UTIL - 205
+      const linha100X = barStartX + (100 / maxEficEtapa) * barMaxW
 
-    if (dados.piorDia) {
-      const [ano, mes, diaNum] = dados.piorDia.data.split('-').map(Number)
-      const nomeDia = DIAS_SEMANA[new Date(Date.UTC(ano, mes - 1, diaNum)).getUTCDay()]
-      analiseCards.push({
-        titulo: 'Pior Dia',
-        campos: [
-          { label: 'Data', valor: `${diaNum}/${String(mes).padStart(2, '0')} (${nomeDia})` },
-          { label: 'Concluídas', valor: fmtQtd(dados.piorDia.producaoConcluida) },
-          { label: 'Efic. Tempo Aplicado', valor: fmtPct(dados.piorDia.eficienciaTempoAplicado), cor: corEficiencia(dados.piorDia.eficienciaTempoAplicado) },
-        ],
-      })
-    }
+      let yBar = yAtual + 20
+      etapasParaGrafico.forEach(et => {
+        doc.font('Helvetica').fontSize(6.8).fillColor(COR.textoSecundario)
+        doc.text(cortarParaUmaLinha(et.descricao, 134), MARGEM_ESQ + 10, yBar + 1, { width: 134, lineBreak: false })
 
-    if (dados.melhorFuncionario) {
-      analiseCards.push({
-        titulo: 'Melhor Funcionário',
-        campos: [
-          { label: 'Nome', valor: dados.melhorFuncionario.nome },
-          { label: 'Concluídas', valor: fmtQtd(dados.melhorFuncionario.producaoConcluida) },
-          { label: 'Eficiência Geral', valor: fmtPct(dados.melhorFuncionario.eficienciaGeral), cor: corEficiencia(dados.melhorFuncionario.eficienciaGeral) },
-        ],
-      })
-    }
+        // Fundo da barra
+        doc.rect(barStartX, yBar + 1, barMaxW, 7).fill('#E2E8F0')
 
-    // Cards em FLUXO vertical: título, label e valor cada um no seu bloco,
-    // com alturas MEDIDAS pelo texto real (nome grande quebra em 2 linhas e
-    // o card cresce — nada de offsets fixos, que eram a causa da sobreposição).
-    const cardsAnalisePorLinha = 3
-    const espacoCardAnalise = 8
-    const larguraCardAnalise = (LARGURA_UTIL - espacoCardAnalise * (cardsAnalisePorLinha - 1)) / cardsAnalisePorLinha
-    const larguraTextoCard = larguraCardAnalise - 12
-    const CARD_RESPIRO = 6 // padding vertical interno
-    const CARD_GAP_TITULO = 6 // título → primeiro label
-    const CARD_GAP_LABEL_VALOR = 1.5
-    const CARD_GAP_CAMPO = 5 // valor → label seguinte
-    const CARD_ALTURA_MINIMA = 52
-
-    /**
-     * Mede um card e devolve os segmentos já posicionados verticalmente.
-     * A mesma medição alimenta o desenho, então medição e render nunca
-     * divergem — cada bloco tem seu próprio espaço garantido.
-     */
-    function montarCardAnalise(card) {
-      const segmentos = []
-      let y = CARD_RESPIRO
-
-      const alturaTitulo = medirAlturaTexto(card.titulo, larguraTextoCard, 8, 'Helvetica-Bold')
-      segmentos.push({ texto: card.titulo, tamanho: 8, fonte: 'Helvetica-Bold', cor: COR.primariaEscura, dy: y })
-      y += alturaTitulo + CARD_GAP_TITULO
-
-      for (const campo of card.campos) {
-        const alturaLabel = medirAlturaTexto(campo.label, larguraTextoCard, 7, 'Helvetica')
-        segmentos.push({ texto: campo.label, tamanho: 7, fonte: 'Helvetica', cor: COR.textoSuave, dy: y })
-        y += alturaLabel + CARD_GAP_LABEL_VALOR
-
-        const alturaValor = medirAlturaTexto(campo.valor, larguraTextoCard, 9, 'Helvetica-Bold')
-        segmentos.push({ texto: campo.valor, tamanho: 9, fonte: 'Helvetica-Bold', cor: campo.cor || COR.texto, dy: y })
-        y += alturaValor + CARD_GAP_CAMPO
-      }
-
-      const alturaConteudo = y - CARD_GAP_CAMPO + CARD_RESPIRO
-      return { segmentos, altura: Math.max(alturaConteudo, CARD_ALTURA_MINIMA) }
-    }
-
-    for (let i = 0; i < analiseCards.length; i += cardsAnalisePorLinha) {
-      const linhaCards = analiseCards.slice(i, i + cardsAnalisePorLinha).map(montarCardAnalise)
-      const alturaLinha = Math.max(...linhaCards.map(c => c.altura))
-
-      // O card nunca é partido: se a linha não couber, vai inteira para a próxima página.
-      verificarPagina(alturaLinha + 2)
-
-      linhaCards.forEach((card, coluna) => {
-        const x = 45 + coluna * (larguraCardAnalise + espacoCardAnalise)
-
-        doc.roundedRect(x, yAtual, larguraCardAnalise, alturaLinha, 3).fill(COR.fundoCard)
-        doc.roundedRect(x, yAtual, larguraCardAnalise, alturaLinha, 3).lineWidth(0.3).stroke(COR.linha)
-
-        for (const seg of card.segmentos) {
-          doc.font(seg.fonte).fontSize(seg.tamanho).fillColor(seg.cor)
-          doc.text(seg.texto, x + 6, yAtual + seg.dy, { width: larguraTextoCard })
+        // Barra preenchida
+        const wFill = Math.min(barMaxW, ((et.eficienciaTempoAplicado || 0) / maxEficEtapa) * barMaxW)
+        if (wFill > 0) {
+          doc.rect(barStartX, yBar + 1, wFill, 7).fill(corEficiencia(et.eficienciaTempoAplicado))
         }
+
+        // Marcador de 100%
+        doc.moveTo(linha100X, yBar - 1).lineTo(linha100X, yBar + 10).lineWidth(0.8).stroke(COR.texto)
+
+        doc.font('Helvetica-Bold').fontSize(6.8).fillColor(corEficiencia(et.eficienciaTempoAplicado))
+        doc.text(fmtPct(et.eficienciaTempoAplicado), barStartX + barMaxW + 6, yBar + 1, {
+          width: 42,
+          align: 'right',
+          lineBreak: false,
+        })
+
+        yBar += 14
       })
 
-      yAtual += alturaLinha + 8
+      yAtual += alturaComparativo + 12
     }
 
-    // ══════════════════════════════════════════════════════════════
-    // RODAPÉ EM TODAS AS PÁGINAS
-    // ══════════════════════════════════════════════════════════════
+    // ══════════════════════════════════════════════════════════════════════════
+    // SEÇÃO 7 — DETALHAMENTO DOS APONTAMENTOS (AUDITORIA)
+    // ══════════════════════════════════════════════════════════════════════════
+    if (dados.detalhes && dados.detalhes.length > 0) {
+      desenharTituloSecao(
+        7,
+        'Detalhamento dos Apontamentos',
+        `Log auditável de lançamentos (${dados.registrosConsiderados} considerado(s), ${dados.registrosIgnorados} estorno(s)/desconsiderado(s), ${dados.duplicadosRemovidos} duplicidade(s) filtrada(s)).`
+      )
+
+      const colunasDet = escalarColunas([
+        { header: 'Data/Hora', width: 52, align: 'left' },
+        { header: 'Profissional', width: 72, align: 'left' },
+        { header: 'OP', width: 28, align: 'center' },
+        { header: 'Etapa', width: 68, align: 'left' },
+        { header: 'Qtd.', width: 32, align: 'right' },
+        { header: 'Padrão', width: 32, align: 'right' },
+        { header: 'Ref.', width: 30, align: 'right' },
+        { header: 'Aplic.', width: 32, align: 'right' },
+        { header: 'Tipo / Status Cálculo', width: 74, align: 'center' },
+      ])
+
+      verificarPagina(42)
+      yAtual = desenharCabecalhoTabela(colunasDet, COR.primaria, yAtual)
+
+      for (let i = 0; i < dados.detalhes.length; i++) {
+        const d = dados.detalhes[i]
+        if (verificarPagina(14)) {
+          yAtual = desenharCabecalhoTabela(colunasDet, COR.primaria, yAtual)
+        }
+
+        const ehEstorno = d.quantidade < 0 || d.origemTempo === 'estorno'
+        const desconsiderado = !d.calculado
+
+        let fillColor = i % 2 === 0 ? COR.fundoCard : COR.branco
+        if (ehEstorno) fillColor = COR.estornoFundo
+        else if (desconsiderado) fillColor = COR.baixoFundo
+
+        let statusTexto = d.etapaFinal ? 'Considerado (Final)' : 'Considerado'
+        let statusCor = COR.alto
+        if (ehEstorno) {
+          statusTexto = 'ESTORNO (Desconsid.)'
+          statusCor = COR.estorno
+        } else if (desconsiderado) {
+          statusTexto = 'Desconsiderado'
+          statusCor = COR.baixo
+        }
+
+        const dataCurta = d.data ? formatarBR(d.data).slice(0, 5) : '—'
+        const dataHoraStr = d.hora ? `${dataCurta} ${d.hora}` : dataCurta
+
+        const linha = [
+          { texto: dataHoraStr, align: 'left' },
+          { texto: d.profissional || d.funcionarioEmail, align: 'left' },
+          { texto: `#${d.op}`, align: 'center' },
+          { texto: d.etapa || '—', align: 'left' },
+          {
+            texto: fmtQtd(d.quantidade),
+            align: 'right',
+            negrito: true,
+            cor: ehEstorno ? COR.estorno : COR.texto,
+          },
+          {
+            texto: d.tempoPadraoUnitario > 0 ? `${fmtDec(d.tempoPadraoUnitario, 2)}m` : '—',
+            align: 'right',
+            cor: COR.textoSuave,
+          },
+          {
+            texto: d.tempoReferenciaUnitario > 0 ? `${fmtDec(d.tempoReferenciaUnitario, 2)}m` : '—',
+            align: 'right',
+            cor: COR.textoSuave,
+          },
+          {
+            texto: d.tempoUtilizadoUnitario > 0 ? `${fmtDec(d.tempoUtilizadoUnitario, 2)}m` : '—',
+            align: 'right',
+            negrito: true,
+          },
+          {
+            texto: statusTexto,
+            align: 'center',
+            negrito: ehEstorno || desconsiderado,
+            cor: statusCor,
+          },
+        ]
+
+        yAtual = desenharLinhaTabela(colunasDet, linha, yAtual, fillColor, 14)
+      }
+
+      yAtual += 12
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // SEÇÃO 8 — CONCLUSÃO E INDICADORES DE ATENÇÃO
+    // ══════════════════════════════════════════════════════════════════════════
+    desenharTituloSecao(
+      8,
+      'Conclusão e Indicadores de Atenção',
+      'Diagnóstico automático de gargalos, desvios de meta, ociosidade de apontamentos e recomendações gerenciais.'
+    )
+
+    const opsBaixoDesempenho = dados.ops.filter(
+      o => o.producaoRegistrada > 0 && o.eficienciaTempoAplicado < LIMIAR_EFICIENCIA_ATENCAO
+    )
+    const etapasAtencao = dados.etapas.filter(e => e.baixaProdutividade)
+    const semApontamentos = dados.profissionaisSemApontamento || []
+
+    const blocosConclusao = []
+
+    // 1. Principais Resultados & Comparação com Metas
+    const textoResultados = [
+      `• Volume Produtivo: Foram concluídas ${fmtQtd(dados.producaoTotal)} peças (etapa final) de um total de ${fmtQtd(dados.producaoRegistradaTotal)} apontamentos registrados em ${dados.opsCount} OP(s) e ${dados.etapasCount} etapa(s).`,
+      dados.metaTotal > 0
+        ? `• Desempenho frente à Meta: Atingimento de ${fmtPct(dados.percentualMetaAtingida)} (${fmtQtd(dados.producaoTotal)} de ${fmtQtd(dados.metaTotal)} peças previstas para o período).`
+        : '• Desempenho frente à Meta: Não houve metas diárias cadastradas para as OPs movimentadas neste período.',
+      `• Eficiência Operacional: Eficiência Geral (Tempo Aplicado) fechou em ${fmtPct(dados.eficienciaGeral)} (Padrão: ${fmtPct(dados.eficienciaGeralTempoPadrao)} | Referência: ${fmtPct(dados.eficienciaGeralTempoReferencia)}), utilizando ${fmtMinutos(dados.tempoProdutivoTotal)} produtivos sobre ${fmtMinutos(dados.tempoTrabalhadoTotal)} disponíveis.`,
+    ].join('\n')
+
+    blocosConclusao.push({
+      titulo: 'Principais Resultados e Comparação com Metas',
+      corBorda: COR.primaria,
+      corFundo: COR.fundoVerdeCard,
+      conteudo: textoResultados,
+    })
+
+    // 2. OPs com Baixo Desempenho
+    blocosConclusao.push({
+      titulo: `OPs com Baixo Desempenho (Eficiência < ${LIMIAR_EFICIENCIA_ATENCAO}%)`,
+      corBorda: opsBaixoDesempenho.length > 0 ? COR.baixo : COR.alto,
+      corFundo: opsBaixoDesempenho.length > 0 ? COR.baixoFundo : COR.fundoCard,
+      conteudo:
+        opsBaixoDesempenho.length > 0
+          ? opsBaixoDesempenho
+              .map(
+                o =>
+                  `• OP #${o.idOp} (${o.descricao}): Eficiência Aplicada de ${fmtPct(o.eficienciaTempoAplicado)} | Concluídas: ${fmtQtd(o.producao)} pçs${o.cliente ? ` | Cliente: ${o.cliente}` : ''}.`
+              )
+              .join('\n')
+          : '• Nenhuma Ordem de Produção operou abaixo do limiar crítico de 75% de eficiência no período.',
+    })
+
+    // 3. Etapas que Precisam de Atenção
+    blocosConclusao.push({
+      titulo: `Etapas que Precisam de Atenção (Gargalos < ${LIMIAR_EFICIENCIA_ATENCAO}%)`,
+      corBorda: etapasAtencao.length > 0 ? COR.baixo : COR.alto,
+      corFundo: etapasAtencao.length > 0 ? COR.baixoFundo : COR.fundoCard,
+      conteudo:
+        etapasAtencao.length > 0
+          ? etapasAtencao
+              .map(
+                e =>
+                  `• ${e.descricao}: Eficiência Aplicada de ${fmtPct(e.eficienciaTempoAplicado)} (${fmtQtd(e.producao)} pçs apontadas por ${e.profissionais} profissional(is) em ${fmtHorasCurto(e.tempoTrabalhadoTotal)}).`
+              )
+              .join('\n')
+          : '• Todas as etapas movimentadas mantiveram produtividade dentro ou acima da faixa esperada (>= 75%).',
+    })
+
+    // 4. Profissionais Ativos sem Apontamentos
+    blocosConclusao.push({
+      titulo: `Profissionais Ativos sem Apontamentos no Período (${semApontamentos.length})`,
+      corBorda: semApontamentos.length > 0 ? COR.medio : COR.alto,
+      corFundo: semApontamentos.length > 0 ? COR.medioFundo : COR.fundoCard,
+      conteudo:
+        semApontamentos.length > 0
+          ? `• Colaboradores ativos sem registros de produção no período: ${semApontamentos.map(u => u.nome || u.email).join(', ')}.`
+          : '• Todos os profissionais ativos do estabelecimento possuíram registros de produção no período.',
+    })
+
+    // 5. Observações e Recomendações Gerenciais
+    const recomendacoes = []
+    if (etapasAtencao.length > 0) {
+      recomendacoes.push(
+        `• Balanceamento de Linha: Priorizar revisão de método, posto de trabalho ou realocação de operadores nas etapas críticas (${etapasAtencao.map(e => e.descricao).join(', ')}).`
+      )
+    }
+    if (opsBaixoDesempenho.length > 0) {
+      recomendacoes.push(
+        `• Acompanhamento de Ordens: Auditar paradas, abastecimento de insumos e tempos-padrão das OPs #${opsBaixoDesempenho.map(o => o.idOp).join(', #')}.`
+      )
+    }
+    if (dados.registrosIgnorados > 0) {
+      recomendacoes.push(
+        `• Governança de Apontamentos: Foram identificados ${dados.registrosIgnorados} estorno(s)/lançamento(s) zerado(s). Validar motivos de retrabalho ou erro de digitação junto à supervisão.`
+      )
+    }
+    if (semApontamentos.length > 0) {
+      recomendacoes.push(
+        `• Controle de Frequência e Alocação: Verificar se os ${semApontamentos.length} colaborador(es) sem apontamentos estiveram em férias, afastamento, funções administrativas ou sem registro no terminal.`
+      )
+    }
+    if (dados.metaTotal === 0) {
+      recomendacoes.push(
+        '• Planejamento de Metas: Cadastrar metas diárias por OP no sistema para habilitar o acompanhamento percentual de atingimento e alertas preventivos.'
+      )
+    }
+    if (recomendacoes.length === 0) {
+      recomendacoes.push(
+        '• Manutenção de Ritmo: Operação equilibrada e dentro dos parâmetros esperados. Recomenda-se manter o monitoramento diário de tempos de referência e metas.'
+      )
+    }
+
+    blocosConclusao.push({
+      titulo: 'Observações e Recomendações Gerenciais',
+      corBorda: COR.primariaEscura,
+      corFundo: COR.fundoCard,
+      conteudo: recomendacoes.join('\n'),
+    })
+
+    const larguraTextoBloco = LARGURA_UTIL - 22
+    for (const bloco of blocosConclusao) {
+      const hTitulo = medirAlturaTexto(bloco.titulo, larguraTextoBloco, 8.5, 'Helvetica-Bold')
+      const hConteudo = medirAlturaTexto(bloco.conteudo, larguraTextoBloco, 7.5, 'Helvetica')
+      const hBloco = 8 + hTitulo + 4 + hConteudo + 8
+
+      verificarPagina(hBloco + 6)
+
+      doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, hBloco, 4).fill(bloco.corFundo)
+      doc.rect(MARGEM_ESQ, yAtual, 3.5, hBloco).fill(bloco.corBorda)
+      doc.roundedRect(MARGEM_ESQ, yAtual, LARGURA_UTIL, hBloco, 4).lineWidth(0.4).stroke(COR.linha)
+
+      doc.font('Helvetica-Bold').fontSize(8.5).fillColor(COR.texto)
+      doc.text(bloco.titulo, MARGEM_ESQ + 12, yAtual + 7, { width: larguraTextoBloco })
+
+      doc.font('Helvetica').fontSize(7.5).fillColor(COR.textoSecundario)
+      doc.text(bloco.conteudo, MARGEM_ESQ + 12, yAtual + 7 + hTitulo + 4, {
+        width: larguraTextoBloco,
+        lineGap: 1.5,
+      })
+
+      yAtual += hBloco + 7
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // RODAPÉ EM TODAS AS PÁGINAS (sem gerar páginas em branco)
+    // ══════════════════════════════════════════════════════════════════════════
     const totalPages = doc.bufferedPageRange().count
     for (let i = 0; i < totalPages; i++) {
       doc.switchToPage(i)
 
-      // CAUSA DAS PÁGINAS EM BRANCO: o rodapé é desenhado DENTRO da margem
-      // inferior da página. O PDFKit trata todo doc.text() como fluxo e,
-      // quando "y + altura da linha > margem inferior", cria uma página nova
-      // A CADA chamada — o que acrescentava 2 páginas vazias por página de
-      // conteúdo ao final do relatório. Zerar a margem inferior apenas
-      // durante o rodapé mantém o texto na própria página (e restaura em
-      // seguida, para não afetar mais nada).
       const margemInferiorOriginal = doc.page.margins.bottom
       doc.page.margins.bottom = 0
 
-      doc.moveTo(45, doc.page.height - 35)
-        .lineTo(doc.page.width - 45, doc.page.height - 35)
-        .lineWidth(0.3)
+      doc.moveTo(MARGEM_ESQ, doc.page.height - 32)
+        .lineTo(doc.page.width - MARGEM_ESQ, doc.page.height - 32)
+        .lineWidth(0.4)
         .stroke(COR.linha)
 
       doc.fontSize(7).font('Helvetica').fillColor(COR.textoSuave)
       doc.text(
-        `Gerado em ${new Date().toLocaleString('pt-BR', { timeZone: FUSO_SP })}`,
-        45, doc.page.height - 28,
-        { width: LARGURA_UTIL / 2, lineBreak: false }
+        `Linha Tex • ${dados.meta?.estabelecimentoNome || nomeEstabelecimento || ''} • Emitido em ${dados.meta?.dataHoraEmissao || new Date().toLocaleString('pt-BR', { timeZone: FUSO_SP })}`,
+        MARGEM_ESQ,
+        doc.page.height - 24,
+        { width: LARGURA_UTIL * 0.78, lineBreak: false }
       )
       doc.text(
         `Página ${i + 1} de ${totalPages}`,
-        45 + LARGURA_UTIL / 2, doc.page.height - 28,
-        { width: LARGURA_UTIL / 2, align: 'right', lineBreak: false }
+        MARGEM_ESQ + LARGURA_UTIL * 0.78,
+        doc.page.height - 24,
+        { width: LARGURA_UTIL * 0.22, align: 'right', lineBreak: false }
       )
 
       doc.page.margins.bottom = margemInferiorOriginal
@@ -1336,13 +2035,13 @@ module.exports = {
   montarNomeArquivo,
   gerarPDF,
   montarPerfilPorProfissional,
+  montarRankingPorOP,
 
   // Exportados para testes (tests/relatorioProducao_test.js)
   montarEtapasFinaisPorOp,
   removerProducoesDuplicadas,
 
-  // Reaproveitados por outros serviços/testes — mesma fonte de regra:
-  // utils/producaoCalculos.js (reexportados por compatibilidade).
+  // Reaproveitados por outros serviços/testes
   dateToSP,
   parseDataUTC,
   rangeConsulta,

@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 import logo from "@/assets/Logo.png";
 
 // Função para carregar logo como base64
@@ -97,7 +97,7 @@ export async function gerarPDF(dadosPorStatus, titulo = "Relatório de Produçã
       formatarStatus(p.status),
     ]);
 
-    doc.autoTable({
+    autoTable(doc, {
       head: [colunas],
       body: linhas,
       startY: posY,
@@ -118,7 +118,6 @@ export async function gerarPDF(dadosPorStatus, titulo = "Relatório de Produçã
       },
     });
   }
-
 
   // Rodapé com barra verde
   const pageCount = doc.internal.getNumberOfPages();

@@ -159,7 +159,13 @@ async function gerarRelatorio(req, res) {
       return res.status(validacao.status).json({ message: validacao.message })
     }
 
-    const resultado = await relatorioService.gerarRelatorioProducao(cnpj, validacao.params)
+    const responsavelEmissao =
+      req.user?.nome || req.user?.name || req.user?.email || null
+
+    const resultado = await relatorioService.gerarRelatorioProducao(cnpj, {
+      ...validacao.params,
+      responsavelEmissao,
+    })
 
     if (resultado.vazio) {
       return res.status(404).json({ message: resultado.mensagem })
