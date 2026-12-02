@@ -29,14 +29,6 @@
               </label>
             </div>
 
-            <button class="botao-acao" @click="exportarPDF">
-              <svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="currentColor">
-                <path
-                  d="M6 2a2 2 0 00-2 2v16c0 1.1.9 2 2 2h6v-2H6V4h12v5h2V4a2 2 0 00-2-2H6zm7 14v2h5v2h2v-2h2v-2h-2v-2h-2v2h-5z" />
-              </svg>
-              Exportar PDF
-            </button>
-
             <button class="botao-acao">
               <svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="currentColor">
                 <path
@@ -148,7 +140,6 @@ import { io } from 'socket.io-client';
 import Swal from 'sweetalert2';
 import api from '@/Axios';
 import router from '@/router';
-import { gerarPdfOPs } from '@/utils/functions/PDFDashboard';
 import ProducaoDia from '@/components/ProducaoDia.vue';
 import { compartilhar, invalidar, chaveGet, agrupar, isCancelado } from '@/utils/requestControl';
 
@@ -350,87 +341,7 @@ export default {
       //console.log('Verificando autenticação:', { token, usuario });
       if (!token || !usuario) router.push('/');
     },
-    async exportarPDF() {
-      const statusOptions = {
-        em_progresso: "Em progresso",
-        finalizado: "Finalizadas",
-        coleta: "Em coleta",
-        nao_iniciado: "Não iniciadas"
-      };
-
-      // 1️⃣ Escolher status
-      const { value: status } = await Swal.fire({
-        title: "Selecionar status das peças",
-        input: "select",
-        inputOptions: statusOptions,
-        inputPlaceholder: "Selecione o status",
-        showCancelButton: true,
-        confirmButtonColor: "#0d3927",
-        cancelButtonText: "Cancelar",
-        confirmButtonText: "Continuar"
-      });
-
-      if (!status) return;
-
-      const pecas = this.pecas[status] || [];
-
-      if (!pecas.length) {
-        Swal.fire("Nenhuma peça encontrada", "", "info");
-        return;
-      }
-
-      // 2️⃣ Montar lista de checkboxes
-      const html = pecas
-        .map(
-          peca => `
-      <div style="text-align:left;margin-bottom:8px">
-        <label>
-          <input type="checkbox" value="${peca.id_da_op}" class="swal-peca">
-          <strong>${peca.descricao}</strong>
-          <small style="display:block;color:#666">
-            OP #${peca.id_da_op} · ${peca.quantidade_pecas} peças
-          </small>
-        </label>
-      </div>
-    `
-        )
-        .join("");
-
-      // 3️⃣ Selecionar peças
-      const { isConfirmed } = await Swal.fire({
-        title: "Selecionar peças para o PDF",
-        html,
-        width: 600,
-        confirmButtonColor: "#0d3927",
-        confirmButtonText: "Gerar PDF",
-        showCancelButton: true,
-        cancelButtonText: "Cancelar",
-        preConfirm: () => {
-          const selecionadas = [
-            ...document.querySelectorAll(".swal-peca:checked")
-          ].map(el => Number(el.value));
-
-          if (!selecionadas.length) {
-            Swal.showValidationMessage("Selecione ao menos uma peça");
-          }
-
-          return selecionadas;
-        }
-      });
-
-      if (!isConfirmed) return;
-
-      const idsSelecionados = [
-        ...document.querySelectorAll(".swal-peca:checked")
-      ].map(el => Number(el.value));
-
-      const pecasSelecionadas = pecas.filter(peca =>
-        idsSelecionados.includes(peca.id_da_op)
-      );
-
-      gerarPdfOPs(pecasSelecionadas);
-
-    },
+    
     irPara() {
       router.push('/Producao');
     },

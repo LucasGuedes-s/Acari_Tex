@@ -125,8 +125,9 @@ export function useMonitorProdutividade(opts = {}) {
 
         registrarAlertaNoBackend({
           estabelecimento: empresaId,
-          funcionarioId: funcionario.nome || funcionario.email,
+          funcionarioId: funcionario.email,
           funcionarioEmail: funcionario.email,
+          funcionarioNome: funcionario.nome,
           opId: linha.opId,
           etapaId: linha.etapaId,
           eficiencia,
@@ -168,7 +169,9 @@ export function useMonitorProdutividade(opts = {}) {
 
     registrarAlertaNoBackend({
       estabelecimento: empresaId,
-      funcionarioId: funcionario.nome || funcionario.email,
+      funcionarioId: funcionario.email,
+      funcionarioEmail: funcionario.email,
+      funcionarioNome: funcionario.nome,
       opId: linha.opId,
       etapaId: linha.etapaId,
       eficiencia,

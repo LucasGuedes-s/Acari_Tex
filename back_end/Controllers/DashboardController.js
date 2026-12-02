@@ -13,19 +13,20 @@ async function getNotificacoes(req, res, next){
 async function postAlertaProdutividade(req, res, next){
  try {
     const {
-      estabelecimento,
-      funcionarioId,
-      funcionarioNome,
-      opId,
-      etapaId,
-      etapaNome,
-      eficiencia,
-      tempoUtilizado,
-      tempoPadrao,
-      tempoReferencia,
-      quantidadeProduzida,
-      tipo,
-    } = req.body
+        estabelecimento,
+        funcionarioId,
+        funcionarioEmail,
+        funcionarioNome,
+        opId,
+        etapaId,
+        etapaNome,
+        eficiencia,
+        tempoUtilizado,
+        tempoPadrao,
+        tempoReferencia,
+        quantidadeProduzida,
+        tipo,
+    } = req.body;
 
     // ── Validações ──
     if (!estabelecimento) {
@@ -59,6 +60,7 @@ async function postAlertaProdutividade(req, res, next){
     const notificacao = await Empresa.registrarAlertaProdutividade({
       estabelecimentoCnpj: estabelecimento,
       funcionarioId,
+      funcionarioEmail,
       funcionarioNome,
       opId,
       etapaNome,

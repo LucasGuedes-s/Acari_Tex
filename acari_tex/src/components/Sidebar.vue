@@ -57,6 +57,17 @@
           </div>
 
           <div class="list-group-item" @click="toggleSidebar">
+              <router-link
+                  to="/ordens-producao"
+                  class="d-flex align-items-center text-reset"
+                  exact-active-class="ativo"
+              >
+                  <i class="bi bi-list-check icon"></i>
+                  <span>Ordens de Produção</span>
+              </router-link>
+          </div>
+
+          <div class="list-group-item" @click="toggleSidebar">
             <router-link to="/etapas" class="d-flex align-items-center text-reset" exact-active-class="ativo">
               <i class="bi bi-grid-1x2 icon"></i>
               <span>Etapas</span>

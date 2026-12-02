@@ -19,12 +19,6 @@
             </div>
             <input v-model="dataSelecionada" type="date" class="date-input" />
             <span v-if="carregandoMeta" class="data-loading">Atualizando…</span>
-            <button class="btn-gerar-pdf" :disabled="gerandoPdf" @click="onClicarGerarPdf">
-              📄 {{ gerandoPdf ? 'Gerando PDF…' : 'Gerar PDF' }}
-            </button>
-            <button class="btn-gerar-excel" :disabled="gerandoExcel" @click="onClicarGerarExcel">
-              📊 {{ gerandoExcel ? 'Gerando Excel…' : 'Gerar Excel' }}
-            </button>
           </div>
         </div>
 
@@ -899,7 +893,9 @@ export default {
     return {
       loading: true,
       socketConectado: false,
-      dataSelecionada: this.formatarDataLocal(),
+      dataSelecionada: /^\d{4}-\d{2}-\d{2}$/.test(String(this.$route.query.data || ''))
+        ? String(this.$route.query.data)
+        : this.formatarDataLocal(),
       dataCarregada: null,
       opsAtivas: [this.novaOpSetup()],
       opsExtras: [],
@@ -1334,11 +1330,41 @@ export default {
   },
 
   async mounted() {
-    if (!this.store.pegar_token) router.push('/')
+    if (!this.store.pegar_token) {
+      router.push('/')
+      return
+    }
+
     this.iniciarSocket()
     await this.aguardarConexaoSocket()
     await this.carregarDados()
     await this.buscarMetaDia()
+
+    const formato = this.$route.query.exportar
+
+    if (formato === 'pdf' || formato === 'excel') {
+      try {
+        await this.aguardarDadosMapa()
+
+        if (formato === 'pdf') {
+          await this.onClicarGerarPdf()
+        } else {
+          await this.onClicarGerarExcel()
+        }
+      } catch (error) {
+        console.error('Erro ao gerar mapa diário:', error)
+
+        Swal.fire(
+          'Erro',
+          'Não foi possível preparar o mapa diário para exportação.',
+          'error'
+        )
+      } finally {
+        this.$router.replace({
+          path: this.$route.path
+        })
+      }
+    }
 
     this._intervaloRetentativa = setInterval(() => {
       this.retentarCelulasPendentes()
@@ -1380,6 +1406,29 @@ export default {
   },
 
   methods: {
+    async aguardarDadosMapa() {
+      const dataEsperada = this.dataSelecionada
+      const inicio = Date.now()
+      const limite = 15000
+
+      while (
+        this.dataCarregada !== dataEsperada &&
+        Date.now() - inicio < limite
+      ) {
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+
+      if (this.dataCarregada !== dataEsperada) {
+        throw new Error('Não foi possível carregar os dados do mapa diário.')
+      }
+
+      // Garante que as informações complementares estejam atualizadas.
+      await this.getFaltas()
+      await this.restaurarEtapasOffline()
+      await this.restaurarPendentesLocalStorage()
+
+      await this.$nextTick()
+    },
     // ── DATA ──────────────────────────────────────────────
     formatarDataLocal(data = new Date()) {
       return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`

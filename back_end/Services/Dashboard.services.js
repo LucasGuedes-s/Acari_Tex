@@ -129,44 +129,87 @@ async function getEmpresa(req) {
     return empresa;
 }
 
+
 async function registrarAlertaProdutividade(dados) {
   const {
     estabelecimentoCnpj,
     funcionarioId,
+    funcionarioEmail,
     funcionarioNome,
     opId,
+    etapaId,
     etapaNome,
+    tipo = 'baixa_produtividade',
     eficiencia,
     tempoUtilizado,
     tempoPadrao,
     tempoReferencia,
     quantidadeProduzida,
-  } = dados
+  } = dados;
 
-  // Mensagem estruturada em texto — necessário nesta opção porque o
-  // model Notificacoes não tem colunas próprias para os campos técnicos.
+  // Identificador estável do funcionário.
+  const identificadorFuncionario = funcionarioEmail || funcionarioId;
+
+  // Uma janela de 30 minutos.
+  const janelaDeTrintaMinutos = Math.floor(
+    Date.now() / (30 * 60 * 1000)
+  );
+
+  const crypto = require('crypto');
+
+  // Identifica o mesmo alerta dentro da mesma janela.
+  const chaveEvento = crypto
+    .createHash('sha256')
+    .update([
+      estabelecimentoCnpj,
+      identificadorFuncionario,
+      opId || 'sem-op',
+      etapaId || etapaNome || 'sem-etapa',
+      tipo,
+      janelaDeTrintaMinutos,
+    ].join('::'))
+    .digest('hex');
+
+  const altaProdutividade = tipo === 'alta_produtividade';
+
   const partes = [
-    `${funcionarioNome || funcionarioId} está produzindo abaixo da meta.`,
+    altaProdutividade
+      ? `${funcionarioNome || funcionarioId} ultrapassou a meta de produtividade.`
+      : `${funcionarioNome || funcionarioId} está produzindo abaixo da meta.`,
     `OP: ${opId || '—'}`,
     `Eficiência: ${eficiencia}%`,
     `Tempo padrão: ${tempoPadrao ?? '—'} min`,
-  ]
-  if (tempoReferencia != null) partes.push(`Tempo de referência: ${tempoReferencia} min`)
-  partes.push(`Tempo utilizado: ${tempoUtilizado} min`)
-  partes.push(`Quantidade produzida: ${quantidadeProduzida}`)
+  ];
 
-  const altaProdutividade = tipo === 'alta_produtividade'
-  
-  return prisma.notificacoes.create({
-    data: {
-      estabelecimentoCnpj,
-       titulo: altaProdutividade
-        ? 'Produtividade acima da meta'
-        : 'Baixa produtividade detectada',
-      mensagem: partes.join(' · '),
-      etapa: etapaNome || 'Coletiva',
-    },
-  })
+  if (tempoReferencia != null) {
+    partes.push(`Tempo de referência: ${tempoReferencia} min`);
+  }
+
+  partes.push(`Tempo utilizado: ${tempoUtilizado} min`);
+  partes.push(`Quantidade produzida: ${quantidadeProduzida}`);
+
+  try {
+    return await prisma.notificacoes.create({
+      data: {
+        estabelecimentoCnpj,
+        chaveEvento,
+        titulo: altaProdutividade
+          ? 'Produtividade acima da meta'
+          : 'Baixa produtividade detectada',
+        mensagem: partes.join(' · '),
+        etapa: etapaNome || 'Coletiva',
+      },
+    });
+  } catch (err) {
+    // P2002: a chave única já foi registrada.
+    if (err.code === 'P2002') {
+      return prisma.notificacoes.findUnique({
+        where: { chaveEvento },
+      });
+    }
+
+    throw err;
+  }
 }
 
 async function limparNotificacoesAntigas(estabelecimentoCnpj) {

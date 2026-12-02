@@ -176,6 +176,14 @@ const routes = [
     }
   },
   {
+    path: '/ordens-producao',
+    name: 'Ordens de Produção',
+    component: () => import('../views/OrdensProducaoView.vue'),
+    meta: {
+      title: 'Linha Tex'
+    }
+  },
+  {
     path: '/inteligencia-produtiva',
     name: 'Inteligência Produtiva',
     // route level code-splitting
