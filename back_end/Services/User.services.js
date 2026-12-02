@@ -37,7 +37,7 @@ async function loginUser(user) {
     }
     if (senhavalida) {
         const token = jwt.sign(dados_usuario, config.jwtSecret, {
-            expiresIn: 86400 // 24 hours
+            expiresIn: segundosAteMeiaNoiteSP() // Expira exatamente na virada do dia em SP
         });
         await prisma.Usuarios.update({ 
           where: { email: usuario.email }, 
@@ -47,7 +47,6 @@ async function loginUser(user) {
     } else {
         throw new Error(`Usuário ou senha inválidos.`); 
     }
-
 }
 
 async function criarTempoReferencia(req) {
@@ -218,6 +217,20 @@ async function getFaltasByFuncionarios(req) {
         console.error("Erro ao buscar faltas:", error);
         throw new Error("Erro ao buscar faltas.");
     }
+}
+
+/**
+ * Calcula quantos segundos faltam até 00:00:00 do dia seguinte no fuso de São Paulo (UTC-3).
+ */
+function segundosAteMeiaNoiteSP() {
+    const agora = new Date();
+    // Converte o instante atual para a data/hora local de São Paulo
+    const agoraSP = new Date(agora.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+    const meiaNoiteSP = new Date(agoraSP);
+    meiaNoiteSP.setHours(24, 0, 0, 0); // Próxima meia-noite (00:00:00 do dia seguinte)
+
+    const diffSegundos = Math.floor((meiaNoiteSP.getTime() - agoraSP.getTime()) / 1000);
+    return Math.max(diffSegundos, 1);
 }
 
 module.exports = {

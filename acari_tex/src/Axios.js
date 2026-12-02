@@ -1,6 +1,6 @@
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import router from './router';
+import { useAuthStore } from './store/store';
 
 /**
  * Lista de backends (ordem de prioridade)
@@ -64,7 +64,8 @@ api.interceptors.response.use(
     const message = data?.message;
 
     if (status === 401) {
-      router.push('/nao-autorizado');
+      const authStore = useAuthStore();
+      authStore.expirarSessaoImediatamente();
       return Promise.reject(error);
     }
 

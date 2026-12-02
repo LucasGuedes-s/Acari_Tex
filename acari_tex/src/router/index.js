@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
+import { useAuthStore } from '@/store/store'
+
 const routes = [
   {
     path: '/',
@@ -292,18 +294,27 @@ const router = createRouter({
   routes
 })
 
+const ROTAS_PUBLICAS = ['/', '/login', '/duvidas', '/solicitar/alterar-senha', '/alterar-senha', '/nao-autorizado'];
+
 router.beforeEach((to) => {
+  const authStore = useAuthStore();
+
+  // Garante que o estado persistido seja reidratado e validado quanto à expiração
+  if (!authStore.token && localStorage.getItem('token')) {
+    authStore.carregarDadosPersistidos();
+  }
+
+  const ehRotaPublica = ROTAS_PUBLICAS.includes(to.path) || to.path.startsWith('/novo-funcionario/');
+
+  if (!ehRotaPublica && authStore.naoautenticado) {
+    return '/login';
+  }
+
   if (!to.meta.requiresSuperAdmin && !to.meta.requiresComercial) {
     return true;
   }
 
-  let u = null;
-
-  try {
-    u = JSON.parse(localStorage.getItem('usuario'));
-  } catch (e) {
-    u = null;
-  }
+  const u = authStore.pegar_usuario;
 
   if (to.meta.requiresSuperAdmin) {
     return u?.superAdmin ? true : '/nao-autorizado';
@@ -316,4 +327,4 @@ router.beforeEach((to) => {
   }
 });
 
-export default router
+export default router;
