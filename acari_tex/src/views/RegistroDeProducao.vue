@@ -669,8 +669,8 @@ import { useMonitorProdutividade } from '@/composables/useMonitorProdutividade'
 import { calcularEficiencia, calcularCapacidade, resolverSam } from '@/utils/calculosProducao'
 import { escolherReferenciaPorData, tempoDaReferencia } from '@/utils/tempoReferencia'
 const MINUTOS_MAX_HORA = 60
-const socket = io('https://acari-tex.onrender.com', { transports: ['websocket'] })
-//const socket = io('https://linhatex.cloud', { transports: ['websocket'] })
+//const socket = io('https://acari-tex.onrender.com', { transports: ['websocket'] })
+const socket = io('https://linhatex.cloud', { transports: ['websocket'] })
 
 const LOCAL_STORAGE_KEY = 'apontamento-horarios-turno'
 const LS_HORAS_OCULTAS = 'apontamento-horas-ocultas'
