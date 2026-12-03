@@ -827,7 +827,7 @@ import ProducaoDia from '@/components/ProducaoDia.vue'
 import { useAuthStore } from '@/store/store'
 import { agruparProducaoPorOp, resumoConsolidadoOp } from '@/utils/producaoCompartilhada'
 
-const socket = io('https://acari-tex.onrender.com')
+const socket = io('https://linhatex.cloud')
 
 /* ================= PRODUÇÃO DIA (usado exclusivamente para o ranking por OP) ================= */
 const eficienciaProducaoDiaPorEmail = ref(new Map())

@@ -820,7 +820,7 @@ import {
   minutosDisponiveisDia,
 } from '@/utils/producaoCompartilhada'
 
-const socket = io('https://acari-tex.onrender.com', { transports: ['websocket'] })
+const socket = io('https://linhatex.cloud', { transports: ['websocket'] })
 
 const LOCAL_STORAGE_MINUTOS_KEY = 'apontamento-minutos-turno'
 const LS_TEMPO_REF_PREFIXO = 'apontamento_tempo_referencia_escolhido'

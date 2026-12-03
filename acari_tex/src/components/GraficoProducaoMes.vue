@@ -42,7 +42,7 @@ export default {
     this.carregarDados();
 
     // Atualização em tempo real
-    this.socket = io('https://acari-tex.onrender.com');
+    this.socket = io('https://linhatex.cloud');
     this.socket.on('nova_producao', () => {
       if (!this.loading) this.carregarDados();
     });
