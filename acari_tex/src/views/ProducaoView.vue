@@ -7,6 +7,24 @@
     <main v-else class="content-wrapper flex-grow-1">
       <div class="container-fluid my-4 mt-md-4 mt-3">
 
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h4 class="mb-0">Produção Geral</h4>
+            <small class="text-muted">{{ totalOps }} OPs · {{ totalPecas }} peças</small>
+          </div>
+
+          <div class="btn-group" role="group">
+            <button type="button" class="btn" :class="visao === 'quadro' ? 'btn-visao-ativa' : 'btn-visao'"
+              @click="visao = 'quadro'">
+              <i class="bi bi-kanban me-1"></i>Quadro
+            </button>
+            <button type="button" class="btn" :class="visao === 'lista' ? 'btn-visao-ativa' : 'btn-visao'"
+              @click="visao = 'lista'">
+              <i class="bi bi-list-check me-1"></i>Lista
+            </button>
+          </div>
+        </div>
+
         <section class="row justify-content-center text-center">
           <div class="d-block d-md-none col-6 mb-3">
             <DashboardCard icon="bi-kanban" title="Não iniciadas" :subcount="pecasNaoIniciadas.op"
@@ -35,8 +53,9 @@
             :subcount="pecasConcluidas.op" :count="pecasConcluidas.pecas" />
         </section>
 
-        <div class="row mt-4 kanban-board">
-          <div class="col" v-for="(lista, status) in pecasFiltradas" :key="status">
+        <!-- QUADRO -->
+        <div v-if="visao === 'quadro'" class="row mt-4 kanban-board">
+          <div class="col" v-for="(lista, status) in pecasKanban" :key="status">
             <h5 class="text-center mb-3">{{ traduzStatus(status) }}</h5>
 
             <draggable class="kanban-column" :list="lista" :group="{ name: 'pecas' }" item-key="id"
@@ -55,7 +74,91 @@
             </div>
           </div>
         </div>
-        
+
+        <!-- LISTA -->
+        <div v-else class="mt-4">
+          <div class="filtros row mb-3">
+            <div class="col-md-6 mb-2">
+              <input type="text" class="form-control" placeholder="Buscar OP por descrição..."
+                v-model="filtroDescricao" />
+            </div>
+
+            <div class="col-md-6 mb-2">
+              <select class="form-control" v-model="filtroStatus">
+                <option value="">Todos os status</option>
+                <option value="nao_iniciado">Não iniciadas</option>
+                <option value="em_progresso">Em andamento</option>
+                <option value="coleta">Aguardando coleta</option>
+                <option value="finalizado">Concluídas</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>Descrição</th>
+                  <th>Status</th>
+                  <th>Quantidade</th>
+                  <th>Data</th>
+                  <th style="width: 260px;">Ações</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                <tr v-for="peca in pecasFiltradas" :key="peca.id_da_op">
+                  <td>{{ peca.descricao }}</td>
+
+                  <td>
+                    <span class="status-text" :class="'status-' + peca.status">
+                      {{ traduzStatus(peca.status) }}
+                    </span>
+                  </td>
+
+                  <td>{{ peca.quantidade_pecas }}</td>
+
+                  <td>{{ formatarData(peca.data_do_pedido) }}</td>
+
+                  <td class="text-center">
+                    <div class="dropdown">
+                      <button class="btn-menu" type="button" data-bs-toggle="dropdown">⋮</button>
+
+                      <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li>
+                          <button class="dropdown-item" @click="$router.push(`/pecas/${peca.id_da_op}`)">
+                            🔍 Detalhar
+                          </button>
+                        </li>
+
+                        <li>
+                          <button class="dropdown-item" @click="abrirDuplicarModal(peca)">
+                            📄 Duplicar
+                          </button>
+                        </li>
+
+                        <li>
+                          <hr class="dropdown-divider">
+                        </li>
+
+                        <li>
+                          <button class="dropdown-item text-danger" @click="deletarPeca(peca.id_da_op)">
+                            🗑️ Excluir
+                          </button>
+                        </li>
+                      </ul>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr v-if="!pecasFiltradas.length">
+                  <td colspan="5" class="text-center text-muted py-4">Nenhuma OP encontrada.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
       </div>
     </main>
   </div>
@@ -72,7 +175,7 @@ import Swal from 'sweetalert2';
 import router from '@/router';
 
 export default {
-  name: 'DashboardTecidos',
+  name: 'ProducaoView',
   components: {
     SidebarNav,
     DashboardCard,
@@ -86,6 +189,9 @@ export default {
   data() {
     return {
       loading: true,
+      visao: 'quadro',
+      filtroDescricao: '',
+      filtroStatus: '',
       pecas: {
         nao_iniciado: [],
         em_progresso: [],
@@ -96,32 +202,41 @@ export default {
   },
   computed: {
     pecasNaoIniciadas() {
-      const lista = this.pecas?.nao_iniciado || [];
-      const totalPecas = lista.reduce((sum, item) => sum + (item.quantidade_pecas || 0), 0);
-      return { op: lista.length, pecas: totalPecas };
+      return this.resumoStatus('nao_iniciado');
     },
     pecasEmProgresso() {
-      const lista = this.pecas?.em_progresso || [];
-      const totalPecas = lista.reduce((sum, item) => sum + (item.quantidade_pecas || 0), 0);
-      return { op: lista.length, pecas: totalPecas };
+      return this.resumoStatus('em_progresso');
     },
     pecasColeta() {
-      const lista = this.pecas?.coleta || [];
-      const totalPecas = lista.reduce((sum, item) => sum + (item.quantidade_pecas || 0), 0);
-      return { op: lista.length, pecas: totalPecas };
+      return this.resumoStatus('coleta');
     },
-    pecasFiltradas() {
+    pecasConcluidas() {
+      return this.resumoStatus('finalizado');
+    },
+    pecasLista() {
+      return Object.keys(this.pecas).flatMap(status =>
+        (this.pecas[status] || []).map(peca => ({ ...peca, status }))
+      );
+    },
+    pecasKanban() {
       const out = { ...this.pecas };
       if (Array.isArray(out.finalizado)) {
         out.finalizado = out.finalizado.slice(-6);
       }
-
       return out;
     },
-    pecasConcluidas() {
-      const lista = this.pecas?.finalizado || [];
-      const totalPecas = lista.reduce((sum, item) => sum + (item.quantidade_pecas || 0), 0);
-      return { op: lista.length, pecas: totalPecas };
+    pecasFiltradas() {
+      const termo = this.filtroDescricao.trim().toLowerCase();
+      return this.pecasLista.filter(peca =>
+        (!termo || (peca.descricao || '').toLowerCase().includes(termo)) &&
+        (!this.filtroStatus || peca.status === this.filtroStatus)
+      );
+    },
+    totalOps() {
+      return this.pecasLista.length;
+    },
+    totalPecas() {
+      return this.pecasLista.reduce((sum, item) => sum + (item.quantidade_pecas || 0), 0);
     },
   },
   methods: {
@@ -134,6 +249,13 @@ export default {
         router.push('/');
       }
     },
+
+    resumoStatus(status) {
+      const lista = this.pecas?.[status] || [];
+      const totalPecas = lista.reduce((sum, item) => sum + (item.quantidade_pecas || 0), 0);
+      return { op: lista.length, pecas: totalPecas };
+    },
+
     traduzStatus(status) {
       const mapa = {
         nao_iniciado: "Não iniciadas",
@@ -142,6 +264,12 @@ export default {
         finalizado: "Concluídas",
       };
       return mapa[status] || status;
+    },
+
+    formatarData(dataStr) {
+      if (!dataStr) return '—';
+      const data = new Date(dataStr);
+      return Number.isNaN(data.getTime()) ? '—' : data.toLocaleDateString('pt-BR');
     },
 
     normalizePecas(raw) {
@@ -157,7 +285,7 @@ export default {
       }
       return out;
     },
-    
+
     async buscarPecas() {
       try {
         this.loading = true;
@@ -165,15 +293,20 @@ export default {
         const { data } = await api.get("/pecas", {
           headers: { Authorization: `${token}` },
         });
-        console.log(data.peca)
         this.pecas = this.normalizePecas(data.peca);
-        this.loading = false;
       } catch (error) {
-        this.loading = false;
         console.error("Erro ao buscar os dados:", error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Erro ao carregar',
+          text: error.response?.data?.message || error.message || 'Não foi possível carregar as ordens de produção.'
+        });
+        this.pecas = this.normalizePecas(null);
+      } finally {
+        this.loading = false;
       }
     },
-    
+
     async abrirOpcoesStatus(item) {
       const { value: novoStatus } = await Swal.fire({
         title: 'Alterar Status',
@@ -193,8 +326,7 @@ export default {
       if (novoStatus && novoStatus !== item.status) {
         try {
           await this.atualizarStatusNoServidor(item.id, novoStatus);
-          item.status = novoStatus;
-          this.fetchData();
+          await this.buscarPecas();
         } catch (error) {
           console.error('Erro ao alterar status por clique:', error);
         }
@@ -219,17 +351,6 @@ export default {
           timerProgressBar: true,
         });
       }
-      else {
-        Swal.fire({
-          toast: true,
-          position: 'top-end',
-          icon: 'error',
-          title: 'Peça cadastrada com sucesso!',
-          showConfirmButton: false,
-          timer: 5000,
-          timerProgressBar: true,
-        });
-      }
     },
 
     async onKanbanChange(evt, colunaDestino) {
@@ -249,6 +370,76 @@ export default {
         this.buscarPecas();
       }
     },
+
+    async deletarPeca(pecaId) {
+      const { isConfirmed } = await Swal.fire({
+        title: 'Confirmação',
+        text: 'Deseja excluir esta peça?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Sim',
+        cancelButtonText: 'Cancelar',
+      });
+
+      if (!isConfirmed) return;
+
+      try {
+        const token = this.store.pegar_token;
+        await api.post(`/deletar/peca/${pecaId}`, {}, {
+          headers: { Authorization: `${token}` },
+        });
+
+        Swal.fire('Excluído!', 'Sucesso.', 'success');
+        this.buscarPecas();
+      } catch {
+        Swal.fire('Erro', 'Falha ao excluir.', 'error');
+      }
+    },
+
+    async abrirDuplicarModal(peca) {
+      const { value: formValues } = await Swal.fire({
+        title: 'Duplicar OP',
+        html:
+          `<input id="nome" class="swal2-input" placeholder="Novo nome">` +
+          `<input id="qtd" type="number" class="swal2-input" placeholder="Quantidade">`,
+        showCancelButton: true,
+        confirmButtonText: 'Duplicar',
+        cancelButtonText: 'Cancelar',
+        preConfirm: () => {
+          const nome = document.getElementById('nome').value;
+          const quantidade = document.getElementById('qtd').value;
+
+          if (!nome || !quantidade) {
+            Swal.showValidationMessage('Preencha tudo');
+            return false;
+          }
+
+          return { nome, quantidade };
+        }
+      });
+
+      if (formValues) {
+        this.duplicarOP(peca, formValues);
+      }
+    },
+
+    async duplicarOP(peca, dados) {
+      const token = this.store.pegar_token;
+
+      try {
+        await api.post(`/duplicar/op/${peca.id_da_op}`, {
+          descricao: dados.nome,
+          quantidade: Number(dados.quantidade)
+        }, {
+          headers: { Authorization: `${token}` },
+        });
+        Swal.fire('Sucesso!', 'OP duplicada.', 'success');
+        this.buscarPecas();
+
+      } catch {
+        Swal.fire('Erro', 'Não foi possível duplicar.', 'error');
+      }
+    },
   },
   mounted() {
     this.verificarAutenticacao();
@@ -258,9 +449,10 @@ export default {
 </script>
 
 <style scoped>
-label{
+label {
   display: flex;
 }
+
 .etapa-card {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -288,6 +480,32 @@ label{
   justify-content: center;
 }
 
+/* Alternância Quadro / Lista */
+.btn-visao,
+.btn-visao-ativa {
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.btn-visao {
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+.btn-visao:hover {
+  background-color: #e7f8ef;
+  border-color: var(--verde-escuro);
+  color: #052e14;
+}
+
+.btn-visao-ativa {
+  background-color: var(--verde-escuro);
+  color: #ffffff;
+  border: 1px solid #0d3927;
+}
+
+/* KANBAN */
 .kanban-board {
   display: flex;
   gap: 1rem;
@@ -336,6 +554,81 @@ label{
 
 .kanban-item.finalizado {
   background: #66cc99;
+}
+
+/* LISTA */
+.filtros {
+  justify-content: flex-start;
+}
+
+.filtros input,
+.filtros select {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #dcdde1;
+}
+
+.status-text {
+  font-weight: 600;
+}
+
+.status-nao_iniciado {
+  color: #e74c3c;
+}
+
+.status-em_progresso {
+  color: #2980b9;
+}
+
+.status-coleta {
+  color: #f39c12;
+}
+
+.status-finalizado {
+  color: var(--verde-escuro);
+}
+
+tr {
+  text-align: -webkit-left;
+}
+
+/* BOTÃO 3 PONTINHOS */
+.btn-menu {
+  background: transparent;
+  float: left;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: background 0.2s;
+}
+
+.btn-menu:hover {
+  background: #f1f2f6;
+}
+
+/* DROPDOWN */
+.dropdown-menu {
+  border-radius: 10px;
+  border: none;
+  padding: 8px;
+  min-width: 160px;
+}
+
+.dropdown-item {
+  border-radius: 6px;
+  padding: 8px 12px;
+  transition: background 0.2s;
+  font-size: 14px;
+}
+
+.dropdown-item:hover {
+  background: #f5f6fa;
+}
+
+.dropdown-item.text-danger:hover {
+  background: #fdecea;
 }
 
 @media (max-width: 768px) {

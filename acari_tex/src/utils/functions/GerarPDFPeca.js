@@ -1,109 +1,97 @@
 /* eslint-disable */
-import jsPDF from "jspdf";
+import { jsPDF } from "jspdf";
 import Chart from "chart.js/auto";
+import {
+  RL,
+  RL_HEX,
+  carregarLogo,
+  desenharCabecalho,
+  desenharTituloSecao,
+  desenharTabela,
+  desenharRodape,
+} from "./relatorioPadrao";
 
 export async function exportarProducaoPDF(pecaDetalhes) {
   if (!pecaDetalhes || typeof pecaDetalhes !== "object") return;
 
-  const safeText = (t) => (t !== null && t !== undefined ? String(t) : "-");
+  const safeText = (t) => (t !== null && t !== undefined && t !== "" ? String(t) : "—");
   const formatarData = (data) =>
-    data ? new Date(data).toLocaleDateString("pt-BR") : "-";
+    data ? new Date(data).toLocaleDateString("pt-BR") : "—";
 
-  const doc = new jsPDF();
-  const margem = 14;
-  const corPrincipal = "#164B33"; // Verde escuro principal
-  const corSecundaria = "#1D5C3E"; // Um tom ligeiramente mais claro para seções
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const logo = await carregarLogo();
+  const emitidoEm = new Date().toLocaleString("pt-BR");
 
-  // --- Cabeçalho ---
-  doc.setFillColor(corPrincipal);
-  doc.rect(0, 0, 210, 35, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
-  doc.setTextColor(255, 255, 255);
-  doc.text("Relatório de Produção - Linha Tex", margem, 20);
-  doc.setFontSize(14);
-  doc.text(`Peça: ${safeText(pecaDetalhes.descricao)}`, margem, 30);
+  const identificacaoOp = pecaDetalhes.id_da_op
+    ? `OP-${safeText(pecaDetalhes.id_da_op)}`
+    : safeText(pecaDetalhes.descricao);
 
-  let y = 45;
+  const subtitulo = pecaDetalhes.id_da_op
+    ? `OP #${safeText(pecaDetalhes.id_da_op)} · ${safeText(pecaDetalhes.descricao)}`
+    : safeText(pecaDetalhes.descricao);
 
-  // 🔹 Função que adiciona nova página quando falta espaço
-  const verificaEspaco = (alturaNecessaria = 30) => {
-    const alturaPagina = doc.internal.pageSize.getHeight();
-    if (y + alturaNecessaria > alturaPagina - 20) {
+  const cabecalho = () =>
+    desenharCabecalho(doc, { titulo: "Ficha da OP", subtitulo, emitidoEm, logo });
+
+  cabecalho();
+  let y = RL.cabecalho + 12;
+
+  const alturaPagina = doc.internal.pageSize.getHeight();
+  const garantirEspaco = (altura) => {
+    if (y + altura > alturaPagina - RL.rodape - 6) {
       doc.addPage();
-      y = 20;
+      cabecalho();
+      y = RL.cabecalho + 12;
     }
   };
 
-  // 🔹 Função para criar seções com título colorido e espaçamento
-  const addSection = (titulo) => {
-    verificaEspaco(20);
-    y += 4; // margem extra antes da seção
-    doc.setFillColor(corSecundaria);
-    doc.rect(margem - 2, y - 5, 180, 8, "F");
-    doc.setFontSize(12);
-    doc.setTextColor(255, 255, 255);
-    doc.text(titulo, margem, y);
-    y += 10; // espaço após o título
-    doc.setTextColor(0, 0, 0);
-  };
+  // ── Informações gerais ────────────────────────────────────────────────
+  garantirEspaco(70);
+  y = desenharTituloSecao(doc, "Informações gerais", y);
+  y =
+    desenharTabela(doc, {
+      head: ["Campo", "Valor"],
+      body: [
+        ["Status", safeText(pecaDetalhes.status)],
+        ["Quantidade total", safeText(pecaDetalhes.quantidade_pecas)],
+        ["Total produzido", safeText(pecaDetalhes.totalProduzido)],
+        ["Saldo restante", safeText(pecaDetalhes.saldo)],
+        ["Pedido por", safeText(pecaDetalhes.pedido_por)],
+        ["Data do pedido", formatarData(pecaDetalhes.data_do_pedido)],
+        ["Data de entrega", formatarData(pecaDetalhes.data_de_entrega)],
+      ],
+      startY: y,
+      columnStyles: { 0: { cellWidth: 60, fontStyle: "bold" } },
+      didDrawPage: cabecalho,
+    }) + 12;
 
-  // --- Informações Gerais ---
-  addSection("Informações Gerais");
-
-  const info = [
-    ["Status", safeText(pecaDetalhes.status)],
-    ["Quantidade Total", safeText(pecaDetalhes.quantidade_pecas)],
-    ["Total Produzido", safeText(pecaDetalhes.totalProduzido)],
-    ["Saldo Restante", safeText(pecaDetalhes.saldo)],
-    ["Pedido Por", safeText(pecaDetalhes.pedido_por)],
-    ["Data do Pedido", formatarData(pecaDetalhes.data_do_pedido)],
-    ["Data de Entrega", formatarData(pecaDetalhes.data_de_entrega)],
-  ];
-
-  doc.setFontSize(11);
-  info.forEach(([label, valor]) => {
-    verificaEspaco(10);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(corPrincipal);
-    doc.text(`${label}:`, margem, y);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(0, 0, 0);
-    doc.text(`${valor}`, margem + 50, y);
-    y += 9;
-  });
-
-  // --- Monta dados dos gráficos ---
-  const producaoPorEtapa = Object.entries(pecaDetalhes.producaoPorEtapa || {}).map(([etapa, registros]) => ({
-    etapa,
-    total: registros.reduce((s, r) => s + (Number(r.quantidade) || 0), 0),
-  }));
+  // ── Dados para os gráficos ────────────────────────────────────────────
+  const producaoPorEtapa = Object.entries(pecaDetalhes.producaoPorEtapa || {}).map(
+    ([etapa, registros]) => ({
+      etapa,
+      total: registros.reduce((s, r) => s + (Number(r.quantidade) || 0), 0),
+    })
+  );
 
   const funcMap = {};
   Object.values(pecaDetalhes.producaoPorEtapa || {}).forEach((regs) =>
     regs.forEach((r) => {
       if (!r.funcionario) return;
-      funcMap[r.funcionario] = (funcMap[r.funcionario] || 0) + (Number(r.quantidade) || 0);
+      funcMap[r.funcionario] =
+        (funcMap[r.funcionario] || 0) + (Number(r.quantidade) || 0);
     })
   );
-  const producaoPorFuncionario = Object.entries(funcMap).map(([nome, total]) => ({ nome, total }));
+  const producaoPorFuncionario = Object.entries(funcMap).map(([nome, total]) => ({
+    nome,
+    total,
+  }));
 
-  // --- Gera o gráfico (usando Chart.js) ---
   const gerarGrafico = (titulo, labels, valores, tipo = "bar") =>
     new Promise((resolve) => {
       const canvas = document.createElement("canvas");
       canvas.width = 700;
       canvas.height = 350;
       const ctx = canvas.getContext("2d");
-
-      const verdeEscuro = [
-        "#164B33",
-        "#1D5C3E",
-        "#25754E",
-        "#2D8A5C",
-        "#379F6A",
-        "#40B57A",
-      ];
 
       new Chart(ctx, {
         type: tipo,
@@ -113,8 +101,8 @@ export async function exportarProducaoPDF(pecaDetalhes) {
             {
               label: titulo,
               data: valores,
-              backgroundColor: verdeEscuro,
-              borderColor: "#0E2B1E",
+              backgroundColor: RL_HEX.serie,
+              borderColor: RL_HEX.primariaEscura,
               borderWidth: 1.5,
             },
           ],
@@ -127,67 +115,68 @@ export async function exportarProducaoPDF(pecaDetalhes) {
             title: {
               display: true,
               text: titulo,
-              color: corPrincipal,
+              color: RL_HEX.primaria,
               font: { size: 16, weight: "bold" },
             },
           },
-          scales: tipo === "bar" ? {
-            y: { beginAtZero: true },
-          } : {},
+          scales: tipo === "bar" ? { y: { beginAtZero: true } } : {},
         },
       });
 
       setTimeout(() => resolve(canvas.toDataURL("image/png")), 250);
     });
 
-  // --- Gráfico: Produção por Etapa ---
+  // ── Produção por etapa ────────────────────────────────────────────────
   if (producaoPorEtapa.length > 0) {
-    verificaEspaco(110);
-    addSection("Produção por Etapa");
-    const graficoEtapas = await gerarGrafico(
-      "Total Produzido por Etapa",
+    const grafico = await gerarGrafico(
+      "Total produzido por etapa",
       producaoPorEtapa.map((e) => e.etapa),
-      producaoPorEtapa.map((e) => e.total),
-      "bar"
+      producaoPorEtapa.map((e) => e.total)
     );
-    doc.addImage(graficoEtapas, "PNG", margem, y, 180, 90);
-    y += 100;
+
+    garantirEspaco(105);
+    y = desenharTituloSecao(doc, "Produção por etapa", y);
+    doc.addImage(grafico, "PNG", RL.margem, y, 180, 85);
+    y += 93;
   }
 
-  // --- Gráfico: Produção por Funcionário ---
+  // ── Produção por funcionário ──────────────────────────────────────────
   if (producaoPorFuncionario.length > 0) {
-    verificaEspaco(110);
-    addSection("Produção por Funcionário");
-    const graficoFunc = await gerarGrafico(
-      "Produção por Funcionário",
+    const grafico = await gerarGrafico(
+      "Produção por funcionário",
       producaoPorFuncionario.map((f) => f.nome),
-      producaoPorFuncionario.map((f) => f.total),
-      "bar"
+      producaoPorFuncionario.map((f) => f.total)
     );
-    doc.addImage(graficoFunc, "PNG", margem, y, 180, 90);
-    y += 100;
+
+    garantirEspaco(105);
+    y = desenharTituloSecao(doc, "Produção por funcionário", y);
+    doc.addImage(grafico, "PNG", RL.margem, y, 180, 85);
+    y += 93;
   }
 
-  // --- Etapas ---
-  if (pecaDetalhes.pecasEtapas?.length) {
-    verificaEspaco(pecaDetalhes.pecasEtapas.length * 8 + 20);
-    addSection("Etapas da Peça");
-    pecaDetalhes.pecasEtapas.forEach((et, i) => {
-      doc.setTextColor(corPrincipal);
-      doc.text(`${i + 1}.`, margem, y);
-      doc.setTextColor(0, 0, 0);
-      doc.text(`${safeText(et.descricao)}`, margem + 10, y);
-      y += 8;
+  // ── Etapas da peça ────────────────────────────────────────────────────
+  if (pecaDetalhes.pecasEtapas && pecaDetalhes.pecasEtapas.length) {
+    garantirEspaco(40);
+    y = desenharTituloSecao(doc, "Etapas da peça", y);
+    desenharTabela(doc, {
+      head: ["Nº", "Etapa", "Tempo padrão"],
+      body: pecaDetalhes.pecasEtapas.map((et, i) => [
+        i + 1,
+        safeText(et.descricao),
+        et.tempo_padrao !== null && et.tempo_padrao !== undefined
+          ? `${Number(et.tempo_padrao).toFixed(2)} min`
+          : "—",
+      ]),
+      startY: y,
+      columnStyles: {
+        0: { cellWidth: 18, halign: "center" },
+        2: { cellWidth: 45, halign: "center" },
+      },
+      didDrawPage: cabecalho,
     });
   }
 
-  // --- Rodapé ---
-  const alturaPagina = doc.internal.pageSize.getHeight();
-  doc.setFillColor(corPrincipal);
-  doc.rect(0, alturaPagina - 15, 210, 15, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(9);
-  doc.text(`Gerado automaticamente - ${new Date().toLocaleString("pt-BR")}`, margem, alturaPagina - 7);
+  desenharRodape(doc, { emitidoEm });
 
-  doc.save(`Relatorio_${safeText(pecaDetalhes.descricao)}.pdf`);
+  doc.save(`LinhaTex_Ficha-${identificacaoOp}.pdf`);
 }

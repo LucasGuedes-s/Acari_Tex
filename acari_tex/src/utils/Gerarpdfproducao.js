@@ -156,7 +156,7 @@ function desenharCabecalho(doc, { dados, logo }) {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(16)
   doc.setTextColor(...COR.branco)
-  doc.text('Relatório de Produção', xTexto, 14)
+  doc.text('Mapa do dia (hora × profissional)', xTexto, 14)
 
   const linhasSubtitulo = []
   if (dados.estabelecimento) linhasSubtitulo.push(`Estabelecimento: ${dados.estabelecimento}`)
@@ -211,7 +211,8 @@ function desenharRodape(doc, contexto, pagina, total) {
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
   doc.setTextColor(...COR.textoSuave)
-  doc.text(`Gerado em ${formatarDataHora(emissao)}`, MARGEM, y)
+  const empresa = contexto.dados.estabelecimento ? ` • ${contexto.dados.estabelecimento}` : ''
+  doc.text(`Linha Tex${empresa} • Emitido em ${formatarDataHora(emissao)}`, MARGEM, y)
   doc.text(`Página ${pagina} de ${total}`, PAGINA.largura - MARGEM, y, { align: 'right' })
 }
 
@@ -321,11 +322,6 @@ function montarInformacoesOp(op) {
     { label: 'Número da OP', valor: op.numero },
     { label: 'Produto / Descrição', valor: op.titulo },
     { label: 'Cliente', valor: op.cliente },
-    { label: 'Quantidade (meta do dia)', valor: formatarQtd(op.meta) },
-    { label: 'Produção realizada', valor: formatarQtd(op.producaoRealizada) },
-    { label: 'Funcionários alocados', valor: formatarNumero(op.funcionariosAlocados) },
-    { label: 'Tempo disponível', valor: formatarMinutos(op.tempoDisponivel) },
-    { label: 'Tempo utilizado', valor: formatarMinutos(op.tempoUtilizado) },
   ]
   return linhas.filter(l => l.valor !== undefined && l.valor !== null && l.valor !== '')
 }
@@ -524,6 +520,6 @@ function formatarDataHora(data) {
 }
 
 function montarNomeArquivo(dados) {
-  const dataParte = dados.dataProducao ? String(dados.dataProducao).replaceAll('-', '') : 'sem-data'
-  return `relatorio-producao-${dataParte}.pdf`
+  const dataParte = dados.dataProducao ? String(dados.dataProducao) : 'sem-data'
+  return `LinhaTex_Mapa-${dataParte}.pdf`
 }

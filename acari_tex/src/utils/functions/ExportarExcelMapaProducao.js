@@ -294,6 +294,6 @@ export async function exportarMapaProducaoExcel({
 
   // ── Gerar arquivo ────────────────────────────────────────
   const buffer = await wb.xlsx.writeBuffer()
-  const nomeArquivo = `Mapa_Producao_${dataFormatada.replace(/\//g, '-')}_${turno || 'todos'}.xlsx`
+  const nomeArquivo = `LinhaTex_Mapa-${dataFormatada.replace(/\//g, '-')}_${turno || 'todos'}.xlsx`
   saveAs(new Blob([buffer]), nomeArquivo)
 }

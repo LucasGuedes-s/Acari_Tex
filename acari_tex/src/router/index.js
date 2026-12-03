@@ -176,12 +176,9 @@ const routes = [
     }
   },
   {
+    // "Ordens de Produção" foi mesclada na página de Produção (Quadro + Lista).
     path: '/ordens-producao',
-    name: 'Ordens de Produção',
-    component: () => import('../views/OrdensProducaoView.vue'),
-    meta: {
-      title: 'Linha Tex'
-    }
+    redirect: '/Producao'
   },
   {
     path: '/inteligencia-produtiva',

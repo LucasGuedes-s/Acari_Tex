@@ -103,5 +103,8 @@ export async function exportarProducaoExcel(pecaDetalhes) {
 
   // 🔹 Gera o arquivo
   const buffer = await workbook.xlsx.writeBuffer();
-  saveAs(new Blob([buffer]), `Relatorio_${safeText(pecaDetalhes.descricao)}.xlsx`);
+  const identificacaoOp = pecaDetalhes.id_da_op
+    ? `OP-${safeText(pecaDetalhes.id_da_op)}`
+    : safeText(pecaDetalhes.descricao);
+  saveAs(new Blob([buffer]), `LinhaTex_Ficha-${identificacaoOp}.xlsx`);
 }

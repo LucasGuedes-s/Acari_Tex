@@ -1139,12 +1139,6 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
         cor: dados.percentualMetaAtingida !== null ? corEficiencia(dados.percentualMetaAtingida) : COR.textoSuave,
       },
       {
-        label: 'EFICIÊNCIA GERAL (CONSOLIDADA)',
-        valor: fmtPct(dados.eficienciaGeral),
-        detalhe: 'Baseada no Tempo Aplicado por totais',
-        cor: corEficiencia(dados.eficienciaGeral),
-      },
-      {
         label: 'EFICIÊNCIA — TEMPO PADRÃO',
         valor: fmtPct(dados.eficienciaGeralTempoPadrao),
         detalhe: `Tempo padrão gerado: ${fmtHorasCurto(dados.tempoFichaTotal)}`,
@@ -1157,7 +1151,7 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
         cor: corEficiencia(dados.eficienciaGeralTempoReferencia),
       },
       {
-        label: 'EFICIÊNCIA — TEMPO APLICADO',
+        label: 'EFICIÊNCIA GERAL (TEMPO APLICADO)',
         valor: fmtPct(dados.eficienciaGeralTempoAplicado),
         detalhe: 'Menor tempo válido (Padrão × Ref.)',
         cor: corEficiencia(dados.eficienciaGeralTempoAplicado),
@@ -1853,7 +1847,7 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
     desenharTituloSecao(
       8,
       'Conclusão e Indicadores de Atenção',
-      'Diagnóstico automático de gargalos, desvios de meta, ociosidade de apontamentos e recomendações gerenciais.'
+      'Diagnóstico automático de gargalos, ordens com baixa eficiência, apontamentos ausentes e recomendações gerenciais.'
     )
 
     const opsBaixoDesempenho = dados.ops.filter(
@@ -1864,23 +1858,7 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
 
     const blocosConclusao = []
 
-    // 1. Principais Resultados & Comparação com Metas
-    const textoResultados = [
-      `• Volume Produtivo: Foram concluídas ${fmtQtd(dados.producaoTotal)} peças (etapa final) de um total de ${fmtQtd(dados.producaoRegistradaTotal)} apontamentos registrados em ${dados.opsCount} OP(s) e ${dados.etapasCount} etapa(s).`,
-      dados.metaTotal > 0
-        ? `• Desempenho frente à Meta: Atingimento de ${fmtPct(dados.percentualMetaAtingida)} (${fmtQtd(dados.producaoTotal)} de ${fmtQtd(dados.metaTotal)} peças previstas para o período).`
-        : '• Desempenho frente à Meta: Não houve metas diárias cadastradas para as OPs movimentadas neste período.',
-      `• Eficiência Operacional: Eficiência Geral (Tempo Aplicado) fechou em ${fmtPct(dados.eficienciaGeral)} (Padrão: ${fmtPct(dados.eficienciaGeralTempoPadrao)} | Referência: ${fmtPct(dados.eficienciaGeralTempoReferencia)}), utilizando ${fmtMinutos(dados.tempoProdutivoTotal)} produtivos sobre ${fmtMinutos(dados.tempoTrabalhadoTotal)} disponíveis.`,
-    ].join('\n')
-
-    blocosConclusao.push({
-      titulo: 'Principais Resultados e Comparação com Metas',
-      corBorda: COR.primaria,
-      corFundo: COR.fundoVerdeCard,
-      conteudo: textoResultados,
-    })
-
-    // 2. OPs com Baixo Desempenho
+    // 1. OPs com Baixo Desempenho
     blocosConclusao.push({
       titulo: `OPs com Baixo Desempenho (Eficiência < ${LIMIAR_EFICIENCIA_ATENCAO}%)`,
       corBorda: opsBaixoDesempenho.length > 0 ? COR.baixo : COR.alto,
@@ -1896,7 +1874,7 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
           : '• Nenhuma Ordem de Produção operou abaixo do limiar crítico de 75% de eficiência no período.',
     })
 
-    // 3. Etapas que Precisam de Atenção
+    // 2. Etapas que Precisam de Atenção
     blocosConclusao.push({
       titulo: `Etapas que Precisam de Atenção (Gargalos < ${LIMIAR_EFICIENCIA_ATENCAO}%)`,
       corBorda: etapasAtencao.length > 0 ? COR.baixo : COR.alto,
@@ -1912,7 +1890,7 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
           : '• Todas as etapas movimentadas mantiveram produtividade dentro ou acima da faixa esperada (>= 75%).',
     })
 
-    // 4. Profissionais Ativos sem Apontamentos
+    // 3. Profissionais Ativos sem Apontamentos
     blocosConclusao.push({
       titulo: `Profissionais Ativos sem Apontamentos no Período (${semApontamentos.length})`,
       corBorda: semApontamentos.length > 0 ? COR.medio : COR.alto,
@@ -1923,7 +1901,7 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
           : '• Todos os profissionais ativos do estabelecimento possuíram registros de produção no período.',
     })
 
-    // 5. Observações e Recomendações Gerenciais
+    // 4. Observações e Recomendações Gerenciais
     const recomendacoes = []
     if (etapasAtencao.length > 0) {
       recomendacoes.push(

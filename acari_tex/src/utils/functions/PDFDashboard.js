@@ -1,34 +1,31 @@
-import jsPDF from "jspdf";
-import Chart from "chart.js/auto";
+/* eslint-disable */
+import { jsPDF } from 'jspdf'
+import Chart from 'chart.js/auto'
+import {
+  RL,
+  carregarLogo,
+  desenharCabecalho,
+  desenharTituloSecao,
+  desenharTabela,
+  desenharRodape,
+} from './relatorioPadrao'
 
-function desenharCabecalho(doc, titulo) {
-  doc.setFillColor(13, 57, 39); // Verde escuro legível
-  doc.rect(0, 0, 210, 20, "F");
-
-  doc.setTextColor(255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text(titulo, 14, 13);
-
-  doc.setTextColor(0);
-}
-
-// 🔹 Gráfico de Pizza para cada etapa (Meta vs Produzido)
+// 🔹 Gráfico de pizza para cada etapa (meta × produzido)
 function gerarGraficoPizzaEtapa(etapa, meta, produzido) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 300;
-  canvas.height = 300;
+  const canvas = document.createElement('canvas')
+  canvas.width = 300
+  canvas.height = 300
 
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext('2d')
 
   const chart = new Chart(ctx, {
-    type: "pie",
+    type: 'pie',
     data: {
-      labels: ["Meta", "Produzido"],
+      labels: ['Meta', 'Produzido'],
       datasets: [
         {
           data: [meta, produzido],
-          backgroundColor: ["rgba(13,57,39,0.4)", "rgba(13,57,39,1)"],
+          backgroundColor: ['rgba(13,102,50,0.35)', 'rgba(13,102,50,1)'],
         },
       ],
     },
@@ -39,224 +36,153 @@ function gerarGraficoPizzaEtapa(etapa, meta, produzido) {
         title: {
           display: true,
           text: etapa,
+          color: '#0D6632',
           font: { size: 11 },
         },
         legend: {
-          position: "bottom",
+          position: 'bottom',
           labels: { boxWidth: 12, font: { size: 8 } },
         },
       },
     },
-  });
+  })
 
-  const image = canvas.toDataURL("image/png", 1.0);
-  chart.destroy();
-  return image;
-}
-/*
-function prepararGraficoProfissional(producao) {
-  const mapa = {};
-  producao.forEach(p => {
-    const nome = p.producao_funcionario?.nome || "Desconhecido";
-    mapa[nome] = (mapa[nome] || 0) + p.quantidade_pecas;
-  });
-
-  return {
-    labels: Object.keys(mapa),
-    valores: Object.values(mapa),
-  };
+  const image = canvas.toDataURL('image/png', 1.0)
+  chart.destroy()
+  return image
 }
 
-function gerarGraficoProfissional(dados) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 800;
-  canvas.height = Math.max(250, dados.labels.length * 25);
-
-  const ctx = canvas.getContext("2d");
-
-  const chart = new Chart(ctx, {
-    type: "bar",
-    data: {
-      labels: dados.labels,
-      datasets: [
-        {
-          label: "Peças Produzidas",
-          data: dados.valores,
-          backgroundColor: "#0d3927",
-        },
-      ],
-    },
-    options: {
-      indexAxis: "y",
-      responsive: false,
-      animation: false,
-      plugins: { legend: { display: false } },
-      scales: { x: { beginAtZero: true } },
-    },
-  });
-
-  const image = canvas.toDataURL("image/png", 1.0);
-  chart.destroy();
-  return image;
-}
-*/
 function prepararGraficoEtapas(op) {
-  const mapa = {};
-  op.etapas.forEach(e => {
-    mapa[e.etapa.descricao] = {
+  const mapa = {}
+
+  ;(op.etapas || []).forEach(e => {
+    mapa[e.etapa?.descricao] = {
       meta: e.quantidade_meta || 0,
       produzido: 0,
-    };
-  });
-
-  op.producao_peca.forEach(p => {
-    const nome = p.producao_etapa?.descricao;
-    if (mapa[nome]) {
-      mapa[nome].produzido += p.quantidade_pecas;
     }
-  });
+  })
 
-  return mapa;
+  ;(op.producao_peca || []).forEach(p => {
+    const nome = p.producao_etapa?.descricao
+    if (mapa[nome]) {
+      mapa[nome].produzido += Number(p.quantidade_pecas) || 0
+    }
+  })
+
+  return mapa
 }
-//function desenharCabecalhoTabela(doc, posY) { doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setDrawColor(0); doc.setFillColor(13, 57, 39); doc.setTextColor(255); doc.rect(14, posY, 180, 7, "F"); doc.text("Funcionário", 16, posY + 5); doc.text("Etapa", 80, posY + 5); doc.text("Qtd", 130, posY + 5); doc.text("Data/Hora", 160, posY + 5); doc.setTextColor(0); return posY + 9; }
-function formatarDataHora(dataHora) { if (!dataHora) return "-"; const d = new Date(dataHora); const dia = String(d.getDate()).padStart(2, "0"); const mes = String(d.getMonth() + 1).padStart(2, "0"); const ano = d.getFullYear(); return `${dia}/${mes}/${ano}`; }
-export function gerarPdfOPs(ops) {
-  const doc = new jsPDF();
-  let posY = 25;
 
-  desenharCabecalho(doc, "Relatório de Produção - LinhaTex");
+function formatarDataHora(dataHora) {
+  if (!dataHora) return '-'
+  const d = new Date(dataHora)
+  const dia = String(d.getDate()).padStart(2, '0')
+  const mes = String(d.getMonth() + 1).padStart(2, '0')
+  const ano = d.getFullYear()
+  return `${dia}/${mes}/${ano}`
+}
+
+export async function gerarPdfOPs(ops) {
+  if (!Array.isArray(ops) || !ops.length) return
+
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  const logo = await carregarLogo()
+  const emitidoEm = new Date().toLocaleString('pt-BR')
+
+  const cabecalho = () =>
+    desenharCabecalho(doc, {
+      titulo: 'Relatório de OPs selecionadas',
+      subtitulo: `${ops.length} ordem(ns) de produção`,
+      emitidoEm,
+      logo,
+    })
 
   ops.forEach((op, index) => {
-    if (index > 0) {
-      doc.addPage();
-      desenharCabecalho(doc, "Relatório de Produção - LinhaTex");
-      posY = 25;
+    if (index > 0) doc.addPage()
+    cabecalho()
+
+    let y = RL.cabecalho + 12
+
+    const garantirEspaco = altura => {
+      if (y + altura > RL.pagina.altura - RL.rodape - 6) {
+        doc.addPage()
+        cabecalho()
+        y = RL.cabecalho + 12
+      }
     }
-    const inicioBloco = posY;
 
+    // ── Identificação da OP ────────────────────────────────────────────
+    y = desenharTituloSecao(
+      doc,
+      `OP #${op.id_da_op ?? '—'} · ${op.descricao || 'Sem descrição'}`,
+      y
+    )
 
-    // Nome da peça (título)
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.setTextColor(33);
-    doc.text(op.descricao, 14, inicioBloco + 6);
+    y =
+      desenharTabela(doc, {
+        head: ['Campo', 'Valor'],
+        body: [
+          ['OP', String(op.id_da_op ?? '—')],
+          ['Estabelecimento', op.Estabelecimento?.nome || '—'],
+          ['Quantidade prevista', String(op.quantidade_pecas ?? '—')],
+          ['Peça final', op.Estabelecimento?.peca_final || '—'],
+        ],
+        startY: y,
+        columnStyles: { 0: { cellWidth: 60, fontStyle: 'bold' } },
+        didDrawPage: cabecalho,
+      }) + 12
 
-    // Informações — coluna esquerda
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(80);
+    // ── Produzido × meta por etapa ─────────────────────────────────────
+    const etapas = prepararGraficoEtapas(op)
+    const chavesEtapas = Object.keys(etapas)
 
-    doc.text(`OP: ${op.id_da_op}`, 14, inicioBloco + 14);
-    doc.text(`Estabelecimento: ${op.Estabelecimento?.nome || "-"}`, 14, inicioBloco + 20);
+    if (chavesEtapas.length) {
+      garantirEspaco(90)
+      y = desenharTituloSecao(doc, 'Produzido × meta por etapa', y)
 
-    // Informações — coluna direita
-    doc.text(`Quantidade prevista: ${op.quantidade_pecas}`, 120, inicioBloco + 14);
-    doc.text(`Peça final: ${op.Estabelecimento?.peca_final}`, 120, inicioBloco + 20);
+      let coluna = 0
+      for (const etapa of chavesEtapas) {
+        const valores = etapas[etapa]
+        const imagem = gerarGraficoPizzaEtapa(etapa, valores.meta, valores.produzido)
+        const x = coluna === 0 ? RL.margem : RL.margem + 96
 
-    // Ajuste do cursor
-    posY = inicioBloco + 34;
+        garantirEspaco(70)
+        doc.addImage(imagem, 'PNG', x, y, 88, 66)
 
-
-    // 📊 Gráficos de pizza por etapa (2 por linha)
-    const etapas = prepararGraficoEtapas(op);
-    doc.setFont("helvetica", "bold");
-    doc.text("Produzido x Meta por Etapa", 14, posY);
-    posY += 6;
-
-    let col = 0;
-    Object.entries(etapas).forEach(([etapa, valores]) => {
-      const graficoEtapa = gerarGraficoPizzaEtapa(etapa, valores.meta, valores.produzido);
-      const x = col === 0 ? 14 : 110;
-      doc.addImage(graficoEtapa, "PNG", x, posY, 90, 70);
-
-      if (col === 1) {
-        posY += 75;
-        col = 0;
-      } else {
-        col = 1;
+        if (coluna === 1) {
+          y += 71
+          coluna = 0
+        } else {
+          coluna = 1
+        }
       }
 
-      if (posY > 200) {
-        doc.addPage();
-        desenharCabecalho(doc, "Relatório de Produção - LinhaTex");
-        posY = 25;
-      }
-    });
-    if (col === 1) posY += 75;
+      if (coluna === 1) y += 71
+      y += 4
+    }
 
-    /*
-    const dadosProf = prepararGraficoProfissional(op.producao_peca);
-    const graficoProf = gerarGraficoProfissional(dadosProf);
-    doc.text("Produção por Profissional", 14, posY);
-    posY += 4;
-    doc.addImage(graficoProf, "PNG", 14, posY, 180, 70);
-    posY += 80;*/
+    // ── Detalhes da produção ───────────────────────────────────────────
+    garantirEspaco(45)
+    y = desenharTituloSecao(doc, 'Detalhes da produção', y)
 
-    // 📋 Tabela de produção individual (estilo limpo)
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.text("Detalhes da Produção", 14, posY);
-    posY += 8;
+    desenharTabela(doc, {
+      head: ['Funcionário', 'Etapa', 'Qtd.', 'Data/hora'],
+      body: (op.producao_peca || []).map(p => [
+        p.producao_funcionario?.nome || 'Desconhecido',
+        p.producao_etapa?.descricao || '—',
+        String(p.quantidade_pecas ?? '—'),
+        `${formatarDataHora(p.data_inicio)} ${p.hora_registro || ''}`.trim(),
+      ]),
+      startY: y,
+      fontSize: 7.5,
+      columnStyles: {
+        2: { cellWidth: 20, halign: 'center' },
+        3: { cellWidth: 40, halign: 'right' },
+      },
+      didDrawPage: cabecalho,
+    })
+  })
 
-    // Cabeçalho da tabela
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setFillColor(13, 57, 39); // verde escuro
-    doc.setTextColor(255); // branco
-    doc.rect(14, posY, 180, 7, "F");
-    doc.text("Funcionário", 18, posY + 5);
-    doc.text("Etapa", 90, posY + 5, { align: "center" });
-    doc.text("Qtd", 135, posY + 5, { align: "right" });
-    doc.text("Data/Hora", 190, posY + 5, { align: "right" });
-    doc.setTextColor(0);
-    posY += 9;
+  desenharRodape(doc, { emitidoEm })
 
-    // Linhas da tabela
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-
-    op.producao_peca.forEach(p => {
-      const nome = p.producao_funcionario?.nome || "Desconhecido";
-      const etapa = p.producao_etapa?.descricao || "-";
-      const qtd = p.quantidade_pecas;
-      const dataHora = `${formatarDataHora(p.data_inicio)} ${p.hora_registro || ""}`.trim();
-
-      // Linha separadora
-      doc.setDrawColor(200); // cinza claro
-      doc.line(14, posY + 4, 194, posY + 4);
-
-      // Colunas alinhadas
-      doc.text(nome, 18, posY + 3);
-      doc.text(etapa, 90, posY + 3, { align: "center" });
-      doc.text(String(qtd), 135, posY + 3, { align: "right" });
-      doc.text(dataHora, 190, posY + 3, { align: "right" });
-
-      posY += 7;
-
-      // quebra automática
-      if (posY > 270) {
-        doc.addPage();
-        desenharCabecalho(doc, "Relatório de Produção - LinhaTex");
-        posY = 25;
-
-        // redesenha cabeçalho da tabela
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8);
-        doc.setFillColor(13, 57, 39);
-        doc.setTextColor(255);
-        doc.rect(14, posY, 180, 7, "F");
-        doc.text("Funcionário", 18, posY + 5);
-        doc.text("Etapa", 90, posY + 5, { align: "center" });
-        doc.text("Qtd", 135, posY + 5, { align: "right" });
-        doc.text("Data/Hora", 190, posY + 5, { align: "right" });
-        doc.setTextColor(0);
-        posY += 9;
-
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7);
-      }
-    });
-  });
-
-  doc.save("Relatorio_Completo_OPs.pdf");
+  doc.save('LinhaTex_OPs-selecionadas.pdf')
 }
