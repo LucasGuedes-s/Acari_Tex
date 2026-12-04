@@ -7,97 +7,39 @@
         <header class="page-header">
           <h2>Relatórios</h2>
           <p>
-            Relatório executivo de produção e relatórios específicos:
-            situação das OPs, ficha de uma OP, mapa do dia e OPs selecionadas.
+            Relatórios de produção gerados no servidor. Escolha um relatório, informe o
+            período e o PDF é montado no back end com a mesma base de cálculo dos
+            indicadores.
           </p>
         </header>
 
-        <!-- RELATÓRIO COMPLETO (PRINCIPAL) -->
-        <section class="relatorio-principal">
-          <article class="relatorio-card relatorio-card--principal">
-            <div class="principal-topo">
-              <div class="card-icon"><i class="bi bi-file-earmark-bar-graph"></i></div>
-              <span class="badge-completo"><i class="bi bi-stars"></i> Completo · 8 seções</span>
-            </div>
-            <h3>Relatório executivo de produção</h3>
-            <p>
-              Relatório executivo com capa e metodologia, resumo executivo, evolução diária,
-              desempenho por OP, desempenho dos profissionais, análise por etapa,
-              detalhamento auditável dos apontamentos e conclusão com indicadores de atenção.
-            </p>
-            <div class="card-actions">
-              <button @click="gerarRelatorioCompleto" :disabled="processando">
-                <i class="bi bi-file-pdf"></i> Gerar relatório executivo
-              </button>
-            </div>
-          </article>
-        </section>
-
-        <h3 class="titulo-partes">Relatórios específicos</h3>
-
         <section class="relatorios-grid">
-          <!-- RELAÇÃO GERAL DE OPs -->
-          <article class="relatorio-card">
-            <div class="card-icon"><i class="bi bi-list-check"></i></div>
-            <h3>Situação das OPs</h3>
-            <p>
-              Retrato atual de todas as ordens de produção,
-              separadas por status, quantidade e descrição.
-            </p>
-            <div class="card-actions">
-              <button @click="gerarRelacaoOPs" :disabled="processando">
-                <i class="bi bi-file-pdf"></i> Gerar PDF
-              </button>
+          <article
+            v-for="parte in partes"
+            :key="parte.id"
+            class="relatorio-card"
+            :class="{ 'card-ocupado': processandoId === parte.id }"
+          >
+            <div class="card-topo">
+              <div class="card-icon"><i :class="iconeParte(parte)"></i></div>
+              <span class="card-numero">{{ String(parte.numero).padStart(2, '0') }}</span>
             </div>
-          </article>
 
-          <!-- DESEMPENHO POR OP -->
-          <article class="relatorio-card">
-            <div class="card-icon"><i class="bi bi-bar-chart-line"></i></div>
-            <h3>Ficha da OP</h3>
-            <p>
-              Ficha completa de uma ordem de produção: quantidades,
-              produção por etapa e por profissional.
-            </p>
-            <div class="card-actions">
-              <button @click="gerarDesempenhoOP('pdf')" :disabled="processando">
-                <i class="bi bi-file-pdf"></i> PDF
-              </button>
-              <button class="btn-secundario" @click="gerarDesempenhoOP('excel')" :disabled="processando">
-                <i class="bi bi-file-earmark-excel"></i> Excel
-              </button>
-            </div>
-          </article>
+            <h3>{{ parte.titulo }}</h3>
+            <p>{{ parte.descricao }}</p>
 
-          <!-- MAPA DIÁRIO -->
-          <article class="relatorio-card">
-            <div class="card-icon"><i class="bi bi-calendar3"></i></div>
-            <h3>Mapa do dia (hora × profissional)</h3>
-            <p>
-              Mapa do dia com os registros por funcionário,
-              OP, etapa, horário e eficiência.
-            </p>
             <div class="card-actions">
-              <button @click="gerarMapaDiario('pdf')">
-                <i class="bi bi-file-pdf"></i> PDF
-              </button>
-              <button class="btn-secundario" @click="gerarMapaDiario('excel')">
-                <i class="bi bi-file-earmark-excel"></i> Excel
-              </button>
-            </div>
-          </article>
-
-          <!-- OPs SELECIONADAS -->
-          <article class="relatorio-card">
-            <div class="card-icon"><i class="bi bi-check2-square"></i></div>
-            <h3>Relatório de OPs selecionadas</h3>
-            <p>
-              Escolha uma ou mais ordens de produção para
-              gerar um relatório personalizado.
-            </p>
-            <div class="card-actions">
-              <button @click="gerarRelatorioOPsSelecionadas" :disabled="processando">
-                <i class="bi bi-file-pdf"></i> Gerar PDF
+              <button
+                type="button"
+                :disabled="processando"
+                @click="gerarParte(parte)"
+              >
+                <template v-if="processandoId === parte.id">
+                  <i class="bi bi-arrow-repeat"></i> Gerando…
+                </template>
+                <template v-else>
+                  <i class="bi bi-file-pdf"></i> Gerar PDF
+                </template>
               </button>
             </div>
           </article>
@@ -112,18 +54,7 @@ import SidebarNav from '@/components/Sidebar.vue'
 import { useAuthStore } from '@/store/store'
 import api from '@/Axios'
 import Swal from 'sweetalert2'
-import { gerarPDF } from '@/utils/functions/GerarPDF'
-import { gerarPdfOPs } from '@/utils/functions/PDFDashboard'
-import { exportarProducaoPDF } from '@/utils/functions/GerarPDFPeca'
-import { exportarProducaoExcel } from '@/utils/functions/GerarExcel'
 import { saveAs } from 'file-saver'
-
-const STATUS = {
-  nao_iniciado: 'Não iniciadas',
-  em_progresso: 'Em andamento',
-  coleta: 'Aguardando coleta',
-  finalizado: 'Finalizadas'
-}
 
 const ROTULOS_PERIODO = {
   diario: 'Diário',
@@ -147,6 +78,44 @@ const NOMES_MES = [
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
 ]
 
+// Ícones por relatório (mesma lista de 14 usada no back end).
+const ICONES = {
+  'periodo-resumo': 'bi bi-clipboard-data',
+  'indicadores-qualidade': 'bi bi-shield-check',
+  'comparacao-eficiencias': 'bi bi-speedometer2',
+  'evolucao-diaria': 'bi bi-bar-chart-line',
+  'desempenho-profissionais': 'bi bi-people',
+  'analise-etapas': 'bi bi-diagram-3',
+  'analise-ops': 'bi bi-box-seam',
+  'metas-produtividade': 'bi bi-bullseye',
+  'diagnostico-gerencial': 'bi bi-clipboard-pulse',
+  'conclusao-executiva': 'bi bi-file-earmark-text',
+  'tabela-etapas': 'bi bi-table',
+  'metodologia-validacao': 'bi bi-calculator',
+  'tabela-ops-status': 'bi bi-list-columns-reverse',
+  'tabela-funcionarios': 'bi bi-person-vcard',
+  completo: 'bi bi-file-earmark-pdf'
+}
+
+// Fallback local (a lista oficial vem do back end).
+const PARTES_PADRAO = [
+  { id: 'periodo-resumo', numero: 1, titulo: 'Identificação do período e resumo executivo', descricao: 'Identificação do estabelecimento e do período, indicadores-síntese e bloco preparado para análise assistida por IA.' },
+  { id: 'indicadores-qualidade', numero: 2, titulo: 'Indicadores gerais e qualidade dos dados', descricao: 'Volume, tempos, equipe e checklist de qualidade da base (cobertura, descartes e duplicidades).' },
+  { id: 'comparacao-eficiencias', numero: 3, titulo: 'Comparação das 3 eficiências', descricao: 'Tempo padrão, tempo referência e tempo aplicado (eficiência geral) com decomposição do cálculo.' },
+  { id: 'evolucao-diaria', numero: 4, titulo: 'Evolução diária da produção', descricao: 'Gráfico de barras da produção diária contra a meta, gráfico de linhas das eficiências e tabela diária.' },
+  { id: 'desempenho-profissionais', numero: 5, titulo: 'Desempenho individual dos profissionais', descricao: 'Ranking por eficiência geral, volume concluído e registrado e tempo trabalhado por profissional.' },
+  { id: 'analise-etapas', numero: 6, titulo: 'Análise por etapa de produção', descricao: 'Volume, tempos e eficiências por etapa, com identificação do gargalo do período.' },
+  { id: 'analise-ops', numero: 7, titulo: 'Análise das ordens de produção', descricao: 'Panorama das OPs movimentadas, percentual de conclusão e eficiência por ordem.' },
+  { id: 'metas-produtividade', numero: 8, titulo: 'Metas e produtividade', descricao: 'Cumprimento da meta, aderência diária e produtividade por profissional presente.' },
+  { id: 'diagnostico-gerencial', numero: 9, titulo: 'Diagnóstico gerencial', descricao: 'Achados classificados por severidade, OPs com entrega vencida e indicadores de atenção.' },
+  { id: 'conclusao-executiva', numero: 10, titulo: 'Conclusão executiva', descricao: 'Síntese narrativa do período, recomendações e resumo dos números que sustentam a decisão.' },
+  { id: 'tabela-etapas', numero: 11, titulo: 'Tabela completa por etapa', descricao: 'Todos os campos calculados por etapa: produção, tempos, profissionais e as três eficiências.' },
+  { id: 'metodologia-validacao', numero: 12, titulo: 'Metodologia e validação dos totais', descricao: 'Regras oficiais de cálculo e reconciliação entre dias, OPs, etapas e profissionais.' },
+  { id: 'tabela-ops-status', numero: 13, titulo: 'Tabela completa das OPs e seus status', descricao: 'Todas as OPs com status, cliente, quantidade, datas e percentual de conclusão no período.' },
+  { id: 'tabela-funcionarios', numero: 14, titulo: 'Tabela dos funcionários', descricao: 'Quadro de funcionários com dados cadastrais, volume, tempo trabalhado e eficiências.' },
+  { id: 'completo', numero: 15, titulo: 'Relatório completo — todas as partes', descricao: 'As 14 partes reunidas em um único PDF, com índice, cada parte em página própria e paginação contínua.' }
+]
+
 export default {
   name: 'RelatoriosView',
 
@@ -161,11 +130,21 @@ export default {
 
   data() {
     return {
-      processando: false
+      partes: PARTES_PADRAO,
+      processando: false,
+      processandoId: null
     }
   },
 
+  mounted() {
+    this.carregarPartes()
+  },
+
   methods: {
+    iconeParte(parte) {
+      return ICONES[parte.id] || 'bi bi-file-earmark-bar-graph'
+    },
+
     dataAtual() {
       const hoje = new Date()
       const ano = hoje.getFullYear()
@@ -174,37 +153,23 @@ export default {
       return `${ano}-${mes}-${dia}`
     },
 
-    escaparHtml(valor) {
-      return String(valor ?? '').replace(/[&<>"']/g, caractere => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-      })[caractere])
-    },
+    async carregarPartes() {
+      try {
+        const { data } = await api.get('/relatorios/producao/partes', {
+          headers: { Authorization: this.store.pegar_token }
+        })
 
-    async buscarOPs() {
-      const { data } = await api.get('/pecas', {
-        headers: {
-          Authorization: this.store.pegar_token
+        if (Array.isArray(data?.partes) && data.partes.length) {
+          this.partes = data.partes
         }
-      })
-
-      return data.peca || {}
-    },
-
-    todasAsOPs(pecasPorStatus) {
-      return Object.entries(pecasPorStatus).flatMap(([status, lista]) =>
-        (Array.isArray(lista) ? lista : []).map(peca => ({
-          ...peca,
-          status
-        }))
-      )
+      } catch (error) {
+        // A grade local mantém a página utilizável mesmo sem a lista do servidor.
+        console.warn('Não foi possível carregar a lista de relatórios:', error?.message)
+      }
     },
 
     /**
-     * Seletor de período do relatório completo (mesmo contrato de antes).
+     * Seletor de período (mesmo contrato usado pelos relatórios do back end).
      */
     async pedirPeriodo(titulo = 'Período do relatório') {
       const hoje = this.dataAtual()
@@ -349,214 +314,56 @@ export default {
       return isConfirmed ? filtros : null
     },
 
-    async gerarRelacaoOPs() {
-      this.processando = true
+    nomeArquivoDaResposta(resposta, parte) {
+      const disposicao = resposta?.headers?.['content-disposition'] || ''
+      const trecho = /filename="([^"]+)"/i.exec(disposicao)
 
-      try {
-        const pecas = await this.buscarOPs()
-        await gerarPDF(pecas, 'Situação das OPs', 'LinhaTex_Situacao-OPs.pdf')
-      } catch (error) {
-        console.error(error)
-        Swal.fire('Erro', 'Não foi possível gerar a situação das OPs.', 'error')
-      } finally {
-        this.processando = false
-      }
+      if (trecho?.[1]) return trecho[1]
+
+      return `LinhaTex_${String(parte.numero).padStart(2, '0')}_${parte.id}.pdf`
     },
 
-    async gerarRelatorioCompleto() {
-      const filtros = await this.pedirPeriodo('Relatório executivo de produção')
+    async gerarParte(parte) {
+      const filtros = await this.pedirPeriodo(parte.titulo)
       if (!filtros) return
 
       this.processando = true
+      this.processandoId = parte.id
 
       try {
-        const response = await api.get('/relatorios/producao', {
+        const resposta = await api.get(`/relatorios/producao/partes/${parte.id}`, {
           params: filtros,
           responseType: 'blob',
-          headers: {
-            Authorization: this.store.pegar_token
-          }
+          headers: { Authorization: this.store.pegar_token }
         })
 
         saveAs(
-          new Blob([response.data], { type: 'application/pdf' }),
-          `LinhaTex_Executivo_${filtros.tipo}.pdf`
+          new Blob([resposta.data], { type: 'application/pdf' }),
+          this.nomeArquivoDaResposta(resposta, parte)
         )
       } catch (error) {
         console.error(error)
-        Swal.fire('Erro', 'Não foi possível gerar o relatório completo. Verifique se existem dados no período.', 'error')
-      } finally {
-        this.processando = false
-      }
-    },
 
-    async gerarRelatorioOPsSelecionadas() {
-      this.processando = true
+        let mensagem = 'Não foi possível gerar o relatório. Verifique se existem dados no período.'
+        const dados = error?.response?.data
 
-      try {
-        const pecasPorStatus = await this.buscarOPs()
-        const todas = this.todasAsOPs(pecasPorStatus)
-
-        if (!todas.length) {
-          return Swal.fire('Aviso', 'Não existem OPs para selecionar.', 'info')
-        }
-
-        const opcoesStatus = {
-          '': 'Todos os status',
-          ...STATUS
-        }
-
-        const { value: status, isConfirmed } = await Swal.fire({
-          title: 'Filtrar OPs',
-          input: 'select',
-          inputOptions: opcoesStatus,
-          inputPlaceholder: 'Selecione um status',
-          showCancelButton: true,
-          confirmButtonText: 'Continuar',
-          cancelButtonText: 'Cancelar',
-          confirmButtonColor: '#164b33'
-        })
-
-        if (!isConfirmed) return
-
-        const filtradas = status
-          ? todas.filter(op => op.status === status)
-          : todas
-
-        if (!filtradas.length) {
-          return Swal.fire('Aviso', 'Não existem OPs nesse status.', 'info')
-        }
-
-        const html = filtradas.map(op => `
-          <label class="op-check">
-            <input
-              type="checkbox"
-              class="swal-op-selecionada"
-              value="${Number(op.id_da_op)}"
-              checked
-            >
-            <span>
-              <strong>OP #${Number(op.id_da_op)}</strong>
-              — ${this.escaparHtml(op.descricao)}
-              <small>${Number(op.quantidade_pecas) || 0} peças</small>
-            </span>
-          </label>
-        `).join('')
-
-        const resultado = await Swal.fire({
-          title: 'Selecionar ordens de produção',
-          html: `<div class="lista-op-modal">${html}</div>`,
-          width: 650,
-          showCancelButton: true,
-          confirmButtonText: 'Gerar PDF',
-          cancelButtonText: 'Cancelar',
-          confirmButtonColor: '#164b33',
-          preConfirm: () => {
-            const selecionadas = [
-              ...document.querySelectorAll('.swal-op-selecionada:checked')
-            ].map(input => Number(input.value))
-
-            if (!selecionadas.length) {
-              Swal.showValidationMessage('Selecione pelo menos uma OP.')
-              return false
-            }
-
-            return selecionadas
+        if (dados instanceof Blob) {
+          try {
+            const texto = await dados.text()
+            const json = JSON.parse(texto)
+            if (json?.message) mensagem = json.message
+          } catch (_) {
+            /* mantém a mensagem padrão */
           }
-        })
+        } else if (dados?.message) {
+          mensagem = dados.message
+        }
 
-        if (!resultado.isConfirmed) return
-
-        const ids = resultado.value
-        const selecionadas = filtradas.filter(op =>
-          ids.includes(Number(op.id_da_op))
-        )
-
-        await gerarPdfOPs(selecionadas)
-      } catch (error) {
-        console.error(error)
-        Swal.fire('Erro', 'Não foi possível gerar o relatório.', 'error')
+        Swal.fire('Erro', mensagem, 'error')
       } finally {
         this.processando = false
+        this.processandoId = null
       }
-    },
-
-    async gerarDesempenhoOP(formato) {
-      this.processando = true
-
-      try {
-        const pecasPorStatus = await this.buscarOPs()
-        const todas = this.todasAsOPs(pecasPorStatus)
-
-        if (!todas.length) {
-          return Swal.fire('Aviso', 'Não existem OPs cadastradas.', 'info')
-        }
-
-        const inputOptions = {}
-        todas.forEach(op => {
-          inputOptions[op.id_da_op] =
-            `OP #${op.id_da_op} — ${op.descricao}`
-        })
-
-        const { value: id, isConfirmed } = await Swal.fire({
-          title: 'Selecionar OP',
-          input: 'select',
-          inputOptions,
-          inputPlaceholder: 'Escolha uma ordem de produção',
-          showCancelButton: true,
-          confirmButtonText: 'Gerar relatório',
-          cancelButtonText: 'Cancelar',
-          confirmButtonColor: '#164b33'
-        })
-
-        if (!isConfirmed || !id) return
-
-        const { data } = await api.get(`/estatisticas/${id}`, {
-          headers: {
-            Authorization: this.store.pegar_token
-          }
-        })
-
-        const detalhes = data.estatisticas
-
-        if (!detalhes) {
-          return Swal.fire('Aviso', 'Não foram encontrados dados para essa OP.', 'info')
-        }
-
-        if (formato === 'pdf') {
-          await exportarProducaoPDF(detalhes)
-        } else {
-          await exportarProducaoExcel(detalhes)
-        }
-      } catch (error) {
-        console.error(error)
-        Swal.fire('Erro', 'Não foi possível gerar o relatório da OP.', 'error')
-      } finally {
-        this.processando = false
-      }
-    },
-
-    async gerarMapaDiario(formato) {
-      const { value: data, isConfirmed } = await Swal.fire({
-        title: 'Mapa do dia (hora × profissional)',
-        input: 'date',
-        inputValue: this.dataAtual(),
-        showCancelButton: true,
-        confirmButtonText: 'Continuar',
-        cancelButtonText: 'Cancelar',
-        confirmButtonColor: '#164b33',
-        inputValidator: value => !value ? 'Selecione uma data.' : undefined
-      })
-
-      if (!isConfirmed || !data) return
-
-      this.$router.push({
-        path: '/producao-funcionarios',
-        query: {
-          exportar: formato,
-          data
-        }
-      })
     }
   }
 }
@@ -585,117 +392,106 @@ export default {
   margin: 0;
 }
 
-.relatorio-principal {
-  margin-top: 22px;
-}
-
-.relatorio-card--principal {
-  max-width: 780px;
-  border: 1px solid #c7e3d4;
-  background: linear-gradient(180deg, #f2fbf6 0%, #ffffff 60%);
-  box-shadow: 0 6px 18px rgba(13, 102, 50, .08);
-}
-
-.principal-topo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.principal-topo .card-icon {
-  margin-bottom: 0;
-}
-
-.badge-completo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #164b33;
-  color: #fff;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: .02em;
-  padding: 6px 10px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.titulo-partes {
-  margin: 30px 0 4px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #202923;
-}
-
 .relatorios-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 22px;
-  margin-top: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 20px;
+  margin-top: 24px;
 }
 
 .relatorio-card {
   display: flex;
   flex-direction: column;
+  height: 100%;
+  min-height: 268px;
   background: #fff;
   border: 1px solid #e8ece9;
   border-radius: 14px;
-  padding: 24px;
-  min-height: 250px;
+  padding: 22px;
   box-shadow: 0 3px 12px rgba(0, 0, 0, .04);
-  transition: transform .2s, box-shadow .2s;
+  transition: transform .2s, box-shadow .2s, border-color .2s;
 }
 
 .relatorio-card:hover {
   transform: translateY(-3px);
+  border-color: #c7e3d4;
   box-shadow: 0 8px 22px rgba(0, 0, 0, .08);
+}
+
+.card-ocupado {
+  border-color: #c7e3d4;
+}
+
+.card-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .card-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   background: #eaf3ed;
   color: #164b33;
-  font-size: 23px;
-  margin-bottom: 18px;
+  font-size: 21px;
+}
+
+.card-numero {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: #164b33;
+  background: #f2fbf6;
+  border: 1px solid #c7e3d4;
+  border-radius: 999px;
+  padding: 4px 9px;
 }
 
 .relatorio-card h3 {
-  font-size: 18px;
+  font-size: 15.5px;
   font-weight: 700;
+  line-height: 1.35;
   color: #202923;
-  margin-bottom: 10px;
+  margin: 0 0 8px;
 }
 
 .relatorio-card p {
   color: #68736c;
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
   flex-grow: 1;
 }
 
 .card-actions {
   display: flex;
   gap: 9px;
-  flex-wrap: wrap;
   margin-top: 18px;
 }
 
 .card-actions button {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   border: 0;
   border-radius: 8px;
   padding: 10px 14px;
   background: #164b33;
   color: #fff;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background .15s;
 }
 
 .card-actions button:hover {
@@ -705,15 +501,6 @@ export default {
 .card-actions button:disabled {
   opacity: .6;
   cursor: not-allowed;
-}
-
-.card-actions .btn-secundario {
-  background: #eaf3ed;
-  color: #164b33;
-}
-
-.card-actions .btn-secundario:hover {
-  background: #dcebe1;
 }
 
 @media (max-width: 768px) {

@@ -806,6 +806,7 @@ import {
   resolverTempoReferenciaComOrigem,
   calcularTotalLinha,
   calcularPecasFinalizadasFuncionario,
+  montarEtapasFinaisPorOp,
   calcularEficienciaLinhaPadrao,
   calcularEficienciaLinhaReferencia,
   calcularEficienciaRegistroPadrao,
@@ -1173,6 +1174,12 @@ export default {
 
     temReferenciaIndisponivel() {
       return this.funcionariosComProducao.some(f => this.referenciaIndisponivelFuncionario(f))
+    },
+
+    // Etapa final de CADA OP (última do fluxo que casa com isEtapaFinal),
+    // igual aos relatórios. Usada para contar "Peças entregues" de verdade.
+    etapasFinaisPorOp() {
+      return montarEtapasFinaisPorOp(this.pecas)
     },
 
     totalPecasGeral() {
@@ -1908,7 +1915,7 @@ export default {
     },
 
     calcularTotalFinalizadoFuncionario(func) {
-      return calcularPecasFinalizadasFuncionario(func)
+      return calcularPecasFinalizadasFuncionario(func, this.etapasFinaisPorOp)
     },
 
     temProducao(func) {

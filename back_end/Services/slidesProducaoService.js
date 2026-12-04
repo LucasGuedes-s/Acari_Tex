@@ -320,17 +320,27 @@ function montarPorOp(
   } = {}
 ) {
   const mapa = new Map()
-  const totaisFinaisPorOp = new Map()
 
   // Identifica a última etapa de cada OP pela mesma regra dos relatórios.
-  const etapasFinaisPorOp = montarEtapasFinaisPorOp({
+  const etapasFinaisBruto = montarEtapasFinaisPorOp({
     opsComEtapas: [...(opsDetalhe?.values() || [])],
     pecaFinalConfigurada,
   })
 
+  // Os Mapas do Prisma são indexados por NÚMERO (id_da_op) e este módulo
+  // trabalha com `String(idOp)`. Normalizar as chaves evita `get()` sempre
+  // vazio — era isso que deixava etapa final, cadastro, peças previstas,
+  // data de entrega e status da OP nulos/zerados no painel.
+  const etapasFinaisPorOp = new Map(
+    [...etapasFinaisBruto].map(([id, etapas]) => [String(id), etapas])
+  )
+  const opsDetalhePorId = new Map(
+    [...(opsDetalhe || new Map())].map(([id, dados]) => [String(id), dados])
+  )
+
   // Usa o ranking geral para recuperar nome, foto e posição do profissional.
   const rankingPorEmail = new Map(
-    profissionaisRanking.map(p => [p.email, p])
+    profissionaisRanking.map(p => [String(p.email || '').trim().toLowerCase(), p])
   )
 
   for (const item of detalhes || []) {
@@ -453,7 +463,7 @@ function montarPorOp(
           posicao: indice + 1,
         }))
 
-      const cadastro = opsDetalhe?.get(idOp) || null
+      const cadastro = opsDetalhePorId.get(idOp) || null
 
       const idsEtapasFinais =
         etapasFinaisPorOp.get(idOp) || new Set()
@@ -469,17 +479,14 @@ function montarPorOp(
       const etapaFinal =
         etapasFluxo.find(e => e.final)?.etapa || null
 
-      const totalFinal = totaisFinaisPorOp.get(idOp) || {
-        tempoTrabalhado: 0,
-        tempoAplicado: 0,
-        tempoFicha: 0,
-        tempoReferenciaPuro: 0,
-      }
-
-      const tempoTrabalhadoFinal = totalFinal.tempoTrabalhado
-      const tempoAplicadoFinal = totalFinal.tempoAplicado
-      const tempoFichaFinal = totalFinal.tempoFicha
-      const tempoReferenciaFinal = totalFinal.tempoReferenciaPuro
+      // Totais OFICIAIS da OP (mesma consolidação dos relatórios): antes
+      // existia aqui um mapa local `totaisFinaisPorOp` que nunca era
+      // preenchido — todo módulo de OP exibia 0 min e eficiência 0.
+      // `op` é a linha de `consolidado.ops`, com os tempos já somados.
+      const tempoTrabalhadoFinal = Number(op.tempoTrabalhado) || 0
+      const tempoAplicadoFinal = Number(op.tempoReferencia) || 0
+      const tempoFichaFinal = Number(op.tempoFicha) || 0
+      const tempoReferenciaFinal = Number(op.tempoReferenciaPuro) || 0
 
       const eficiencia = calcularEficiencia({
         producaoPonderada: tempoAplicadoFinal,
@@ -490,8 +497,12 @@ function montarPorOp(
         cadastro?.data_de_entrega
       )
 
+      // Identidade da OP igual à dos relatórios (id numérico). As chaves
+      // internas continuam string; só o payload sai como número.
+      const idOpNumerico = Number(idOp)
+
       return {
-        idOp: idOp,
+        idOp: Number.isFinite(idOpNumerico) ? idOpNumerico : idOp,
         descricao: op.descricao,
         meta: op.metaTotal || 0,
         quantidadePecas: cadastro?.quantidade_pecas ?? null,

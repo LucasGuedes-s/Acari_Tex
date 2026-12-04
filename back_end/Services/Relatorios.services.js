@@ -2,6 +2,17 @@
 // Nota: antes aqui `prisma` era atribuído sem `const` (variável global).
 const prisma = require('../config/prisma');
 
+const {
+  calcularRelatorio,
+  resolverPeriodo,
+} = require('./relatorioProducaoService');
+
+const {
+  dateToSP,
+  isoUTC,
+  parseDataUTC,
+} = require('../utils/producaoCalculos');
+
 function dateOnlyToUTC(dateStr) {
   // dateStr: YYYY-MM-DD
   return new Date(`${dateStr}T00:00:00.000Z`);
@@ -137,11 +148,13 @@ async function relatorioFinanceiro(req) {
 
   // ================= TOTAIS =================
   const totalRealizado = relatorio.reduce(
-    (acc, r) => acc + r.receita_realizada, 0
+    (acc, r) => acc + r.receita_realizada,
+    0
   );
 
   const totalProjetado = relatorio.reduce(
-    (acc, r) => acc + r.receita_projetada, 0
+    (acc, r) => acc + r.receita_projetada,
+    0
   );
 
   return {
@@ -159,226 +172,93 @@ async function relatorioFinanceiro(req) {
     ops: relatorio
   };
 }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// RESUMO DE PRODUÇÃO DO DASHBOARD (GET /producao/resumo)
+// ──────────────────────────────────────────────────────────────────────────────
+// Antes esta rota tinha regra PRÓPRIA: escolhia "etapa final" por palavra-chave
+// (contava Acabamento mesmo quando a OP terminava em Revisão Final), somava
+// lançamentos duplicados e estornos, agrupava o dia pelo UTC do `data_inicio` e
+// calculava eficiência por capacidade da peça. Para o mesmo período isso dava
+// números diferentes do relatório.
+//
+// Agora TODO número vem da consolidação oficial:
+//   relatorioProducaoService.calcularRelatorio → utils/producaoCalculos.js
+// (dedupe, etapa final por OP, saldo de estornos, dia em São Paulo, SAM e
+// eficiência por totais). O formato da resposta foi preservado.
+// ══════════════════════════════════════════════════════════════════════════════
+
+const normalizarNomeEtapa = (texto = '') =>
+  String(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ') || 'final';
+
 async function relatorioProducaoResumo(req) {
   const cnpj = req.user.cnpj;
   const { dataInicio, dataFim } = req.query;
 
-  const hoje = new Date();
+  // ── Janela padrão: últimos 30 dias até hoje (fuso de São Paulo) ──
+  const hojeISO = dateToSP(new Date());
+  const inicioISO = dataInicio
+    ? String(dataInicio).slice(0, 10)
+    : isoUTC(new Date(parseDataUTC(hojeISO).getTime() - 30 * 86400000));
+  const fimISO = dataFim ? String(dataFim).slice(0, 10) : hojeISO;
 
-  const inicio = dataInicio
-    ? new Date(dataInicio)
-    : new Date(new Date().setDate(hoje.getDate() - 30));
-
-  const fim = dataFim
-    ? new Date(dataFim)
-    : new Date();
-
-  // ================= ESTABELECIMENTO =================
-  const estabelecimento = await prisma.estabelecimento.findUnique({
-    where: { cnpj },
-    select: {
-      tempo_de_producao: true,
-    },
+  const periodo = resolverPeriodo({
+    tipo: 'personalizado',
+    dataInicial: inicioISO,
+    dataFinal: fimISO,
   });
 
-  if (!estabelecimento) {
-    return {
-      mensagem: "Estabelecimento não encontrado.",
-    };
-  }
+  // ── Consolidação OFICIAL (a mesma dos 15 relatórios) ──
+  const { consolidado, funcionariosAtivos } = await calcularRelatorio(cnpj, periodo);
+  const { resumo, porDia, funcionarios, porEtapa } = consolidado;
 
-  const minutosDisponiveis =
-    estabelecimento.tempo_de_producao || 480;
-
-  // ================= NORMALIZAÇÃO =================
-  const normalizar = (texto = "") =>
-    texto
-      .toString()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, " ");
-
-  // ================= ETAPAS CONSIDERADAS FINAIS =================
-  const palavrasEtapaFinal = [
-    "final",
-    "etapa final",
-    "revisao",
-    "revisao final",
-    "acabamento",
-    "acabamento final",
-    "qualidade",
-    "controle de qualidade",
-  ];
-
-  const isEtapaFinal = (descricao) => {
-    const etapa = normalizar(descricao);
-
-    if (!etapa) return false;
-
-    return palavrasEtapaFinal.some((palavra) =>
-      etapa.includes(palavra)
-    );
-  };
-
-  // ================= PRODUÇÕES =================
-  const producoes = await prisma.producao.findMany({
-    where: {
-      id_Estabelecimento: cnpj,
-      data_inicio: {
-        gte: inicio,
-        lte: fim,
-      },
-    },
-    include: {
-      producao_funcionario: {
-        select: {
-          nome: true,
-          foto: true,
-        },
-      },
-      producao_etapa: {
-        select: {
-          descricao: true,
-        },
-      },
-      producao_peca: {
-        select: {
-          id_da_op: true,
-          descricao: true,
-          tempo_padrao: true,
-        },
-      },
-    },
-  });
-  // ================= SOMENTE ETAPAS FINAIS =================
-  const producoesFinais = producoes.filter((p) =>
-    isEtapaFinal(p.producao_etapa?.descricao)
-  );
-
-  if (!producoesFinais.length) {
-    return {
-      mensagem: "Nenhuma peça finalizada no período.",
-    };
-  }
-
-  // ================= PRODUÇÃO POR DIA =================
+  // Peças CONCLUÍDAS por dia (só a etapa final da OP, com saldo líquido).
   const producaoPorDia = {};
-
-  for (const p of producoesFinais) {
-    const dia = new Date(p.data_inicio)
-      .toISOString()
-      .split("T")[0];
-
-    producaoPorDia[dia] =
-      (producaoPorDia[dia] || 0) +
-      (p.quantidade_pecas || 0);
+  for (const dia of porDia) {
+    if (dia.producaoConcluida > 0) {
+      producaoPorDia[dia.data] = dia.producaoConcluida;
+    }
   }
 
-  // ================= MAPAS =================
-  const producaoPorFuncionario = {};
+  // Ranking por peças concluídas — etapa intermediária nunca vira "produção".
+  const rankingFuncionarios = [...funcionarios]
+    .filter(f => f.producaoConcluida > 0)
+    .sort(
+      (a, b) =>
+        b.producaoConcluida - a.producaoConcluida ||
+        b.producaoRegistrada - a.producaoRegistrada ||
+        String(a.nome).localeCompare(String(b.nome))
+    )
+    .slice(0, 10)
+    .map(f => ({
+      nome: f.nome,
+      foto: f.foto || null,
+      quantidade: f.producaoConcluida,
+    }));
+
+  // Peças concluídas por etapa final (chave normalizada, como antes).
   const producaoPorEtapa = {};
-  const pecasMap = {};
-
-  for (const p of producoesFinais) {
-    const qtd = p.quantidade_pecas || 0;
-
-    const funcionario =
-      p.producao_funcionario?.nome || "Desconhecido";
-
-    const foto =
-      p.producao_funcionario?.foto || null;
-
-    const etapa =
-      normalizar(p.producao_etapa?.descricao) || "final";
-
-    const idPeca =
-      p.producao_peca?.id_da_op || "sem_op";
-
-    const descricaoPeca =
-      p.producao_peca?.descricao || "Peça";
-
-    const tempoPadrao =
-      p.producao_peca?.tempo_padrao || 0;
-
-    // Funcionário
-    if (!producaoPorFuncionario[funcionario]) {
-      producaoPorFuncionario[funcionario] = {
-        nome: funcionario,
-        foto,
-        quantidade: 0,
-      };
-    }
-
-    producaoPorFuncionario[funcionario].quantidade += qtd;
-
-    // Etapa
-    producaoPorEtapa[etapa] =
-      (producaoPorEtapa[etapa] || 0) + qtd;
-
-    // Peça
-    if (!pecasMap[idPeca]) {
-      pecasMap[idPeca] = {
-        descricao: descricaoPeca,
-        tempoPadrao,
-        total: 0,
-      };
-    }
-
-    pecasMap[idPeca].total += qtd;
+  for (const etapa of porEtapa) {
+    if (!(etapa.producaoConcluida > 0)) continue;
+    const chave = normalizarNomeEtapa(etapa.descricao);
+    producaoPorEtapa[chave] = (producaoPorEtapa[chave] || 0) + etapa.producaoConcluida;
   }
 
-  // ================= PRODUÇÃO TOTAL =================
-  const producaoTotal = Object.values(pecasMap).reduce(
-    (acc, p) => acc + p.total,
-    0
-  );
-
-  // ================= RANKING =================
-  const rankingFuncionarios = Object.values(
-    producaoPorFuncionario
-  )
-    .sort((a, b) => b.quantidade - a.quantidade)
-    .slice(0, 10);
-
-  const melhorFuncionario =
-    rankingFuncionarios[0] || null;
-
-  const quantidadePessoas = Object.keys(
-    producaoPorFuncionario
-  ).length;
-
-  // ================= EFICIÊNCIA =================
-  let totalCapacidade = 0;
-
-  for (const peca of Object.values(pecasMap)) {
-    if (!peca.tempoPadrao) continue;
-
-    totalCapacidade +=
-      (quantidadePessoas * minutosDisponiveis) /
-      peca.tempoPadrao;
-  }
-
-  const eficiencia =
-    totalCapacidade > 0
-      ? (
-          (producaoTotal / totalCapacidade) *
-          100
-        ).toFixed(2)
-      : "0.00";
-
-  // ================= INTERCORRÊNCIAS =================
-  const intercorrencias =
-    await prisma.intercorrencias.findMany({
-      where: {
-        estabelecimentoCnpj: cnpj,
-        data_ocorrencia: {
-          gte: inicio,
-          lte: fim,
-        },
+  // ================= INTERCORRÊNCIAS (tempo perdido) =================
+  const intercorrencias = await prisma.intercorrencias.findMany({
+    where: {
+      estabelecimentoCnpj: cnpj,
+      data_ocorrencia: {
+        gte: periodo.inicio,
+        lte: periodo.fim,
       },
-    });
+    },
+  });
 
   let tempoPerdidoTotal = 0;
   const tempoPerdidoPorMotivo = {};
@@ -387,43 +267,37 @@ async function relatorioProducaoResumo(req) {
     tempoPerdidoTotal += item.tempo_perda || 0;
 
     const motivo = item.notas || "Outro";
-
     tempoPerdidoPorMotivo[motivo] =
-      (tempoPerdidoPorMotivo[motivo] || 0) +
-      (item.tempo_perda || 0);
+      (tempoPerdidoPorMotivo[motivo] || 0) + (item.tempo_perda || 0);
   }
 
-  // ================= FUNCIONÁRIOS ATIVOS =================
-  const funcionariosAtivos =
-    await prisma.usuarios.count({
-      where: {
-        estabelecimentoCnpj: cnpj,
-        status: "ativo",
-      },
-    });
+  const percentual = valor => `${Number(valor || 0).toFixed(2)}%`;
 
   // ================= RETORNO =================
   return {
-    periodo: {
-      inicio,
-      fim,
-    },
+    periodo: { inicio: periodo.inicio, fim: periodo.fim },
 
     resumo: {
-      producaoTotal,
+      producaoTotal: resumo.producaoConcluida,
+      producaoRegistrada: resumo.producaoRegistrada,
       funcionariosAtivos,
       tempoPerdidoTotal,
-      eficiencia: `${eficiencia}%`,
+      // Eficiência oficial (tempo aplicado ÷ tempo trabalhado), a mesma do PDF.
+      eficiencia: percentual(resumo.eficienciaGeral),
+      eficienciaTempoPadrao: percentual(resumo.eficienciaTempoPadrao),
+      eficienciaTempoReferencia: percentual(resumo.eficienciaTempoReferencia),
+      eficienciaTempoAplicado: percentual(resumo.eficienciaTempoAplicado),
     },
 
     producaoPorDia,
     rankingFuncionarios,
-    melhorFuncionario,
+    melhorFuncionario: rankingFuncionarios[0] || null,
     producaoPorEtapa,
     tempoPerdidoPorMotivo,
+    origem: 'relatorioProducaoService.calcularRelatorio',
   };
 }
 module.exports = {
-    relatorioFinanceiro,
-    relatorioProducaoResumo 
+  relatorioFinanceiro,
+  relatorioProducaoResumo
 };

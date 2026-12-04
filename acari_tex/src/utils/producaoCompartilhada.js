@@ -424,10 +424,64 @@ export function calcularTempoUtilizadoLinha(linha, funcionario = null) {
   }, 0)
 }
 
-export function calcularPecasFinalizadasFuncionario(funcionario) {
+/**
+ * Etapas finais por OP — MESMA regra dos relatórios
+ * (backend/utils/producaoCalculos.js → montarEtapasFinaisPorOp):
+ * entre as etapas do fluxo que casam com `isEtapaFinal`, vale a ÚLTIMA; a
+ * etapa `peca_final` do estabelecimento, quando casar exatamente, tem
+ * prioridade.
+ *
+ * Sem isso, qualquer etapa com "acabamento"/"qualidade" no nome contava como
+ * finalizada — inclusive uma etapa intermediária antes da revisão final — e o
+ * painel mostrava mais peças entregues que o relatório.
+ *
+ * @param {Array} pecas OPs com `id_da_op` e `etapas[]` (cadastro de /pecas)
+ * @param {string|null} pecaFinalConfigurada
+ * @returns {Map<any, Set<any>>} opId → ids das etapas finais
+ */
+export function montarEtapasFinaisPorOp(pecas, pecaFinalConfigurada = null) {
+  const mapa = new Map()
+  const normalizar = (texto) =>
+    String(texto || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+
+  const alvo = normalizar(pecaFinalConfigurada)
+
+  for (const peca of pecas || []) {
+    const etapas = Array.isArray(peca?.etapas) ? peca.etapas : []
+    const finais = etapas.filter((e) =>
+      isEtapaFinal({ descricao: e?.etapa?.descricao || e?.descricao })
+    )
+    if (!finais.length) continue
+
+    let escolhidas = finais
+    if (alvo) {
+      const exata = finais.filter(
+        (e) => normalizar(e?.etapa?.descricao || e?.descricao) === alvo
+      )
+      if (exata.length) escolhidas = exata
+    }
+
+    const escolhida = escolhidas[escolhidas.length - 1]
+    const idEtapa = escolhida?.id_da_funcao || escolhida?.etapa?.id_da_funcao
+    if (idEtapa == null) continue
+
+    mapa.set(peca.id_da_op, new Set([idEtapa]))
+  }
+
+  return mapa
+}
+
+export function calcularPecasFinalizadasFuncionario(funcionario, etapasFinaisPorOp = null) {
   if (!Array.isArray(funcionario?.linhas)) return 0
   return funcionario.linhas.reduce((soma, linha) => {
-    if (!isEtapaFinal(linha)) return soma
+    const finais = etapasFinaisPorOp?.get?.(linha?.opId)
+    const ehFinal = finais ? finais.has(linha?.etapaId) : isEtapaFinal(linha)
+    if (!ehFinal) return soma
     return soma + calcularTotalLinha(linha, funcionario)
   }, 0)
 }

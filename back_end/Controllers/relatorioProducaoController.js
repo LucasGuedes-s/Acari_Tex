@@ -12,6 +12,7 @@
  */
 
 const relatorioService = require('../Services/relatorioProducaoService')
+const relatoriosPartesService = require('../Services/relatoriosPartesService')
 
 const DATA_REGEX = /^\d{4}-\d{2}-\d{2}$/
 const TIPOS_VALIDOS = ['diario', 'semanal', 'quinzenal', 'mensal', 'personalizado']
@@ -144,6 +145,51 @@ async function obterRelatorioDados(req, res) {
 }
 
 /**
+ * GET /relatorios/producao/partes
+ * Lista os relatórios separados disponíveis (grid da página de relatórios).
+ */
+async function listarPartes(req, res) {
+  try {
+    return res.status(200).json({ partes: relatoriosPartesService.listarPartes() })
+  } catch (error) {
+    return responderErro(error, res, 'listar relatórios de produção')
+  }
+}
+
+/**
+ * GET /relatorios/producao/partes/:parte
+ * Gera e retorna o PDF de um relatório separado (01..14).
+ */
+async function gerarParte(req, res) {
+  try {
+    const cnpj = req.user?.cnpj
+    if (!cnpj) {
+      return res.status(400).json({ message: 'Estabelecimento não identificado no token.' })
+    }
+
+    const validacao = validarParametros(req.query)
+    if (!validacao.ok) {
+      return res.status(validacao.status).json({ message: validacao.message })
+    }
+
+    const responsavelEmissao =
+      req.user?.nome || req.user?.name || req.user?.email || null
+
+    const resultado = await relatoriosPartesService.gerarParte(cnpj, req.params.parte, {
+      ...validacao.params,
+      responsavelEmissao,
+    })
+
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `inline; filename="${resultado.nomeArquivo}"`)
+    res.setHeader('Content-Length', resultado.pdf.length)
+    return res.status(200).send(resultado.pdf)
+  } catch (error) {
+    return responderErro(error, res, 'gerar relatório de produção (parte)')
+  }
+}
+
+/**
  * GET /relatorios/producao
  * Gera e retorna o PDF do relatório (mesmos números do JSON).
  */
@@ -183,6 +229,8 @@ async function gerarRelatorio(req, res) {
 module.exports = {
   obterRelatorioDados,
   gerarRelatorio,
+  listarPartes,
+  gerarParte,
   // Exportado para testes
   validarParametros,
 }

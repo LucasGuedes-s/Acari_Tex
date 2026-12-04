@@ -694,9 +694,18 @@ async function gerarRelatorioProducao(cnpj, params) {
   const totalDiasPeriodo = porDia.length || 1
   const mediaDiariaConcluida = round2(resumo.producaoConcluida / totalDiasPeriodo)
   const mediaDiariaApontada = round2(resumo.producaoRegistrada / totalDiasPeriodo)
+  // Média simples dos dias COM produção, sobre o percentual exato de cada dia
+  // (média de percentuais já arredondados distorce o valor do período).
   const mediaDiariaEficiencia =
     diasAtivos.length > 0
-      ? Math.round(diasAtivos.reduce((acc, d) => acc + d.eficienciaTempoAplicado, 0) / diasAtivos.length)
+      ? Math.round(
+          (diasAtivos.reduce(
+            (acc, d) => acc + (d.tempoTrabalhado > 0 ? (d.tempoReferencia / d.tempoTrabalhado) * 100 : 0),
+            0
+          ) /
+            diasAtivos.length) *
+            10
+        ) / 10
       : 0
 
   const melhorDia = diasAtivos.reduce(
@@ -731,6 +740,15 @@ async function gerarRelatorioProducao(cnpj, params) {
     eficienciaGeralTempoPadrao: resumo.eficienciaTempoPadrao,
     eficienciaGeralTempoReferencia: resumo.eficienciaTempoReferencia,
     eficienciaGeralTempoAplicado: resumo.eficienciaTempoAplicado,
+    // Mesmos totais e mesma fórmula, com a precisão de uma casa decimal
+    // usada na impressão (o JSON continua com o arredondamento inteiro).
+    eficienciasDecimais: montarEficienciasPorCriterio({
+      tempoPadrao: resumo.tempoFicha,
+      tempoReferencia: resumo.tempoReferenciaPuro,
+      tempoAplicado: resumo.tempoReferencia,
+      tempoTrabalhado: resumo.tempoTrabalhado,
+      casas: 1,
+    }),
     funcionariosAtivos,
     funcionariosComProducao: funcionarios.length,
     opsCount: ops.length,
@@ -1058,8 +1076,8 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
       },
       {
         titulo: 'EFICIÊNCIA GERAL (APLICADA)',
-        valor: fmtPct(dados.eficienciaGeral),
-        sub: `Padrão: ${fmtPct(dados.eficienciaGeralTempoPadrao)}  |  Ref.: ${fmtPct(dados.eficienciaGeralTempoReferencia)}`,
+        valor: fmtPct(dados.eficienciasDecimais.eficienciaGeral),
+        sub: `Padrão: ${fmtPct(dados.eficienciasDecimais.eficienciaTempoPadrao)}  |  Ref.: ${fmtPct(dados.eficienciasDecimais.eficienciaTempoReferencia)}`,
         cor: corEficiencia(dados.eficienciaGeral),
       },
       {
@@ -1140,19 +1158,19 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
       },
       {
         label: 'EFICIÊNCIA — TEMPO PADRÃO',
-        valor: fmtPct(dados.eficienciaGeralTempoPadrao),
+        valor: fmtPct(dados.eficienciasDecimais.eficienciaTempoPadrao),
         detalhe: `Tempo padrão gerado: ${fmtHorasCurto(dados.tempoFichaTotal)}`,
         cor: corEficiencia(dados.eficienciaGeralTempoPadrao),
       },
       {
         label: 'EFICIÊNCIA — TEMPO REFERÊNCIA',
-        valor: fmtPct(dados.eficienciaGeralTempoReferencia),
+        valor: fmtPct(dados.eficienciasDecimais.eficienciaTempoReferencia),
         detalhe: 'Somente lançamentos com referência válida',
         cor: corEficiencia(dados.eficienciaGeralTempoReferencia),
       },
       {
         label: 'EFICIÊNCIA GERAL (TEMPO APLICADO)',
-        valor: fmtPct(dados.eficienciaGeralTempoAplicado),
+        valor: fmtPct(dados.eficienciasDecimais.eficienciaTempoAplicado),
         detalhe: 'Menor tempo válido (Padrão × Ref.)',
         cor: corEficiencia(dados.eficienciaGeralTempoAplicado),
       },

@@ -533,10 +533,15 @@ function montarEficienciasPorCriterio({
   tempoReferencia = 0,
   tempoAplicado = 0,
   tempoTrabalhado = 0,
+  casas = 0,
 } = {}) {
-  const eficienciaTempoPadrao = calcularEficiencia({ producaoPonderada: tempoPadrao, tempoTrabalhado })
-  const eficienciaTempoReferencia = calcularEficiencia({ producaoPonderada: tempoReferencia, tempoTrabalhado })
-  const eficienciaTempoAplicado = calcularEficiencia({ producaoPonderada: tempoAplicado, tempoTrabalhado })
+  // `casas: 1` devolve a MESMA fórmula com a precisão de uma casa decimal
+  // (calcularEficienciaDecimal), usada na exibição das telas e dos relatórios
+  // impressos. O padrão 0 preserva o arredondamento inteiro do JSON.
+  const calcular = casas === 1 ? calcularEficienciaDecimal : calcularEficiencia
+  const eficienciaTempoPadrao = calcular({ producaoPonderada: tempoPadrao, tempoTrabalhado })
+  const eficienciaTempoReferencia = calcular({ producaoPonderada: tempoReferencia, tempoTrabalhado })
+  const eficienciaTempoAplicado = calcular({ producaoPonderada: tempoAplicado, tempoTrabalhado })
 
   return {
     eficienciaTempoPadrao,

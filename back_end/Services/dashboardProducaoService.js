@@ -18,8 +18,8 @@
  *   tempoReferencia  = Σ(qtd × Tempo de Referência INDIVIDUAL válido)
  *                      (sem referência cadastrada → não entra; nada é inventado)
  *   tempoUtilizado   = Σ(qtd × SAM), com SAM = MENOR entre Ficha e Referência
- *                      (mesma regra da tela). Só é exposto se a consolidação
- *                      oficial o fornecer.
+ *                      (mesma regra da tela). Vem de `porDia[].tempoReferencia`
+ *                      (tempo APLICADO) da consolidação oficial.
  *   tempoEfetivado   = jornada DO DIA × funcionários que apontaram no dia
  *                      (pessoas × tempo; nunca o tempo de uma pessoa só).
  *
@@ -322,7 +322,10 @@ async function obterEvolucaoProducao(cnpj, params) {
     const pecasApontadas = d ? d.producao : 0
     const tempoPadrao = round2(d ? d.tempoFicha : 0)
     const tempoReferencia = round2(d ? d.tempoReferenciaPuro : 0)
-    const tempoUtilizado = numeroOuNulo(d?.tempoUtilizado)
+    // TEMPO UTILIZADO = tempo APLICADO do dia (Σ qtd × SAM, o menor válido
+    // entre ficha e referência). A consolidação oficial expõe esse total em
+    // `porDia[].tempoReferencia`; `tempoReferencia` acima é a referência PURA.
+    const tempoUtilizado = numeroOuNulo(d?.tempoReferencia)
     const quantidadeComReferencia = d ? d.quantidadeComReferencia : 0
     const registros = d ? d.registros : 0
     const profissionais = d ? d.funcionarios : 0
@@ -365,7 +368,7 @@ async function obterEvolucaoProducao(cnpj, params) {
   const totalPecasApontadas = r.producaoRegistrada
   const tempoPadraoTotal = round2(r.tempoFicha)
   const tempoReferenciaTotal = round2(r.tempoReferenciaPuro)
-  const tempoUtilizadoTotal = numeroOuNulo(r.tempoUtilizado)
+  const tempoUtilizadoTotal = numeroOuNulo(r.tempoReferencia)
   const funcionariosDia = evolucao.reduce((soma, d) => soma + d.profissionais, 0)
   const tempoEfetivadoTotal = round2(
     evolucao.reduce((soma, d) => soma + d.tempoEfetivado, 0)

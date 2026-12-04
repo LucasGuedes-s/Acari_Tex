@@ -35,6 +35,11 @@ const relatorioController = require('../Controllers/relatorioProducaoController'
 const jwtMiddleware = require('../middlewares/auth')
 
 router.get('/relatorios/producao/dados', jwtMiddleware, relatorioController.obterRelatorioDados)
+
+// Relatórios separados (14 partes) — grid da página de relatórios
+router.get('/relatorios/producao/partes', jwtMiddleware, relatorioController.listarPartes)
+router.get('/relatorios/producao/partes/:parte', jwtMiddleware, relatorioController.gerarParte)
+
 router.get('/relatorios/producao', jwtMiddleware, relatorioController.gerarRelatorio)
 
 module.exports = router

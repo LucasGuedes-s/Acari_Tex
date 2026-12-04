@@ -73,7 +73,14 @@ const prismaStub = {
   producao: { findMany: async () => PRODUCOES },
   tempoReferencia: { findMany: async () => REFERENCIAS },
   metaDia: { findMany: async () => [] },
-  usuarios: { count: async () => 2 },
+  usuarios: {
+    // calcularRelatorio consulta a lista (findMany) para contar os ativos.
+    findMany: async () => [
+      { email: 'joao@x.com', nome: 'João', funcoes: [], permissoes: [] },
+      { email: 'maria@x.com', nome: 'Maria', funcoes: [], permissoes: [] },
+    ],
+    count: async () => 2,
+  },
   pecasOP: { findMany: async () => OPS },
 }
 
