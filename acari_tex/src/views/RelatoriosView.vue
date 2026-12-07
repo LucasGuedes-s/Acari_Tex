@@ -99,19 +99,19 @@ const ICONES = {
 
 // Fallback local (a lista oficial vem do back end).
 const PARTES_PADRAO = [
-  { id: 'periodo-resumo', numero: 1, titulo: 'Identificação do período e resumo executivo', descricao: 'Identificação do estabelecimento e do período, indicadores-síntese e bloco preparado para análise assistida por IA.' },
+  { id: 'periodo-resumo', numero: 1, titulo: 'Identificação do período e resumo executivo', descricao: 'Identificação do estabelecimento e do período, indicadores-síntese e leitura rápida.' },
   { id: 'indicadores-qualidade', numero: 2, titulo: 'Indicadores gerais e qualidade dos dados', descricao: 'Volume, tempos, equipe e checklist de qualidade da base (cobertura, descartes e duplicidades).' },
   { id: 'comparacao-eficiencias', numero: 3, titulo: 'Comparação das 3 eficiências', descricao: 'Tempo padrão, tempo referência e tempo aplicado (eficiência geral) com decomposição do cálculo.' },
-  { id: 'evolucao-diaria', numero: 4, titulo: 'Evolução diária da produção', descricao: 'Gráfico de barras da produção diária contra a meta, gráfico de linhas das eficiências e tabela diária.' },
+  { id: 'evolucao-diaria', numero: 4, titulo: 'Evolução diária da produção', descricao: 'Gráfico de barras da produção diária, gráfico de linhas das eficiências e tabela diária.' },
   { id: 'desempenho-profissionais', numero: 5, titulo: 'Desempenho individual dos profissionais', descricao: 'Ranking por eficiência geral, volume concluído e registrado e tempo trabalhado por profissional.' },
-  { id: 'analise-etapas', numero: 6, titulo: 'Análise por etapa de produção', descricao: 'Volume, tempos e eficiências por etapa, com identificação do gargalo do período.' },
-  { id: 'analise-ops', numero: 7, titulo: 'Análise das ordens de produção', descricao: 'Panorama das OPs movimentadas, percentual de conclusão e eficiência por ordem.' },
-  { id: 'metas-produtividade', numero: 8, titulo: 'Metas e produtividade', descricao: 'Cumprimento da meta, aderência diária e produtividade por profissional presente.' },
+  { id: 'analise-etapas', numero: 6, titulo: 'Análise por etapa de produção', descricao: 'Volume, tempos e eficiências por etapa, por profissional e por OP.' },
+  { id: 'analise-ops', numero: 7, titulo: 'Análise das ordens de produção', descricao: 'Panorama das OPs movimentadas, produção e eficiência por ordem.' },
+  { id: 'metas-produtividade', numero: 8, titulo: 'Metas e produtividade', descricao: 'Produtividade diária e peças concluídas por profissional presente.' },
   { id: 'diagnostico-gerencial', numero: 9, titulo: 'Diagnóstico gerencial', descricao: 'Achados classificados por severidade, OPs com entrega vencida e indicadores de atenção.' },
   { id: 'conclusao-executiva', numero: 10, titulo: 'Conclusão executiva', descricao: 'Síntese narrativa do período, recomendações e resumo dos números que sustentam a decisão.' },
   { id: 'tabela-etapas', numero: 11, titulo: 'Tabela completa por etapa', descricao: 'Todos os campos calculados por etapa: produção, tempos, profissionais e as três eficiências.' },
   { id: 'metodologia-validacao', numero: 12, titulo: 'Metodologia e validação dos totais', descricao: 'Regras oficiais de cálculo e reconciliação entre dias, OPs, etapas e profissionais.' },
-  { id: 'tabela-ops-status', numero: 13, titulo: 'Tabela completa das OPs e seus status', descricao: 'Todas as OPs com status, cliente, quantidade, datas e percentual de conclusão no período.' },
+  { id: 'tabela-ops-status', numero: 13, titulo: 'Tabela completa das OPs e seus status', descricao: 'Todas as OPs com status, quantidade, datas e percentual da meta no período.' },
   { id: 'tabela-funcionarios', numero: 14, titulo: 'Tabela dos funcionários', descricao: 'Quadro de funcionários com dados cadastrais, volume, tempo trabalhado e eficiências.' },
   { id: 'completo', numero: 15, titulo: 'Relatório completo — todas as partes', descricao: 'As 14 partes reunidas em um único PDF, com índice, cada parte em página própria e paginação contínua.' }
 ]

@@ -69,9 +69,14 @@ const STATUS_OP = {
 const rotuloStatus = status => STATUS_OP[status] || status || '—'
 
 // ══════════════════════════════════════════════════════════════════════════════
-// GANCHO DE IA (estrutura pronta — nenhuma chamada de modelo é feita hoje)
+// GANCHO DE IA — DESATIVADO (07/12/2026)
+// O bloco de "análise assistida por IA" saiu das partes 01 a 03: sem integração
+// real com um modelo, o texto era só promessa e não podia ser conferido contra
+// o relatório gerencial. O código fica preservado, comentado, para ser retomado
+// quando a integração existir.
 // ══════════════════════════════════════════════════════════════════════════════
 
+/*
 const IA = {
   habilitada: false,
   provedor: null,
@@ -82,11 +87,10 @@ const IA = {
   recomendacoes: [],
 }
 
-/**
  * Payload enxuto e estável para alimentar um modelo de linguagem no futuro.
  * Não é impresso cru no PDF; serve de contrato para a integração de IA.
- */
-function montarPayloadIA(ctx) {
+ *
+ * function montarPayloadIA(ctx) {
   const i = ctx.ind
 
   return {
@@ -133,6 +137,7 @@ function montarPayloadIA(ctx) {
     },
   }
 }
+*/
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONTEXTO (uma consulta por relatório, mesma base de cálculo)
@@ -330,11 +335,10 @@ async function montarContexto(cnpj, params) {
     etapaMaiorVolume,
     ind,
     emissao: new Date().toLocaleString('pt-BR', { timeZone: FUSO_SP }),
-    ia: { ...IA },
   }
 
   ctx.diagnosticos = montarDiagnosticos(ctx)
-  ctx.payloadIA = montarPayloadIA(ctx)
+  // ctx.payloadIA = montarPayloadIA(ctx) — IA desativada (ver GANCHO DE IA)
 
   return ctx
 }
@@ -406,27 +410,22 @@ function montarDiagnosticos(ctx) {
     )
   }
 
-  // 4. Metas
-  if (i.percentualMeta !== null) {
-    if (i.percentualMeta >= 100) {
-      push(
-        'positivo',
-        'Meta do período atingida',
-        `A produção concluída alcançou ${fmtPct(i.percentualMeta)} da meta (${fmtQtd(i.producaoConcluida)} de ${fmtQtd(i.metaTotal)} peças).`
-      )
-    } else if (i.percentualMeta >= 80) {
-      push(
-        'atencao',
-        'Meta do período quase atingida',
-        `A produção concluída alcançou ${fmtPct(i.percentualMeta)} da meta, faltando ${fmtQtd(Math.max(0, i.metaTotal - i.producaoConcluida))} peças para o previsto.`
-      )
-    } else {
-      push(
-        'critico',
-        'Meta do período não atingida',
-        `A produção concluída alcançou ${fmtPct(i.percentualMeta)} da meta. A diferença é de ${fmtQtd(Math.max(0, i.metaTotal - i.producaoConcluida))} peças.`
-      )
-    }
+  // 4. Metas — não há achado de desempenho: as metas diárias cadastradas não
+  // são comparáveis à produção (quatro dias entre 71 mil e 180 mil peças contra
+  // ~1.500 concluídas), então não existe planejado × realizado a apurar.
+  const metasDia = ctx.porDia.filter(d => d.meta > 0).map(d => d.meta)
+  if (metasDia.length) {
+    push(
+      'atencao',
+      'Metas do período não comparáveis à produção',
+      `As metas diárias cadastradas vão de ${fmtQtd(Math.min(...metasDia))} a ${fmtQtd(
+        Math.max(...metasDia)
+      )} peças por dia (somam ${fmtQtd(
+        i.metaTotal
+      )} no período), contra uma produção concluída de cerca de ${fmtDec(
+        i.mediaDiariaConcluida
+      )} peças por dia. Enquanto as metas não forem revisadas, não há comparação planejado × realizado.`
+    )
   } else {
     push(
       'atencao',
@@ -435,28 +434,12 @@ function montarDiagnosticos(ctx) {
     )
   }
 
-  // 5. Concentração de produção
-  const totalProducao = ctx.funcionarios.reduce((s, f) => s + f.producaoConcluida, 0)
-  const top = ctx.funcionarios[0]
-  if (top && totalProducao > 0) {
-    const participacao = round2((top.producaoConcluida / totalProducao) * 100)
-    if (participacao >= 40 && ctx.funcionarios.length > 1) {
-      push(
-        'atencao',
-        'Concentração de produção em um profissional',
-        `${top.nome} responde por ${fmtPct(participacao)} da produção concluída do período. A dependência de um único profissional é um risco operacional.`
-      )
-    }
-  }
-
-  // 6. Etapa gargalo
-  if (ctx.etapaGargalo && ctx.etapaGargalo.eficienciaTempoAplicado < LIMIAR_EFICIENCIA_ATENCAO) {
-    push(
-      'atencao',
-      'Etapa com eficiência crítica',
-      `A etapa "${ctx.etapaGargalo.descricao}" apresentou a menor eficiência do período (${fmtPct(ctx.etapaGargalo.eficienciaTempoAplicado)}) em ${fmtQtd(ctx.etapaGargalo.producaoRegistrada)} peças apontadas.`
-    )
-  }
+  // 5. Concentração de produção — removida: a concentração na etapa final é
+  // consequência de quem executa a última etapa, não dependência. O relatório
+  // gerencial registra que os demais não atuam na etapa final, "o que não
+  // indica baixa produção".
+  // 6. Etapa gargalo — removida: gargalo exige dados de fluxo, e a menor
+  // eficiência cai em etapa de amostra pequena (31 peças).
 
   // 7. Profissionais ativos sem apontamento
   if (i.profissionaisSemApontamento > 0) {
@@ -489,7 +472,7 @@ function montarDiagnosticos(ctx) {
     push(
       'critico',
       'Ordens de produção com entrega vencida',
-      `${opsAtrasadas.length} OP(s) movimentada(s) no período têm data de entrega anterior a hoje sem conclusão registrada: ${opsAtrasadas
+      `${opsAtrasadas.length} OP(s) movimentada(s) no período têm data de entrega anterior a hoje e produção do período abaixo da quantidade da ordem: ${opsAtrasadas
         .slice(0, 6)
         .map(o => `OP ${o.idOp}`)
         .join(', ')}${opsAtrasadas.length > 6 ? '…' : ''}.`
@@ -541,7 +524,7 @@ function tituloDia(d) {
   return `${fmtDataCurta(d.data)} ${rotuloDiaSemana(d.data)}`
 }
 
-function blocoIA(r, ctx, { compacto = false } = {}) {
+/* function blocoIA(r, ctx, { compacto = false } = {}) {
   if (ctx.ia.resumoExecutivo) {
     r.caixa({
       titulo: 'Análise assistida por IA',
@@ -565,6 +548,7 @@ function blocoIA(r, ctx, { compacto = false } = {}) {
     cor: CORES.acentoAzul,
   })
 }
+*/
 
 function tabelaQualidade(qualidade) {
   return qualidade.map(q => [
@@ -615,16 +599,6 @@ function montarQualidade(ctx) {
     i.coberturaReferencia >= 80 ? 'Bom' : i.coberturaReferencia >= 50 ? 'Atenção' : 'Crítico'
   )
   push(
-    'Dias com meta cadastrada',
-    `${i.diasComMeta} de ${ctx.porDia.length} dia(s) com apontamento`,
-    'Todos os dias',
-    ctx.porDia.length === 0
-      ? 'Atenção'
-      : i.diasComMeta === ctx.porDia.length
-        ? 'Bom'
-        : 'Atenção'
-  )
-  push(
     'Cobertura de dias do período',
     `${i.diasTrabalhados} de ${i.diasCorridos} dia(s) corridos`,
     'A partir de 60%',
@@ -664,7 +638,7 @@ function parte01(r, ctx) {
       {
         label: 'PRODUÇÃO CONCLUÍDA',
         valor: `${fmtQtd(i.producaoConcluida)} pçs`,
-        detalhe: i.metaTotal > 0 ? `${fmtPct(i.percentualMeta)} da meta de ${fmtQtd(i.metaTotal)}` : 'Sem meta no período',
+        detalhe: 'Etapa final das OPs',
         cor: CORES.primaria,
       },
       {
@@ -699,12 +673,6 @@ function parte01(r, ctx) {
         cor: CORES.texto,
       },
       {
-        label: 'META PREVISTA',
-        valor: i.metaTotal > 0 ? `${fmtQtd(i.metaTotal)} pçs` : 'Sem meta',
-        detalhe: i.percentualMeta !== null ? `${fmtPct(i.percentualMeta)} atingido` : 'Nenhuma meta vinculada',
-        cor: i.percentualMeta !== null ? corEficiencia(i.percentualMeta) : CORES.textoSuave,
-      },
-      {
         label: 'TEMPO TRABALHADO',
         valor: fmtHoras(i.tempoTrabalhado),
         detalhe: `${fmtMinutos(i.tempoTrabalhado)} em ${i.diasTrabalhados} dia(s)`,
@@ -734,18 +702,6 @@ function parte01(r, ctx) {
         detalhe: `Registradas: ${fmtDec(i.mediaDiariaRegistrada)} pçs/dia`,
         cor: CORES.primaria,
       },
-      {
-        label: 'EFICIÊNCIA MÉDIA DIÁRIA',
-        valor: fmtPct(i.mediaEficiencia),
-        detalhe: 'Média simples dos dias com produção',
-        cor: corEficiencia(i.mediaEficiencia),
-      },
-      {
-        label: 'ACOMPANHAMENTO DE METAS',
-        valor: `${i.diasMetaAtingida} / ${i.diasComMeta}`,
-        detalhe: 'Dias com meta atingida',
-        cor: i.diasMetaAtingida >= i.diasComMeta && i.diasComMeta > 0 ? CORES.alto : CORES.medio,
-      },
     ],
     { colunas: 3, altura: 44 }
   )
@@ -768,14 +724,7 @@ function parte01(r, ctx) {
       [
         { texto: 'Eficiência', negrito: true },
         fmtPct(i.eficienciaAplicada),
-        `critério aplicado (menor tempo válido entre padrão e referência), contra ${fmtPct(i.eficienciaPadrao)} no padrão e ${fmtPct(i.eficienciaReferencia)} na referência.`,
-      ],
-      [
-        { texto: 'Meta', negrito: true },
-        i.percentualMeta !== null ? fmtPct(i.percentualMeta) : 'Sem meta',
-        i.percentualMeta !== null
-          ? `${fmtQtd(i.diasMetaAtingida)} de ${fmtQtd(i.diasComMeta)} dias com meta cadastrada bateram o previsto.`
-          : 'Nenhuma meta diária vinculada às OPs do período.',
+        `critério aplicado, contra ${fmtPct(i.eficienciaPadrao)} no padrão e ${fmtPct(i.eficienciaReferencia)} na referência.`,
       ],
       [
         { texto: 'Equipe', negrito: true },
@@ -786,19 +735,9 @@ function parte01(r, ctx) {
     alturaLinha: 16,
   })
 
-  r.secao(2, 'Análise assistida por IA', 'Campo preparado para o resumo gerado por modelo de linguagem.')
-  blocoIA(r, ctx)
-
-  if (!ctx.ia.habilitada) {
-    r.caixa({
-      titulo: 'Contrato de dados para a IA',
-      texto:
-        'payloadIA = { periodo, estabelecimento, indicadores, diagnosticos, destaques }. ' +
-        'O objeto é montado junto com o relatório e entregue ao modelo; o retorno esperado é ' +
-        '{ resumoExecutivo, achados[], recomendacoes[] }. Nenhum indicador é recalculado pela IA.',
-      fundo: CORES.fundoCard,
-    })
-  }
+  // Seção 2 ("Análise assistida por IA") removida em 07/12/2026: não havia
+  // análise gerada, só a promessa dela, e nada ali podia ser conferido contra
+  // o relatório gerencial. O código está preservado no GANCHO DE IA (topo).
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -820,12 +759,11 @@ function parte02(r, ctx) {
     [
       { label: 'PRODUÇÃO CONCLUÍDA', valor: `${fmtQtd(i.producaoConcluida)} pçs`, detalhe: 'Etapa final das OPs', cor: CORES.primaria },
       { label: 'PRODUÇÃO REGISTRADA', valor: `${fmtQtd(i.producaoRegistrada)} pçs`, detalhe: 'Todas as etapas', cor: CORES.texto },
-      { label: 'META DO PERÍODO', valor: i.metaTotal > 0 ? `${fmtQtd(i.metaTotal)} pçs` : 'Sem meta', detalhe: i.percentualMeta !== null ? `${fmtPct(i.percentualMeta)} atingido` : '—', cor: CORES.texto },
       { label: 'TEMPO TRABALHADO', valor: fmtHoras(i.tempoTrabalhado), detalhe: fmtMinutos(i.tempoTrabalhado), cor: CORES.texto },
       { label: 'TEMPO APLICADO', valor: fmtHoras(i.tempoAplicado), detalhe: 'Base da eficiência geral', cor: CORES.primariaEscura },
       { label: 'EFICIÊNCIA APLICADA', valor: fmtPct(i.eficienciaAplicada), detalhe: 'Menor tempo válido', cor: corEficiencia(i.eficienciaAplicada) },
-      { label: 'TEMPO MÉDIO POR PEÇA', valor: `${fmtDec(i.tempoMedioPorPeca, 1)} min`, detalhe: 'Tempo trabalhado ÷ peças', cor: CORES.textoSecundario },
-      { label: 'TEMPO DE REFERÊNCIA MÉDIO', valor: `${fmtDec(i.tempoReferenciaMedio, 1)} min`, detalhe: 'Tempo aplicado ÷ peças', cor: CORES.textoSecundario },
+      { label: 'TEMPO MÉDIO POR OPERAÇÃO', valor: `${fmtDec(i.tempoMedioPorPeca, 2)} min`, detalhe: 'Tempo trabalhado ÷ operações', cor: CORES.textoSecundario },
+      { label: 'TEMPO APLICADO MÉDIO', valor: `${fmtDec(i.tempoReferenciaMedio, 2)} min`, detalhe: 'Tempo aplicado ÷ operações', cor: CORES.textoSecundario },
       { label: 'DIAS COM APONTAMENTO', valor: `${i.diasTrabalhados} / ${i.diasCorridos}`, detalhe: 'Dias ativos / dias corridos', cor: CORES.texto },
     ],
     { colunas: 3, altura: 44 }
@@ -898,6 +836,8 @@ function parte03(r, ctx) {
   const i = ctx.ind
   const gapRef = round2(i.eficienciaAplicada - i.eficienciaReferencia)
   const gapPadrao = round2(i.eficienciaAplicada - i.eficienciaPadrao)
+  // Nas células da tabela cabem só os minutos (as horas já estão nos cards).
+  const minCurto = valor => `${fmtQtd(Math.round(Number(valor) || 0))} min`
 
   cabecalhoParte(r, ctx, PARTES[2])
 
@@ -956,36 +896,28 @@ function parte03(r, ctx) {
     linhas: [
       [
         { texto: 'Tempo padrão', negrito: true },
-        { texto: fmtMinutos(i.tempoPadrao), align: 'right' },
-        { texto: fmtMinutos(i.tempoTrabalhado), align: 'right' },
+        { texto: minCurto(i.tempoPadrao), align: 'right' },
+        { texto: minCurto(i.tempoTrabalhado), align: 'right' },
         linhaEficiencia(i.eficienciaPadrao),
         { texto: `${gapPadrao > 0 ? '+' : ''}${fmtDec(gapPadrao)} p.p.`, align: 'right' },
-        'Σ quantidade × tempo padrão da etapa',
+        'quantidade × tempo padrão da etapa',
       ],
       [
         { texto: 'Tempo referência', negrito: true },
-        { texto: fmtMinutos(i.tempoReferenciaPuro), align: 'right' },
-        { texto: fmtMinutos(i.tempoTrabalhado), align: 'right' },
+        { texto: minCurto(i.tempoReferenciaPuro), align: 'right' },
+        { texto: minCurto(i.tempoTrabalhado), align: 'right' },
         linhaEficiencia(i.eficienciaReferencia),
         { texto: `${gapRef > 0 ? '+' : ''}${fmtDec(gapRef)} p.p.`, align: 'right' },
-        'Σ quantidade × referência válida (sem fallback)',
+        'referência válida (sem fallback)',
       ],
       [
         { texto: 'Tempo aplicado (geral)', negrito: true },
-        { texto: fmtMinutos(i.tempoAplicado), align: 'right' },
-        { texto: fmtMinutos(i.tempoTrabalhado), align: 'right' },
+        { texto: minCurto(i.tempoAplicado), align: 'right' },
+        { texto: minCurto(i.tempoTrabalhado), align: 'right' },
         linhaEficiencia(i.eficienciaAplicada),
         { texto: 'referência', align: 'right' },
-        'Menor tempo válido entre padrão e referência',
+        'Menor entre padrão e referência',
       ],
-    ],
-    totais: [
-      { texto: 'Consolidado' },
-      { texto: fmtMinutos(i.tempoTrabalhado), align: 'right' },
-      { texto: fmtMinutos(i.tempoTrabalhado), align: 'right' },
-      linhaEficiencia(i.eficienciaAplicada),
-      { texto: fmtPct(i.eficienciaAplicada), align: 'right' },
-      'Calculado por totais, nunca pela média de percentuais',
     ],
     alturaLinha: 17,
   })
@@ -1004,7 +936,7 @@ function parte03(r, ctx) {
     )
   } else {
     leituras.push(
-      `Tempo padrão e tempo aplicado estão próximos (diferença de ${fmtDec(Math.abs(gapPadrao))} p.p.), indicando cadastro coerente com a prática.`
+      `Tempo padrão e tempo aplicado diferem em ${fmtDec(Math.abs(gapPadrao))} p.p. no período.`
     )
   }
 
@@ -1020,7 +952,9 @@ function parte03(r, ctx) {
 
   if (Math.abs(gapRef) >= 5) {
     leituras.push(
-      `A diferença entre referência e aplicado é de ${fmtDec(gapRef)} p.p., explicada pelos lançamentos em que o tempo padrão é menor que o cronometrado.`
+      `A diferença entre referência e aplicado é de ${fmtDec(gapRef)} p.p.; ${fmtQtd(
+        Number((i.origensTempoUtilizado || {}).somente_padrao || 0)
+      )} lançamento(s) só têm tempo padrão e por isso não entram na referência.`
     )
   }
 
@@ -1029,7 +963,7 @@ function parte03(r, ctx) {
   r.caixa({
     titulo: 'Fórmula oficial',
     texto:
-      'Eficiência (%) = (Σ Peças × Tempo × 100) ÷ (Funcionários × Tempo Trabalhado) — aplicada a cada critério. ' +
+      'Eficiência (%) = (Soma de Peças × Tempo × 100) ÷ (Funcionários × Tempo Trabalhado) — aplicada a cada critério. ' +
       'No critério aplicado, Tempo = MENOR valor válido entre o tempo de referência do profissional (OP/etapa, depois etapa) e o tempo padrão da etapa. ' +
       'A eficiência geral é sempre calculada pelos totais do agrupamento, nunca pela média das percentagens.',
   })
@@ -1066,7 +1000,7 @@ function parte04(r, ctx) {
       {
         label: 'MÉDIAS DIÁRIAS',
         valor: `${fmtDec(i.mediaDiariaConcluida)} pçs/dia`,
-        detalhe: `Apontadas ${fmtDec(i.mediaDiariaRegistrada)} · Efic. ${fmtPct(i.mediaEficiencia)}`,
+        detalhe: `Apontadas ${fmtDec(i.mediaDiariaRegistrada)} pçs/dia`,
         cor: CORES.primaria,
         fundo: CORES.fundoVerdeCard,
       },
@@ -1076,15 +1010,15 @@ function parte04(r, ctx) {
 
   r.espaco(2)
 
-  r.secao(2, 'Produção diária', 'Peças concluídas na etapa final contra a meta prevista.')
+  // A meta diária cadastrada não é comparável à produção (há dias com meta de
+  // 116.913 e 180.120 peças contra ~1.500 concluídas), então o gráfico e a
+  // tabela mostram apenas a produção concluída.
+  r.secao(2, 'Produção diária', 'Peças concluídas na etapa final, dia a dia.')
 
   r.graficoBarras({
-    titulo: 'Produção diária — concluídas vs. meta (peças)',
-    categorias: dias.map(d => ({ label: fmtDataCurta(d.data), valores: [d.producaoConcluida, d.meta] })),
-    series: [
-      { label: 'Concluídas', cor: CORES.primaria },
-      { label: 'Meta', cor: '#94A3B8' },
-    ],
+    titulo: 'Produção diária — peças concluídas (etapa final)',
+    categorias: dias.map(d => ({ label: fmtDataCurta(d.data), valores: [d.producaoConcluida] })),
+    series: [{ label: 'Concluídas', cor: CORES.primaria }],
     altura: 160,
     sufixo: '',
     casasDecimais: 0,
@@ -1111,8 +1045,6 @@ function parte04(r, ctx) {
       { header: 'Data', width: 62 },
       { header: 'Dia', width: 34 },
       { header: 'Concluídas', width: 62, align: 'right' },
-      { header: 'Meta', width: 52, align: 'right' },
-      { header: 'Ating.', width: 48, align: 'right' },
       { header: 'Registradas', width: 64, align: 'right' },
       { header: 'Efic. padrão', width: 62, align: 'right' },
       { header: 'Efic. ref.', width: 58, align: 'right' },
@@ -1120,15 +1052,10 @@ function parte04(r, ctx) {
       { header: 'Trabalhado', width: 64, align: 'right' },
     ],
     linhas: ctx.porDia.map(d => {
-      const atingimento = d.meta > 0 ? round2((d.producaoConcluida / d.meta) * 100) : null
       return [
         fmtData(d.data),
         rotuloDiaSemana(d.data),
         { texto: fmtQtd(d.producaoConcluida), align: 'right', negrito: true },
-        { texto: d.meta > 0 ? fmtQtd(d.meta) : '—', align: 'right' },
-        atingimento !== null
-          ? { texto: fmtPct(atingimento), align: 'right', cor: corEficiencia(atingimento) }
-          : { texto: '—', align: 'right' },
         { texto: fmtQtd(d.producao), align: 'right' },
         { ...linhaEficiencia(d.eficienciaTempoPadrao), align: 'right' },
         { ...linhaEficiencia(d.eficienciaTempoReferencia), align: 'right' },
@@ -1140,8 +1067,6 @@ function parte04(r, ctx) {
       { texto: 'Total' },
       '',
       { texto: fmtQtd(i.producaoConcluida), align: 'right' },
-      { texto: i.metaTotal > 0 ? fmtQtd(i.metaTotal) : '—', align: 'right' },
-      { texto: i.percentualMeta !== null ? fmtPct(i.percentualMeta) : '—', align: 'right' },
       { texto: fmtQtd(i.producaoRegistrada), align: 'right' },
       { texto: fmtPct(i.eficienciaPadrao), align: 'right' },
       { texto: fmtPct(i.eficienciaReferencia), align: 'right' },
@@ -1239,16 +1164,12 @@ function parte05(r, ctx) {
   })
 
   if (funcionarios.length) {
-    const media = round2(
-      funcionarios.reduce((s, f) => s + f.producaoConcluida, 0) / funcionarios.length
-    )
-    const acimaMedia = funcionarios.filter(f => f.producaoConcluida > media)
+    r.secao(4, 'Leitura da equipe', 'Destaques e pontos de atenção.')
 
-    r.secao(4, 'Leitura da equipe', 'Concentração, destaques e pontos de atenção.')
-
+    // A média de peças concluídas por profissional não é usada: só quatro
+    // pessoas executam a etapa final, e quem não a executa aparece com zero
+    // sem que isso signifique baixa produção.
     r.bullets([
-      `Produção média por profissional com apontamento: ${fmtDec(media)} peças concluídas.`,
-      `${acimaMedia.length} profissional(is) acima da média do grupo.`,
       top[0]
         ? `Maior volume: ${top[0].nome} com ${fmtQtd(top[0].producaoConcluida)} peças concluídas e eficiência de ${fmtPct(top[0].eficienciaTempoAplicado)}.`
         : 'Sem apontamentos no período.',
@@ -1286,7 +1207,9 @@ function parte06(r, ctx) {
       {
         label: 'MENOR EFICIÊNCIA',
         valor: ctx.etapaGargalo ? fmtPct(ctx.etapaGargalo.eficienciaTempoAplicado) : '—',
-        detalhe: ctx.etapaGargalo ? ctx.etapaGargalo.descricao : '—',
+        detalhe: ctx.etapaGargalo
+          ? `${ctx.etapaGargalo.descricao} · ${fmtQtd(ctx.etapaGargalo.producaoRegistrada)} peças`
+          : '—',
         cor: ctx.etapaGargalo ? corEficiencia(ctx.etapaGargalo.eficienciaTempoAplicado) : CORES.textoSuave,
       },
     ],
@@ -1315,8 +1238,8 @@ function parte06(r, ctx) {
   r.tabela({
     colunas: [
       { header: 'Etapa', width: 170 },
-      { header: 'Tempo padrão', width: 66, align: 'right' },
-      { header: 'Tempo ref. médio', width: 74, align: 'right' },
+      { header: 'T. padrão', width: 66, align: 'right' },
+      { header: 'Ref. médio', width: 74, align: 'right' },
       { header: 'Produção', width: 62, align: 'right' },
       { header: 'Profis.', width: 40, align: 'right' },
       { header: 'OPs', width: 34, align: 'right' },
@@ -1333,7 +1256,9 @@ function parte06(r, ctx) {
       { texto: String(e.profissionais), align: 'right' },
       { texto: String(e.ops), align: 'right' },
       { ...linhaEficiencia(e.eficienciaTempoPadrao), align: 'right' },
-      { ...linhaEficiencia(e.eficienciaTempoReferencia), align: 'right' },
+      !(e.tempoReferenciaPuro > 0)
+        ? { texto: 's/ ref.', align: 'right', cor: CORES.textoSuave }
+        : { ...linhaEficiencia(e.eficienciaTempoReferencia), align: 'right' },
       { ...linhaEficiencia(e.eficienciaTempoAplicado), align: 'right' },
       { texto: String(e.registros), align: 'right' },
     ]),
@@ -1341,15 +1266,13 @@ function parte06(r, ctx) {
     nota: 'Tempo padrão e tempo de referência médio expressos em minutos por peça. Eficiências calculadas pelos totais da etapa.',
   })
 
-  r.secao(3, 'Leitura por etapa', 'Gargalos, variação de tempo e oportunidades.')
+  r.secao(3, 'Leitura por etapa', 'Variação de tempo e oportunidades de cadastro.')
 
   const leituras = []
 
-  if (ctx.etapaGargalo) {
-    leituras.push(
-      `Gargalo de eficiência: "${ctx.etapaGargalo.descricao}" com ${fmtPct(ctx.etapaGargalo.eficienciaTempoAplicado)} em ${fmtQtd(ctx.etapaGargalo.producaoRegistrada)} peças.`
-    )
-  }
+  // Gargalo não é afirmado: exige dados de fluxo (acúmulo entre etapas,
+  // paradas) que a base não tem, e a menor eficiência costuma cair em etapa de
+  // amostra pequena (31 peças). O indício verificável é o volume.
   if (ctx.etapaMaiorVolume) {
     leituras.push(
       `Maior volume: "${ctx.etapaMaiorVolume.descricao}" com ${fmtQtd(ctx.etapaMaiorVolume.producaoRegistrada)} peças registradas e eficiência de ${fmtPct(ctx.etapaMaiorVolume.eficienciaTempoAplicado)}.`
@@ -1367,7 +1290,9 @@ function parte06(r, ctx) {
   }
 
   leituras.push(
-    `${fmtQtd(ctx.ind.etapasSemTempoPadrao)} etapa(s) sem tempo padrão cadastrado — impacto direto na eficiência por padrão.`
+    ctx.ind.etapasSemTempoPadrao > 0
+      ? `${fmtQtd(ctx.ind.etapasSemTempoPadrao)} etapa(s) sem tempo padrão cadastrado — impacto direto na eficiência por padrão.`
+      : 'Todas as etapas movimentadas têm tempo padrão cadastrado.'
   )
 
   r.bullets(leituras)
@@ -1384,16 +1309,24 @@ function parte07(r, ctx) {
 
   cabecalhoParte(r, ctx, PARTES[6])
 
-  r.secao(1, 'Panorama das OPs', 'Ordens movimentadas no período e seu estágio de conclusão.')
+  // A situação da OP ("concluída"/"em andamento") não é afirmada: o percentual
+  // compara apenas a produção do período com a quantidade total da ordem, e o
+  // relatório gerencial declara não haver dado para julgar a situação de cada
+  // OP (sem previsão e sem peças concluídas por ordem).
+  r.secao(1, 'Panorama das OPs', 'Ordens movimentadas no período.')
 
   r.cards(
     [
       { label: 'OPs MOVIMENTADAS', valor: String(ops.length), detalhe: `${fmtQtd(i.producaoRegistrada)} peças registradas`, cor: CORES.primaria },
-      { label: 'CONCLUÍDAS', valor: String(i.opsConcluidas), detalhe: '100% da quantidade da OP', cor: CORES.alto },
-      { label: 'EM ANDAMENTO', valor: String(i.opsEmAndamento), detalhe: 'Com produção final no período', cor: CORES.medio },
-      { label: 'INICIADAS SEM CONCLUSÃO', valor: String(i.opsIniciadas), detalhe: 'Apenas etapas intermediárias', cor: CORES.baixo },
+      { label: 'PEÇAS CONCLUÍDAS', valor: fmtQtd(i.producaoConcluida), detalhe: 'Etapa final, no período', cor: CORES.texto },
+      {
+        label: 'OPs SEM DATA DE ENTREGA',
+        valor: String(ops.filter(o => !o.dataEntrega).length),
+        detalhe: 'Sem prazo para controle',
+        cor: ops.some(o => !o.dataEntrega) ? CORES.medio : CORES.alto,
+      },
     ],
-    { colunas: 4, altura: 44 }
+    { colunas: 3, altura: 44 }
   )
 
   r.espaco(2)
@@ -1415,24 +1348,21 @@ function parte07(r, ctx) {
     casasDecimais: 0,
   })
 
-  r.secao(3, 'Detalhamento por OP', 'Quantidade, conclusão, situação e eficiência de cada ordem.')
+  r.secao(3, 'Detalhamento por OP', 'Quantidade, produção e eficiência de cada ordem.')
 
   r.tabela({
     colunas: [
       { header: 'OP', width: 36 },
-      { header: 'Descrição', width: 150 },
-      { header: 'Cliente', width: 90 },
-      { header: 'Meta OP', width: 56, align: 'right' },
-      { header: 'Concluídas', width: 62, align: 'right' },
-      { header: 'Registradas', width: 64, align: 'right' },
-      { header: '% OP', width: 48, align: 'right' },
+      { header: 'Descrição', width: 190 },
+      { header: 'Meta OP', width: 60, align: 'right' },
+      { header: 'Concluídas', width: 66, align: 'right' },
+      { header: 'Registradas', width: 68, align: 'right' },
+      { header: '% da meta no período', width: 84, align: 'right' },
       { header: 'Efic. aplic.', width: 58, align: 'right' },
-      { header: 'Situação', width: 96 },
     ],
     linhas: ops.map(o => [
       String(o.idOp),
       String(o.descricao),
-      o.cliente || '—',
       { texto: fmtQtd(o.metaOrdem), align: 'right' },
       { texto: fmtQtd(o.producaoConcluida), align: 'right', negrito: true },
       { texto: fmtQtd(o.producaoRegistrada), align: 'right' },
@@ -1440,10 +1370,9 @@ function parte07(r, ctx) {
         ? { texto: fmtPct(o.percentualConclusao), align: 'right', cor: corEficiencia(o.percentualConclusao) }
         : { texto: '—', align: 'right' },
       { ...linhaEficiencia(o.eficienciaTempoAplicado), align: 'right' },
-      String(o.situacao),
     ]),
     alturaLinha: 14,
-    nota: 'A coluna "% OP" considera a produção concluída no período dividida pela quantidade total da ordem. OPs iniciadas antes do período podem aparecer com percentual inferior ao real acumulado.',
+    nota: 'A coluna "% da meta no período" compara a produção concluída no período com a quantidade total da ordem; OPs iniciadas antes do período podem aparecer com percentual inferior ao acumulado real.',
   })
 
   r.secao(4, 'Leitura das ordens', 'Prioridades de acompanhamento.')
@@ -1483,66 +1412,51 @@ function parte08(r, ctx) {
 
   cabecalhoParte(r, ctx, PARTES[7])
 
-  r.secao(1, 'Cumprimento de metas', 'Meta prevista, produção concluída e aderência diária.')
+  // As metas cadastradas no período não servem de comparação: são quatro dias
+  // com 116.913, 180.120, 71.424 e 111.200 peças — soma exata dos 479.657 do
+  // "total" — contra ~1.500 concluídas por dia. O relatório gerencial recusa a
+  // comparação pelo mesmo motivo.
+  r.secao(1, 'Produtividade do período', 'Volume concluído, dias com apontamento e eficiência.')
 
   r.cards(
     [
-      { label: 'META DO PERÍODO', valor: i.metaTotal > 0 ? `${fmtQtd(i.metaTotal)} pçs` : 'Sem meta', detalhe: `${i.diasComMeta} dia(s) com meta cadastrada`, cor: CORES.texto },
       { label: 'PRODUÇÃO CONCLUÍDA', valor: `${fmtQtd(i.producaoConcluida)} pçs`, detalhe: 'Etapa final das OPs', cor: CORES.primaria },
-      { label: '% DA META', valor: i.percentualMeta !== null ? fmtPct(i.percentualMeta) : '—', detalhe: i.percentualMeta !== null && i.percentualMeta >= 100 ? 'Meta atingida' : 'Abaixo da meta', cor: i.percentualMeta !== null ? corEficiencia(i.percentualMeta) : CORES.textoSuave },
-      { label: 'DIAS COM META BATIDA', valor: `${i.diasMetaAtingida} / ${i.diasComMeta}`, detalhe: 'Dias que atingiram o previsto', cor: i.diasMetaAtingida >= i.diasComMeta && i.diasComMeta > 0 ? CORES.alto : CORES.medio },
+      { label: 'MÉDIA DIÁRIA CONCLUÍDA', valor: `${fmtDec(i.mediaDiariaConcluida)} pçs`, detalhe: `${i.diasTrabalhados} dia(s) com apontamento`, cor: CORES.texto },
+      { label: 'PEÇAS REGISTRADAS', valor: `${fmtQtd(i.producaoRegistrada)} pçs`, detalhe: 'Todas as etapas', cor: CORES.texto },
+      { label: 'EFICIÊNCIA APLICADA', valor: fmtPct(i.eficienciaAplicada), detalhe: 'Menor tempo válido', cor: corEficiencia(i.eficienciaAplicada) },
     ],
     { colunas: 4, altura: 44 }
   )
 
   r.espaco(2)
 
-  r.secao(2, 'Produtividade diária', 'Meta prevista contra produção concluída em cada dia.')
+  r.secao(2, 'Produção diária', 'Peças concluídas em cada dia do período.')
 
   r.graficoBarras({
-    titulo: 'Meta vs. produção concluída por dia (peças)',
-    categorias: dias.map(d => ({ label: fmtDataCurta(d.data), valores: [d.producaoConcluida, d.meta] })),
-    series: [
-      { label: 'Concluídas', cor: CORES.primaria },
-      { label: 'Meta', cor: '#94A3B8' },
-    ],
+    titulo: 'Produção concluída por dia (peças)',
+    categorias: dias.map(d => ({ label: fmtDataCurta(d.data), valores: [d.producaoConcluida] })),
+    series: [{ label: 'Concluídas', cor: CORES.primaria }],
     altura: 165,
     sufixo: '',
     casasDecimais: 0,
   })
 
-  r.secao(3, 'Meta x realizado', 'Aderência diária e produtividade por profissional presente.')
+  r.secao(3, 'Produtividade diária', 'Peças concluídas por profissional presente em cada dia.')
 
   r.tabela({
     colunas: [
       { header: 'Data', width: 62 },
       { header: 'Dia', width: 34 },
-      { header: 'Meta', width: 54, align: 'right' },
       { header: 'Concluídas', width: 64, align: 'right' },
-      { header: 'Diferença', width: 60, align: 'right' },
-      { header: '% Meta', width: 54, align: 'right' },
       { header: 'Profis.', width: 44, align: 'right' },
       { header: 'Peças/profis.', width: 72, align: 'right' },
       { header: 'Efic. aplic.', width: 62, align: 'right' },
     ],
     linhas: dias.map(d => {
-      const atingimento = d.meta > 0 ? round2((d.producaoConcluida / d.meta) * 100) : null
-      const diferenca = d.meta > 0 ? d.producaoConcluida - d.meta : null
       return [
         fmtData(d.data),
         rotuloDiaSemana(d.data),
-        { texto: d.meta > 0 ? fmtQtd(d.meta) : '—', align: 'right' },
         { texto: fmtQtd(d.producaoConcluida), align: 'right', negrito: true },
-        diferenca !== null
-          ? {
-              texto: `${diferenca >= 0 ? '+' : ''}${fmtQtd(diferenca)}`,
-              align: 'right',
-              cor: diferenca >= 0 ? CORES.alto : CORES.baixo,
-            }
-          : { texto: '—', align: 'right' },
-        atingimento !== null
-          ? { texto: fmtPct(atingimento), align: 'right', cor: corEficiencia(atingimento) }
-          : { texto: 'Sem meta', align: 'right', cor: CORES.textoSuave },
         { texto: String(d.funcionarios), align: 'right' },
         {
           texto: d.funcionarios > 0 ? fmtDec(d.producaoConcluida / d.funcionarios) : '—',
@@ -1554,10 +1468,7 @@ function parte08(r, ctx) {
     totais: [
       { texto: 'Total' },
       '',
-      { texto: fmtQtd(i.metaTotal), align: 'right' },
       { texto: fmtQtd(i.producaoConcluida), align: 'right' },
-      { texto: `${i.producaoConcluida - i.metaTotal >= 0 ? '+' : ''}${fmtQtd(i.producaoConcluida - i.metaTotal)}`, align: 'right' },
-      { texto: i.percentualMeta !== null ? fmtPct(i.percentualMeta) : '—', align: 'right' },
       '',
       '',
       { texto: fmtPct(i.eficienciaAplicada), align: 'right' },
@@ -1565,24 +1476,20 @@ function parte08(r, ctx) {
     alturaLinha: 13,
   })
 
-  r.secao(4, 'Leitura de produtividade', 'Aderência, consistência e risco de meta.')
+  r.secao(4, 'Leitura de produtividade', 'Volume, dias com apontamento e eficiência.')
 
   const leituras = []
-  if (i.percentualMeta !== null) {
+  leituras.push(
+    `Média diária concluída de ${fmtDec(i.mediaDiariaConcluida)} peças em ${i.diasTrabalhados} dia(s) com apontamento.`
+  )
+  leituras.push(
+    `Produção registrada de ${fmtQtd(i.producaoRegistrada)} peças em todas as etapas, contra ${fmtQtd(i.producaoConcluida)} na etapa final.`
+  )
+  if (i.melhorDia) {
     leituras.push(
-      `A produção concluída representou ${fmtPct(i.percentualMeta)} da meta do período (${fmtQtd(i.producaoConcluida)} de ${fmtQtd(i.metaTotal)} peças).`
+      `Melhor dia em eficiência aplicada: ${fmtDataCurta(i.melhorDia.data)} com ${fmtPct(i.melhorDia.eficienciaTempoAplicado)}.`
     )
-    leituras.push(
-      `${i.diasMetaAtingida} de ${i.diasComMeta} dias com meta cadastrada atingiram o previsto.`
-    )
-  } else {
-    leituras.push('Nenhuma meta diária vinculada às OPs movimentadas no período.')
   }
-  leituras.push(`Média diária concluída de ${fmtDec(i.mediaDiariaConcluida)} peças em ${i.diasTrabalhados} dia(s) com apontamento.`)
-  leituras.push(`A produtividade média por profissional presente é de ${fmtDec(
-    ctx.porDia.reduce((s, d) => s + (d.funcionarios > 0 ? d.producaoConcluida / d.funcionarios : 0), 0) /
-      Math.max(1, ctx.porDia.filter(d => d.funcionarios > 0).length)
-  )} peças concluídas por dia.`)
 
   r.bullets(leituras)
 }
@@ -1644,16 +1551,14 @@ function parte09(r, ctx) {
     r.tabela({
       colunas: [
         { header: 'OP', width: 40 },
-        { header: 'Descrição', width: 210 },
-        { header: 'Cliente', width: 130 },
+        { header: 'Descrição', width: 190 },
         { header: 'Entrega', width: 80 },
         { header: 'Produzido', width: 70, align: 'right' },
-        { header: '% OP', width: 60, align: 'right' },
+        { header: '% da meta no período', width: 84, align: 'right' },
       ],
       linhas: opsAtrasadas.map(o => [
         String(o.idOp),
         String(o.descricao),
-        o.cliente || '—',
         fmtData(String(o.dataEntrega).slice(0, 10)),
         { texto: fmtQtd(o.producaoConcluida), align: 'right' },
         { texto: o.percentualConclusao !== null ? fmtPct(o.percentualConclusao) : '—', align: 'right', cor: CORES.baixo },
@@ -1674,7 +1579,6 @@ function parte09(r, ctx) {
     linhas: [
       ['Eficiência geral (aplicada)', { texto: fmtPct(i.eficienciaAplicada), align: 'right', cor: corEficiencia(i.eficienciaAplicada) }, '100% ou mais', i.eficienciaAplicada >= 100 ? 'Referência atingida' : i.eficienciaAplicada >= 75 ? 'Faixa de atenção' : 'Abaixo do mínimo'],
       ['Cobertura de tempo de referência', { texto: fmtPct(i.coberturaReferencia), align: 'right' }, '80% ou mais', i.coberturaReferencia >= 80 ? 'Base sólida' : 'Ampliar cronoanálise'],
-      ['Cumprimento de meta', { texto: i.percentualMeta !== null ? fmtPct(i.percentualMeta) : '—', align: 'right' }, '100% ou mais', i.percentualMeta !== null && i.percentualMeta >= 100 ? 'Meta atingida' : 'Revisar plano'],
       ['Profissionais sem apontamento', { texto: fmtQtd(i.profissionaisSemApontamento), align: 'right' }, 'Zero', i.profissionaisSemApontamento === 0 ? 'Equipe coberta' : 'Verificar causa'],
       ['Etapas sem tempo padrão', { texto: fmtQtd(i.etapasSemTempoPadrao), align: 'right' }, 'Zero', i.etapasSemTempoPadrao === 0 ? 'Cadastro completo' : 'Completar cadastro'],
       ['Duplicidades removidas', { texto: fmtQtd(i.duplicadosRemovidos), align: 'right' }, 'Zero', i.duplicadosRemovidos === 0 ? 'Consistente' : 'Auditar apontamentos'],
@@ -1704,7 +1608,7 @@ function parte10(r, ctx) {
 
   conclusao.push(
     i.metaTotal > 0
-      ? `A meta do período era de ${fmtQtd(i.metaTotal)} peças, com cumprimento de ${fmtPct(i.percentualMeta)} e ${i.diasMetaAtingida} de ${i.diasComMeta} dias dentro do previsto.`
+      ? 'As metas diárias cadastradas no período não são compatíveis com a produção registrada, então a análise fica por volume, tempo e eficiência.'
       : 'Não havia meta cadastrada para as OPs movimentadas, portanto o período é analisado apenas por volume e eficiência.'
   )
 
@@ -1720,7 +1624,7 @@ function parte10(r, ctx) {
     [
       { label: 'VOLUME CONCLUÍDO', valor: `${fmtQtd(i.producaoConcluida)} pçs`, detalhe: 'Etapa final das OPs', cor: CORES.primaria },
       { label: 'EFICIÊNCIA GERAL', valor: fmtPct(i.eficienciaAplicada), detalhe: 'Tempo aplicado', cor: corEficiencia(i.eficienciaAplicada) },
-      { label: 'CUMPRIMENTO DE META', valor: i.percentualMeta !== null ? fmtPct(i.percentualMeta) : '—', detalhe: i.metaTotal > 0 ? `${fmtQtd(i.metaTotal)} peças previstas` : 'Sem meta cadastrada', cor: i.percentualMeta !== null ? corEficiencia(i.percentualMeta) : CORES.textoSuave },
+      { label: 'PEÇAS REGISTRADAS', valor: fmtQtd(i.producaoRegistrada), detalhe: 'Todas as etapas', cor: CORES.texto },
       { label: 'PENDÊNCIAS CRÍTICAS', valor: String(criticos.length), detalhe: `${atencao.length} ponto(s) de atenção`, cor: criticos.length ? CORES.baixo : CORES.alto },
     ],
     { colunas: 4, altura: 44 }
@@ -1740,17 +1644,16 @@ function parte10(r, ctx) {
   }
   if (i.percentualMeta === null) {
     recomendacoes.push('Cadastrar metas diárias por OP para permitir acompanhamento de produtividade e aderência.')
-  } else if (i.percentualMeta < 100) {
-    recomendacoes.push(`Revisar o plano de produção: faltaram ${fmtQtd(Math.max(0, i.metaTotal - i.producaoConcluida))} peças para atingir a meta do período.`)
+  } else {
+    recomendacoes.push(
+      'Revisar o cadastro das metas diárias: os valores atuais não são compatíveis com a produção registrada e impedem a comparação planejado × realizado.'
+    )
   }
   if (i.etapasSemTempoPadrao > 0) {
     recomendacoes.push(`Completar o tempo padrão de ${i.etapasSemTempoPadrao} etapa(s) sem cadastro — sem ele, a eficiência por padrão fica subestimada.`)
   }
   if (i.profissionaisSemApontamento > 0) {
     recomendacoes.push(`Verificar ${i.profissionaisSemApontamento} profissional(is) ativo(s) sem apontamento no período (férias, afastamento ou falha de registro).`)
-  }
-  if (ctx.etapaGargalo && ctx.etapaGargalo.eficienciaTempoAplicado < LIMIAR_EFICIENCIA_ATENCAO) {
-    recomendacoes.push(`Tratar o gargalo da etapa "${ctx.etapaGargalo.descricao}" (${fmtPct(ctx.etapaGargalo.eficienciaTempoAplicado)} de eficiência).`)
   }
   if (!recomendacoes.length) {
     recomendacoes.push('Manter o padrão operacional do período: os principais indicadores estão dentro das referências.')
@@ -1769,7 +1672,6 @@ function parte10(r, ctx) {
     linhas: [
       ['Produção concluída', { texto: `${fmtQtd(i.producaoConcluida)} peças`, align: 'right', negrito: true }, 'Somente etapa final das OPs'],
       ['Produção registrada', { texto: `${fmtQtd(i.producaoRegistrada)} peças`, align: 'right' }, 'Todas as etapas'],
-      ['Meta do período', { texto: i.metaTotal > 0 ? `${fmtQtd(i.metaTotal)} peças` : 'Sem meta', align: 'right' }, i.percentualMeta !== null ? `${fmtPct(i.percentualMeta)} atingido` : '—'],
       ['Eficiência — tempo padrão', { texto: fmtPct(i.eficienciaPadrao), align: 'right', cor: corEficiencia(i.eficienciaPadrao) }, 'Cadastro de tempo padrão'],
       ['Eficiência — tempo referência', { texto: fmtPct(i.eficienciaReferencia), align: 'right', cor: corEficiencia(i.eficienciaReferencia) }, `Cobertura de ${fmtPct(i.coberturaReferencia)}`],
       ['Eficiência geral — tempo aplicado', { texto: fmtPct(i.eficienciaAplicada), align: 'right', cor: corEficiencia(i.eficienciaAplicada) }, 'Menor tempo válido'],
@@ -1779,7 +1681,7 @@ function parte10(r, ctx) {
     alturaLinha: 15,
   })
 
-  blocoIA(r, ctx, { compacto: true })
+  // O bloco de análise por IA foi desativado (ver GANCHO DE IA no topo).
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -1796,20 +1698,20 @@ function parte11(r, ctx) {
 
   r.tabela({
     colunas: [
-      { header: 'Etapa', width: 150 },
-      { header: 'T. padrão', width: 50, align: 'right' },
-      { header: 'T. ref. méd.', width: 54, align: 'right' },
-      { header: 'Registradas', width: 58, align: 'right' },
-      { header: 'Concluídas', width: 58, align: 'right' },
-      { header: 'Profis.', width: 38, align: 'right' },
+      { header: 'Etapa', width: 160 },
+      { header: 'Padrão', width: 46, align: 'right' },
+      { header: 'Ref.', width: 46, align: 'right' },
+      { header: 'Registr.', width: 56, align: 'right' },
+      { header: 'Concl.', width: 52, align: 'right' },
+      { header: 'Prof.', width: 36, align: 'right' },
       { header: 'OPs', width: 30, align: 'right' },
-      { header: 'Registros', width: 46, align: 'right' },
+      { header: 'Lança.', width: 46, align: 'right' },
       { header: 'T. ficha', width: 50, align: 'right' },
-      { header: 'T. aplicado', width: 54, align: 'right' },
-      { header: 'Trabalhado', width: 54, align: 'right' },
-      { header: 'Ef. padrão', width: 48, align: 'right' },
-      { header: 'Ef. ref.', width: 44, align: 'right' },
-      { header: 'Ef. aplic.', width: 48, align: 'right' },
+      { header: 'Aplic.', width: 48, align: 'right' },
+      { header: 'Trab.', width: 48, align: 'right' },
+      { header: 'Ef. pad.', width: 50, align: 'right' },
+      { header: 'Ef. ref.', width: 52, align: 'right' },
+      { header: 'Ef. apl.', width: 50, align: 'right' },
     ],
     linhas: etapas.map(e => [
       String(e.descricao),
@@ -1824,7 +1726,9 @@ function parte11(r, ctx) {
       { texto: fmtHoras(e.tempoReferencia), align: 'right' },
       { texto: fmtHoras(e.tempoTrabalhado), align: 'right' },
       { ...linhaEficiencia(e.eficienciaTempoPadrao), align: 'right' },
-      { ...linhaEficiencia(e.eficienciaTempoReferencia), align: 'right' },
+      !(e.tempoReferenciaPuro > 0)
+        ? { texto: 's/ ref.', align: 'right', cor: CORES.textoSuave }
+        : { ...linhaEficiencia(e.eficienciaTempoReferencia), align: 'right' },
       { ...linhaEficiencia(e.eficienciaTempoAplicado), align: 'right' },
     ]),
     totais: [
@@ -1877,7 +1781,6 @@ function parte12(r, ctx) {
   const i = ctx.ind
   const somaDiasConcluida = ctx.porDia.reduce((s, d) => s + d.producaoConcluida, 0)
   const somaDiasRegistrada = ctx.porDia.reduce((s, d) => s + d.producao, 0)
-  const somaDiasMeta = ctx.porDia.reduce((s, d) => s + d.meta, 0)
   const somaDiasTrabalhado = round2(ctx.porDia.reduce((s, d) => s + d.tempoTrabalhado, 0))
   const somaDiasAplicado = round2(ctx.porDia.reduce((s, d) => s + d.tempoReferencia, 0))
   const somaOpsConcluida = ctx.ops.reduce((s, o) => s + o.producaoConcluida, 0)
@@ -1899,7 +1802,6 @@ function parte12(r, ctx) {
     { origem: 'Produção registrada — soma das OPs', soma: somaOpsRegistrada, total: i.producaoRegistrada },
     { origem: 'Produção registrada — soma das etapas', soma: somaEtapasRegistrada, total: i.producaoRegistrada },
     { origem: 'Produção registrada — soma dos profissionais', soma: somaFuncRegistrada, total: i.producaoRegistrada },
-    { origem: 'Meta do período — soma dos dias', soma: somaDiasMeta, total: i.metaTotal },
     { origem: 'Tempo trabalhado — soma dos dias', soma: somaDiasTrabalhado, total: i.tempoTrabalhado },
     { origem: 'Tempo trabalhado — soma das etapas', soma: somaEtapasTrabalhado, total: i.tempoTrabalhado },
     { origem: 'Tempo trabalhado — soma dos profissionais', soma: somaFuncTrabalhado, total: i.tempoTrabalhado },
@@ -1914,7 +1816,7 @@ function parte12(r, ctx) {
   r.secao(1, 'Metodologia', 'Regras oficiais aplicadas na consolidação do período.')
 
   r.bullets([
-    'Eficiência (%) = (Σ Peças × Tempo × 100) ÷ (Funcionários × Tempo Trabalhado), calculada pelos totais do agrupamento — nunca pela média das percentagens.',
+    'Eficiência (%) = (Soma de Peças × Tempo × 100) ÷ (Funcionários × Tempo Trabalhado), calculada pelos totais do agrupamento — nunca pela média das percentagens.',
     'Tempo padrão: exclusivamente o tempo padrão cadastrado na etapa (quantidade × tempo padrão da etapa).',
     'Tempo referência: exclusivamente o tempo cronometrado válido do profissional (prioridade OP/etapa, depois etapa), sem fallback para o padrão.',
     'Tempo aplicado (eficiência geral): MENOR valor válido entre o tempo de referência e o tempo padrão de cada lançamento.',
@@ -2032,25 +1934,24 @@ function parte13(r, ctx) {
   r.tabela({
     colunas: [
       { header: 'OP', width: 34 },
-      { header: 'Descrição', width: 150 },
-      { header: 'Cliente', width: 86 },
+      { header: 'Descrição', width: 190 },
       { header: 'Qtd. OP', width: 54, align: 'right' },
-      { header: 'Status cadastrado', width: 80 },
+      { header: 'Status', width: 68 },
       { header: 'Produzido', width: 58, align: 'right' },
       { header: 'Registrado', width: 58, align: 'right' },
-      { header: '% OP', width: 46, align: 'right' },
-      { header: 'Pedido', width: 52 },
-      { header: 'Entrega', width: 52 },
+      { header: '% da meta', width: 84, align: 'right' },
+      { header: 'Pedido', width: 56 },
+      { header: 'Entrega', width: 56 },
     ],
     linhas: linhas.map(l => [
       String(l.op.id_da_op),
       String(l.op.descricao || '—'),
-      l.op.pedido_por || '—',
       { texto: fmtQtd(l.meta), align: 'right' },
       String(rotuloStatus(l.op.status)),
       { texto: fmtQtd(l.concluida), align: 'right', negrito: l.concluida > 0 },
       { texto: fmtQtd(l.registrada), align: 'right' },
-      l.percentual !== null
+      // Sem produção no período o percentual não diz nada: em branco, não 0,0%.
+      l.percentual !== null && (l.concluida > 0 || l.registrada > 0)
         ? { texto: fmtPct(l.percentual), align: 'right', cor: corEficiencia(l.percentual) }
         : { texto: '—', align: 'right' },
       l.op.data_do_pedido ? fmtData(String(l.op.data_do_pedido).slice(0, 10)) : '—',
@@ -2058,7 +1959,6 @@ function parte13(r, ctx) {
     ]),
     totais: [
       { texto: 'TOTAL' },
-      '',
       '',
       { texto: fmtQtd(linhas.reduce((s, l) => s + l.meta, 0)), align: 'right' },
       '',
@@ -2081,7 +1981,11 @@ function parte13(r, ctx) {
       { header: 'Movimentadas no período', width: 150, align: 'right' },
       { header: 'Produção concluída', width: 140, align: 'right' },
     ],
-    linhas: Object.keys(STATUS_OP)
+    // Agrupa pelos status que existem nos dados: o catálogo STATUS_OP não cobre
+    // todos (havia 58 OPs com status "Concluída" fora do resumo, e as quantidades
+    // não fechavam com o total de OPs cadastradas).
+    linhas: [...new Set(linhas.map(l => l.op.status))]
+      .sort((a, b) => String(rotuloStatus(a)).localeCompare(String(rotuloStatus(b))))
       .map(chave => {
         const qtd = linhas.filter(l => l.op.status === chave).length
         const mov = linhas.filter(l => l.op.status === chave && l.prod).length
@@ -2089,8 +1993,7 @@ function parte13(r, ctx) {
           .filter(l => l.op.status === chave)
           .reduce((s, l) => s + l.concluida, 0)
         return [rotuloStatus(chave), { texto: fmtQtd(qtd), align: 'right' }, { texto: fmtQtd(mov), align: 'right' }, { texto: fmtQtd(producao), align: 'right' }]
-      })
-      .filter(linha => Number(String(linha[1].texto).replace(/\./g, '')) > 0),
+      }),
     alturaLinha: 15,
   })
 }
@@ -2125,7 +2028,7 @@ function parte14(r, ctx) {
 
   cabecalhoParte(r, ctx, PARTES[13])
 
-  r.secao(1, 'Quadro de funcionários', 'Situação cadastral e participação na produção do período.')
+  r.secao(1, 'Quadro de funcionários', 'Cobertura e participação na produção do período.')
 
   r.cards(
     [
@@ -2143,18 +2046,17 @@ function parte14(r, ctx) {
 
   r.tabela({
     colunas: [
-      { header: 'Nome', width: 140 },
-      { header: 'E-mail', width: 150 },
-      { header: 'Funções', width: 95 },
-      { header: 'Situação', width: 62 },
-      { header: 'Dias', width: 30, align: 'right' },
-      { header: 'OPs', width: 28, align: 'right' },
-      { header: 'Concluídas', width: 56, align: 'right' },
-      { header: 'Registradas', width: 58, align: 'right' },
-      { header: 'Trabalhado', width: 54, align: 'right' },
-      { header: 'Ef. padrão', width: 46, align: 'right' },
-      { header: 'Ef. ref.', width: 42, align: 'right' },
-      { header: 'Ef. aplic.', width: 46, align: 'right' },
+      { header: 'Nome', width: 130 },
+      { header: 'E-mail', width: 145 },
+      { header: 'Funções', width: 90 },
+      { header: 'Dias', width: 34, align: 'right' },
+      { header: 'OPs', width: 30, align: 'right' },
+      { header: 'Concl.', width: 54, align: 'right' },
+      { header: 'Regist.', width: 54, align: 'right' },
+      { header: 'Trab.', width: 52, align: 'right' },
+      { header: 'Ef. pad.', width: 54, align: 'right' },
+      { header: 'Ef. ref.', width: 54, align: 'right' },
+      { header: 'Ef. apl.', width: 54, align: 'right' },
     ],
     linhas: linhas.map(l => {
       const p = l.prod
@@ -2162,19 +2064,22 @@ function parte14(r, ctx) {
         String(l.usuario.nome || '—'),
         String(l.usuario.email || '—'),
         String(l.usuario.funcoes || '—'),
-        String(l.usuario.status || '—'),
         { texto: p ? String(p.diasTrabalhados) : '0', align: 'right' },
         { texto: p ? String(p.opsTrabalhadas) : '0', align: 'right' },
         { texto: p ? fmtQtd(p.producaoConcluida) : '0', align: 'right', negrito: !!p },
         { texto: p ? fmtQtd(p.producaoRegistrada) : '0', align: 'right' },
         { texto: p ? fmtHoras(p.tempoTrabalhado) : '—', align: 'right' },
         p ? { ...linhaEficiencia(p.eficienciaTempoPadrao), align: 'right' } : { texto: '—', align: 'right' },
-        p ? { ...linhaEficiencia(p.eficienciaTempoReferencia), align: 'right' } : { texto: '—', align: 'right' },
+        p
+          ? p.tempoReferenciaPuro > 0
+            ? { ...linhaEficiencia(p.eficienciaTempoReferencia), align: 'right' }
+            : { texto: 's/ ref.', align: 'right', cor: CORES.textoSuave }
+          : { texto: '—', align: 'right' },
         p ? { ...linhaEficiencia(p.eficienciaTempoAplicado), align: 'right' } : { texto: '—', align: 'right' },
       ]
     }),
     alturaLinha: 13,
-    nota: 'A coluna Situação é o status cadastral do usuário. Profissionais com apontamento e sem cadastro ativo aparecem ao final da lista para não distorcer os totais.',
+    nota: 'Profissionais com apontamento e sem cadastro ativo aparecem ao final da lista para não distorcer os totais.',
   })
 
   r.secao(3, 'Observações da equipe', 'Cobertura e distribuição.')
@@ -2236,10 +2141,7 @@ function parte15(r, ctx) {
       {
         label: 'PRODUÇÃO CONCLUÍDA',
         valor: `${fmtQtd(i.producaoConcluida)} pçs`,
-        detalhe:
-          i.metaTotal > 0
-            ? `${fmtPct(i.percentualMeta)} da meta de ${fmtQtd(i.metaTotal)}`
-            : 'Sem meta no período',
+        detalhe: 'Etapa final das OPs',
         cor: CORES.primaria,
       },
       {
@@ -2307,7 +2209,7 @@ const PARTES = [
     titulo: 'Identificação do período e resumo executivo',
     tituloCurto: 'Período e resumo executivo',
     descricao:
-      'Identificação do estabelecimento e do período, indicadores-síntese, leitura rápida e bloco preparado para análise assistida por IA.',
+      'Identificação do estabelecimento e do período, indicadores-síntese e leitura rápida.',
     arquivo: 'Identificacao-e-Resumo-Executivo',
     construir: parte01,
   },
@@ -2337,7 +2239,7 @@ const PARTES = [
     titulo: 'Evolução diária da produção',
     tituloCurto: 'Evolução diária da produção',
     descricao:
-      'Gráfico de barras da produção diária contra a meta, gráfico de linhas das três eficiências e tabela diária completa.',
+      'Gráfico de barras da produção diária, gráfico de linhas das três eficiências e tabela diária completa.',
     arquivo: 'Evolucao-Diaria',
     construir: parte04,
   },
@@ -2357,7 +2259,7 @@ const PARTES = [
     titulo: 'Análise por etapa de produção',
     tituloCurto: 'Análise por etapa',
     descricao:
-      'Volume, tempos e eficiências por etapa, com identificação do gargalo e das etapas com referência variável.',
+      'Volume, tempos e eficiências por etapa, por profissional e por OP.',
     arquivo: 'Analise-por-Etapa',
     construir: parte06,
   },
@@ -2367,7 +2269,7 @@ const PARTES = [
     titulo: 'Análise das ordens de produção',
     tituloCurto: 'Análise das OPs',
     descricao:
-      'Panorama das OPs movimentadas, percentual de conclusão, situação e eficiência por ordem de produção.',
+      'Panorama das OPs movimentadas, produção e eficiência por ordem de produção.',
     arquivo: 'Analise-das-OPs',
     construir: parte07,
   },
@@ -2377,7 +2279,7 @@ const PARTES = [
     titulo: 'Metas e produtividade',
     tituloCurto: 'Metas e produtividade',
     descricao:
-      'Cumprimento da meta do período, aderência diária, produtividade por profissional presente e leitura de risco.',
+      'Produtividade diária, peças concluídas por profissional presente e eficiência do período.',
     arquivo: 'Metas-e-Produtividade',
     construir: parte08,
   },
@@ -2427,7 +2329,7 @@ const PARTES = [
     titulo: 'Tabela completa das OPs e seus status',
     tituloCurto: 'Tabela das OPs e status',
     descricao:
-      'Todas as OPs cadastradas com status, cliente, quantidade, datas, produção do período e percentual de conclusão.',
+      'Todas as OPs cadastradas com status, quantidade, datas, produção do período e percentual da meta.',
     arquivo: 'Tabela-de-OPs-e-Status',
     construir: parte13,
   },
@@ -2518,6 +2420,6 @@ module.exports = {
   montarContexto,
   gerarParte,
   montarDiagnosticos,
-  montarPayloadIA,
+  // montarPayloadIA, — IA desativada (ver GANCHO DE IA)
   montarQualidade,
 }
