@@ -197,7 +197,7 @@
                       <option v-if="funcionarioEdicao.status !== 'ativo' && funcionarioEdicao.status !== 'inativo'"
                         :value="funcionarioEdicao.status ?? ''" disabled>Sem status definido</option>
                       <option value="ativo">Ativo</option>
-                      <option value="inativo">Inativo</option>
+                      <option value="inativo">Demitir</option>
                     </select>
                   </div>
 
@@ -407,6 +407,8 @@ export default {
       const emailsSet = this.selectedEquipeEmails // Set com emails em lowercase
 
       return this.funcionarios.filter(f => {
+        if (f.status !== 'ativo') return false
+
         const nome = (f.nome || '').toLowerCase()
         const email = (f.email || '').toLowerCase().trim()
 
@@ -702,7 +704,6 @@ export default {
         console.time('Carregando funcionários...')
 
         const { data } = await api.get('/Funcionarios', {
-          params: { status: 'todos' },
           headers: { Authorization: this.store.pegar_token }
         })
         console.timeEnd('Carregando funcionários...')
