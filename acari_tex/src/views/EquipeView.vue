@@ -45,7 +45,11 @@
         </div>
       </div>
 
-      <div class="container_profissional" v-for="funcionario in filteredProfissional" :key="funcionario.id">
+      <p v-if="!loading && !filteredProfissional.length" class="text-center">
+        Nenhum profissional encontrado.
+      </p>
+
+      <div class="container_profissional" v-for="funcionario in filteredProfissional" :key="funcionario.email">
         <div class="card-content">
           <div class="imagem-funcionario">
             <img :src="funcionario.foto || '/default-avatar.png'" alt="Foto do funcionário" />
@@ -54,6 +58,7 @@
             <div class="funcionario">Nome: {{ funcionario.nome }}</div>
             <div class="funcionario">Funções: {{ funcionario.funcoes }}</div>
             <div class="funcionario">Notas: {{ funcionario.notas }}</div>
+            <div class="funcionario">Status: {{ rotuloStatus(funcionario.status) }}</div>
           </div>
         </div>
 
@@ -180,6 +185,12 @@
                   </div>
 
                   <div class="campo-grupo campo-full">
+                    <p class="mb-0" aria-live="polite">
+                      <strong>Status:</strong> {{ rotuloStatus(funcionarioEdicao.status) }}
+                    </p>
+                  </div>
+
+                  <div class="campo-grupo campo-full">
                     <label for="edit-notas">Notas</label>
                     <textarea
                       id="edit-notas"
@@ -194,10 +205,15 @@
             </div>
 
             <div class="modal-edicao-footer">
-              <button class="btn-cancel" @click="fecharModalEditar" :disabled="salvandoEdicao">
+              <button type="button" class="btn me-auto"
+                :class="funcionarioEdicao.status === 'ativo' ? 'btn-outline-danger' : 'btn-outline-success'"
+                :disabled="salvandoEdicao || alterandoStatus" @click="alternarStatusFuncionario">
+                {{ alterandoStatus ? 'Atualizando status...' : funcionarioEdicao.status === 'ativo' ? 'Desativar' : 'Ativar' }}
+              </button>
+              <button class="btn-cancel" @click="fecharModalEditar" :disabled="salvandoEdicao || alterandoStatus">
                 Cancelar
               </button>
-              <button class="btn-save" @click="editarFuncionario" :disabled="salvandoEdicao">
+              <button class="btn-save" @click="editarFuncionario" :disabled="salvandoEdicao || alterandoStatus">
                 <span v-if="salvandoEdicao" class="spinner-border spinner-border-sm me-2"></span>
                 {{ salvandoEdicao ? 'Salvando...' : 'Salvar Alterações' }}
               </button>
@@ -324,12 +340,14 @@ export default {
     return {
       showModalEditar: false,
       salvandoEdicao: false,
+      alterandoStatus: false,
       arquivoFotoEdicao: null,
       previewFotoEdicao: null,
       funcionarioEdicao: {
         id: null,
         nome: "",
         email: "",
+        status: 'ativo',
         idade: "",
         cpf: "",
         identidade: "",
@@ -406,6 +424,12 @@ export default {
     }
   },
   methods: {
+    rotuloStatus(status) {
+      if (status === 'ativo') return 'Ativo'
+      if (status === 'inativo') return 'Inativo'
+      return 'Sem status definido'
+    },
+
     iniciais(nome) {
       if (!nome) return '?';
       const partes = nome.trim().split(/\s+/);
@@ -419,6 +443,7 @@ export default {
         id: funcionario.id,
         nome: funcionario.nome,
         email: funcionario.email,
+        status: funcionario.status,
         idade: funcionario.idade,
         cpf: funcionario.cpf,
         identidade: funcionario.identidade,
@@ -435,7 +460,7 @@ export default {
     },
 
     fecharModalEditar() {
-      if (this.salvandoEdicao) return
+      if (this.salvandoEdicao || this.alterandoStatus) return
       this.showModalEditar = false
       this.arquivoFotoEdicao = null
       this.previewFotoEdicao = null
@@ -474,6 +499,29 @@ export default {
         console.error('Erro ao enviar imagem:', error)
         Swal.fire('Erro', 'Não foi possível enviar a imagem.', 'error')
         return null
+      }
+    },
+
+    async alternarStatusFuncionario() {
+      if (this.alterandoStatus || this.salvandoEdicao) return
+
+      const { email, status } = this.funcionarioEdicao
+      const novoStatus = status === 'ativo' ? 'inativo' : 'ativo'
+      this.alterandoStatus = true
+
+      try {
+        const { data } = await api.patch(
+          `/funcionario/${encodeURIComponent(email)}/status`,
+          { status: novoStatus },
+          { headers: { Authorization: this.store.pegar_token } }
+        )
+        this.funcionarioEdicao.status = data.funcionario.status
+        const funcionario = this.funcionarios.find(item => item.email === email)
+        if (funcionario) funcionario.status = data.funcionario.status
+      } catch (err) {
+        console.error('Erro ao alterar status do profissional', err)
+      } finally {
+        this.alterandoStatus = false
       }
     },
 
@@ -638,11 +686,13 @@ export default {
     },
 
     async getFuncionarios() {
-      if (!(await this.validarToken())) return
+      this.loading = true
       try {
+        if (!(await this.validarToken())) return
         console.time('Carregando funcionários...')
 
         const { data } = await api.get('/Funcionarios', {
+          params: { status: 'todos' },
           headers: { Authorization: this.store.pegar_token }
         })
         console.timeEnd('Carregando funcionários...')
@@ -652,7 +702,6 @@ export default {
           email: u.email ? String(u.email).toLowerCase().trim() : '',
           ultimaProducao: u.producao_funcionario?.[0] || null
         }))
-        this.loading = false
       } catch (err) {
         console.error(err)
         Swal.fire('Erro', 'Erro ao carregar funcionários.', 'error')
@@ -1565,6 +1614,8 @@ select {
 
 .modal-edicao-footer {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 24px;

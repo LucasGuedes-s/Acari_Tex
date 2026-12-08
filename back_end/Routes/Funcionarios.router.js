@@ -11,6 +11,7 @@ router.get('/equipes', [jwtMiddleware, permissao.getProfissionais], ControllerFu
 router.get('/tempo/referencia/:email', [jwtMiddleware], ControllerFuncionarios.getTempodeReferencia)
  
 router.put('/funcionario/:email', [jwtMiddleware, permissao.postProfissionais], ControllerFuncionarios.putEquipe);
+router.patch('/funcionario/:email/status', [jwtMiddleware, permissao.postProfissionais], ControllerFuncionarios.patchStatusFuncionario);
 
 router.post('/registrar/tempo', [jwtMiddleware], ControllerFuncionarios.tempoDeProducao)
 router.post('/adicionar/funcionario', [jwtMiddleware, permissao.postProfissionais],  ControllerFuncionarios.postEquipe);

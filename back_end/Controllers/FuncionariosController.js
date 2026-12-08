@@ -2,7 +2,11 @@ const Funcionarios = require('../Services/Funcionarios.services')
 
 async function getEquipe(req, res, next){
     try {
-        const funcionarios = await Funcionarios.getFuncionarios(req.user);
+        const { status = 'ativo' } = req.query;
+        if (status !== 'ativo' && status !== 'inativo' && status !== 'todos') {
+            return res.status(400).json({ message: 'Status inválido.' });
+        }
+        const funcionarios = await Funcionarios.getFuncionarios(req.user, status);
         res.status(200).json({funcionarios:funcionarios});
     } catch (err) {
         console.error(`Erro ao obter funcionários.`, err.message);
@@ -41,6 +45,22 @@ async function putEquipe(req, res, next) {
         });
     } catch (err) {
         console.error(`Erro ao atualizar o funcionário no banco de dados.`, err.message);
+        next(err);
+    }
+}
+async function patchStatusFuncionario(req, res, next) {
+    const status = req.body?.status;
+    if (status !== 'ativo' && status !== 'inativo') {
+        return res.status(400).json({ message: 'Status inválido.' });
+    }
+
+    try {
+        const funcionario = await Funcionarios.atualizarStatusFuncionario(req.params.email, req.user.cnpj, status);
+        return res.json({ funcionario });
+    } catch (err) {
+        if (err.code === 'P2025') {
+            return res.status(404).json({ message: 'Funcionário não encontrado neste estabelecimento.' });
+        }
         next(err);
     }
 }
@@ -137,5 +157,6 @@ module.exports = {
     moverFuncionario,
     tempoDeProducao,
     getTempodeReferencia,
-    putEquipe
+    putEquipe,
+    patchStatusFuncionario
 }

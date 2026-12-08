@@ -10,12 +10,13 @@ function formatarCNPJ(cnpj) {
     "$1.$2.$3/$4-$5"
   );
 }
-async function getFuncionarios(cnpj) {
-  const funcionarios = await prisma.usuarios.findMany({
+async function getFuncionarios({ cnpj }, status = 'ativo') {
+  return prisma.usuarios.findMany({
     where: {
-      estabelecimentoCnpj: cnpj.cnpj,
-      status: 'ativo',
+      estabelecimentoCnpj: cnpj,
+      ...(status === 'todos' ? {} : { status }),
     },
+    omit: { senha: true },
     include: {
       producao_funcionario: {
         orderBy: {
@@ -31,11 +32,14 @@ async function getFuncionarios(cnpj) {
       tempo_referencia: true
     },
   });
-  
-  if (!funcionarios.length) {
-    throw new Error('Nenhum funcionário encontrado para este estabelecimento.');
-  }
-  return funcionarios;
+}
+
+async function atualizarStatusFuncionario(email, cnpj, status) {
+  return prisma.usuarios.update({
+    where: { email, estabelecimentoCnpj: cnpj },
+    data: { status },
+    select: { email: true, status: true },
+  });
 }
 async function getFuncionario(email) {
   const inicioHoje = new Date();
@@ -550,6 +554,7 @@ async function getTempodeReferencia(id_funcionario, req) {
 
 module.exports = {
   getFuncionarios,
+  atualizarStatusFuncionario,
   getFuncionario,
   postFuncionario,
   getProducaoFuncionario,
