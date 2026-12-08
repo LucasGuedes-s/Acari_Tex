@@ -185,9 +185,20 @@
                   </div>
 
                   <div class="campo-grupo campo-full">
-                    <p class="mb-0" aria-live="polite">
-                      <strong>Status:</strong> {{ rotuloStatus(funcionarioEdicao.status) }}
-                    </p>
+                    <label for="edit-status">Status</label>
+                    <select
+                      id="edit-status"
+                      class="form-select"
+                      :value="funcionarioEdicao.status ?? ''"
+                      :disabled="salvandoEdicao || alterandoStatus"
+                      :aria-busy="alterandoStatus"
+                      @change="alterarStatusFuncionario"
+                    >
+                      <option v-if="funcionarioEdicao.status !== 'ativo' && funcionarioEdicao.status !== 'inativo'"
+                        :value="funcionarioEdicao.status ?? ''" disabled>Sem status definido</option>
+                      <option value="ativo">Ativo</option>
+                      <option value="inativo">Inativo</option>
+                    </select>
                   </div>
 
                   <div class="campo-grupo campo-full">
@@ -205,11 +216,6 @@
             </div>
 
             <div class="modal-edicao-footer">
-              <button type="button" class="btn me-auto"
-                :class="funcionarioEdicao.status === 'ativo' ? 'btn-outline-danger' : 'btn-outline-success'"
-                :disabled="salvandoEdicao || alterandoStatus" @click="alternarStatusFuncionario">
-                {{ alterandoStatus ? 'Atualizando status...' : funcionarioEdicao.status === 'ativo' ? 'Desativar' : 'Ativar' }}
-              </button>
               <button class="btn-cancel" @click="fecharModalEditar" :disabled="salvandoEdicao || alterandoStatus">
                 Cancelar
               </button>
@@ -502,11 +508,14 @@ export default {
       }
     },
 
-    async alternarStatusFuncionario() {
+    async alterarStatusFuncionario(evento) {
       if (this.alterandoStatus || this.salvandoEdicao) return
 
       const { email, status } = this.funcionarioEdicao
-      const novoStatus = status === 'ativo' ? 'inativo' : 'ativo'
+      const seletor = evento.currentTarget
+      const novoStatus = seletor.value
+      if (novoStatus === status) return
+
       this.alterandoStatus = true
 
       try {
@@ -519,6 +528,7 @@ export default {
         const funcionario = this.funcionarios.find(item => item.email === email)
         if (funcionario) funcionario.status = data.funcionario.status
       } catch (err) {
+        seletor.value = status ?? ''
         console.error('Erro ao alterar status do profissional', err)
       } finally {
         this.alterandoStatus = false
