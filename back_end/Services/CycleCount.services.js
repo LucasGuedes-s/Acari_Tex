@@ -1,5 +1,10 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const { Prisma } = require('@prisma/client');
+const { formatInTimeZone } = require('date-fns-tz');
+const prisma = require('../config/prisma');
+const config = require('../config/app.config.js');
+
+const BRASIL_TZ = 'America/Sao_Paulo';
+const SENSOR_SOURCE = 'sensor-vibracao';
 
 function logCycleEvent(eventId, sessionId, message, level = 'info') {
   const timestamp = new Date().toISOString();
@@ -47,12 +52,89 @@ function getDataReferencia(date) {
   return brasil;
 }
 
+/**
+ * Hora local do Brasil a partir de um instante UTC.
+ * Usado pelos eventos da placa, que sempre enviam horários em UTC.
+ */
+function horaBrasil(dateUtc) {
+  return formatInTimeZone(dateUtc, BRASIL_TZ, 'HH:mm:ss');
+}
+
+/**
+ * Dia de referência (meia-noite local do Brasil) a partir de um instante UTC.
+ * Construído com componentes locais, igual ao restante do sistema.
+ */
+function dataReferenciaBrasil(dateUtc) {
+  const [ano, mes, dia] = formatInTimeZone(dateUtc, BRASIL_TZ, 'yyyy-MM-dd').split('-').map(Number);
+  return new Date(ano, mes - 1, dia);
+}
+
 function normalizarTexto(texto) {
   return String(texto || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase();
+}
+
+function fail(message, statusCode, code) {
+  return Object.assign(new Error(message), { statusCode, code });
+}
+
+function isUniqueViolation(err) {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
+}
+
+/**
+ * Executa uma transação curta e repete quando o MySQL recusa o INSERT.
+ *
+ * Em rajada (várias peças terminando no mesmo segundo), dois INSERTs na
+ * Producao disputam o mesmo índice unique: o MySQL devolve deadlock (P2034)
+ * ou violação de unique (P2002). Como a transação inteira é desfeita, repetir
+ * é seguro e não duplica produção. A repetição acontece FORA da transação,
+ * com um segundo de deslocamento, para não prender locks.
+ *
+ * `fn(tx, { offset })` recebe o deslocamento em segundos para o horário.
+ */
+async function executarTransacao(fn, { maxAttempts = 40 } = {}) {
+  let offset = 0;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await prisma.$transaction((tx) => fn(tx, { offset }), { maxWait: 20000, timeout: 20000 });
+    } catch (err) {
+      const code = err instanceof Prisma.PrismaClientKnownRequestError ? err.code : null;
+      const alvo = String((err && err.meta && err.meta.target) || '');
+
+      // Erros de negócio (evento duplicado etc.) são traduzidos pelos chamadores.
+      const colisaoDeHorario = code === 'P2002' && alvo.includes('Producao');
+      const deadlock = code === 'P2034';
+
+      if ((!colisaoDeHorario && !deadlock) || attempt === maxAttempts) {
+        throw err;
+      }
+
+      offset += 1;
+      const espera = 10 + Math.floor(Math.random() * 60);
+      await new Promise((resolve) => setTimeout(resolve, espera));
+    }
+  }
+
+  throw fail('Não foi possível reservar um horário de produção para o evento.', 409, 'PRODUCTION_SLOT_BUSY');
+}
+
+/**
+ * Horário de registro da peça, deslocado em segundos quando o segundo já
+ * está ocupado na Producao.
+ */
+function horarioProducao(base, offset, useBrasil) {
+  const candidato = new Date((base || new Date()).getTime() + (offset || 0) * 1000);
+  return {
+    horaRegistro: useBrasil ? horaBrasil(candidato) : getHoraRegistro(candidato, true),
+    dataReferencia: useBrasil
+      ? dataReferenciaBrasil(candidato)
+      : getDataReferencia(new Date(candidato.getTime())),
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -62,12 +144,16 @@ function normalizarTexto(texto) {
 async function createSession(body, cnpj) {
   const { station_id, operator_id, op_id, operation } = body;
 
+  if (!station_id) {
+    throw fail('Campo obrigatório: station_id', 400, 'MISSING_STATION_ID');
+  }
+
   // Validate operator exists
   const funcionario = await prisma.usuarios.findFirst({
     where: { email: operator_id, estabelecimentoCnpj: cnpj },
   });
   if (!funcionario) {
-    throw Object.assign(new Error('Funcionário não encontrado.'), { statusCode: 404, code: 'OPERATOR_NOT_FOUND' });
+    throw fail('Funcionário não encontrado.', 404, 'OPERATOR_NOT_FOUND');
   }
 
   // Validate OP exists and belongs to establishment
@@ -75,7 +161,7 @@ async function createSession(body, cnpj) {
     where: { id_da_op: Number(op_id), id_Estabelecimento: cnpj },
   });
   if (!op) {
-    throw Object.assign(new Error('OP não encontrada para este estabelecimento.'), { statusCode: 404, code: 'OP_NOT_FOUND' });
+    throw fail('OP não encontrada para este estabelecimento.', 404, 'OP_NOT_FOUND');
   }
 
   // ── Resolve operation (etapa) with multi-fallback strategy ──
@@ -127,29 +213,45 @@ async function createSession(body, cnpj) {
     console.warn(`[CycleCount][Session] No stage resolved for OP ${op_id} at establishment ${cnpj}. operationId will be null.`);
   }
 
-  // Close any existing active session for this station
-  await prisma.cycleCountSession.updateMany({
-    where: { stationId: station_id, status: 'active' },
-    data: { status: 'closed', endedAt: new Date() },
-  });
-
-  // Generate unique session ID
   const sessionId = `sess-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
+  const startedAt = new Date();
 
-  const session = await prisma.cycleCountSession.create({
-    data: {
-      sessionId,
-      stationId: station_id,
-      estabelecimentoCnpj: cnpj,
-      operatorId: operator_id,
-      opId: Number(op_id),
-      operationId,
-      startedAt: new Date(),
-      status: 'active',
-    },
+  // Fecha a sessão aberta da estação e abre a nova na MESMA transação.
+  // O índice unique em activeStationKey impede duas sessões abertas na mesma
+  // estação mesmo com duas requisições simultâneas.
+  const create = () => prisma.$transaction(async (tx) => {
+    await tx.cycleCountSession.updateMany({
+      where: { stationId: station_id, status: 'active' },
+      data: { status: 'closed', endedAt: startedAt, activeStationKey: null },
+    });
+
+    return tx.cycleCountSession.create({
+      data: {
+        sessionId,
+        stationId: station_id,
+        activeStationKey: station_id,
+        estabelecimentoCnpj: cnpj,
+        operatorId: operator_id,
+        opId: Number(op_id),
+        operationId,
+        startedAt,
+        status: 'active',
+      },
+    });
   });
 
-  console.log(`[CycleCount][Session] Created: sessionId=${sessionId}, estabelecimento=${cnpj}, operator=${operator_id}, op=${op_id}, operationId=${operationId}`);
+  let session;
+  try {
+    session = await create();
+  } catch (err) {
+    // Corrida entre duas aberturas para a mesma estação: tenta uma vez mais,
+    // agora que a outra transação já liberou o índice.
+    if (!isUniqueViolation(err)) throw err;
+    logCycleEvent(null, sessionId, 'Corrida ao abrir sessão; repetindo a transação.', 'error');
+    session = await create();
+  }
+
+  console.log(`[CycleCount][Session] Created: sessionId=${sessionId}, estabelecimento=${cnpj}, station=${station_id}, operator=${operator_id}, op=${op_id}, operationId=${operationId}`);
 
   return {
     session_id: session.sessionId,
@@ -164,12 +266,12 @@ async function closeSession(stationId, cnpj) {
   });
 
   if (!session) {
-    throw Object.assign(new Error('Sessão ativa não encontrada para esta estação.'), { statusCode: 404, code: 'SESSION_NOT_FOUND' });
+    throw fail('Sessão ativa não encontrada para esta estação.', 404, 'SESSION_NOT_FOUND');
   }
 
   const closed = await prisma.cycleCountSession.update({
     where: { id: session.id },
-    data: { status: 'closed', endedAt: new Date() },
+    data: { status: 'closed', endedAt: new Date(), activeStationKey: null },
   });
 
   return closed;
@@ -197,6 +299,98 @@ async function getSessionByStation(stationId, cnpj) {
     },
   });
   return session;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STATION SESSION LOOKUP (placa ESP32)
+// ═══════════════════════════════════════════════════════════════
+
+function segundos(minutos) {
+  if (minutos === null || minutos === undefined) return 0;
+  const valor = Number(minutos);
+  if (!Number.isFinite(valor) || valor <= 0) return 0;
+  return Number((valor * 60).toFixed(1));
+}
+
+/**
+ * Resolve a etapa efetiva da sessão. `operationId` pode ser null em sessões
+ * antigas; nesse caso cai para a primeira etapa vinculada à OP.
+ */
+async function resolveSessionStage(session, cnpj) {
+  if (session.operationId) {
+    const etapa = await prisma.etapa.findFirst({
+      where: { id_da_funcao: session.operationId, id_Estabelecimento: cnpj },
+    });
+    if (etapa) return etapa;
+  }
+
+  const pecasEtapa = await prisma.pecasEtapas.findFirst({
+    where: { id_da_op: session.opId },
+    include: { etapa: true },
+  });
+  if (pecasEtapa && pecasEtapa.etapa && pecasEtapa.etapa.id_Estabelecimento === cnpj) {
+    return pecasEtapa.etapa;
+  }
+
+  return null;
+}
+
+/**
+ * Tempo de referência (por peça) da operadora na etapa, em minutos.
+ * Prefere `tempo_por_peca`; senão deriva de tempo_minutos / quantidade.
+ */
+async function resolveTempoReferenciaMinutos(session, etapaId, cnpj) {
+  if (!etapaId) return 0;
+
+  const ref = await prisma.tempoReferencia.findFirst({
+    where: {
+      estabelecimentoCnpj: cnpj,
+      id_funcionario: session.operatorId,
+      id_da_funcao: etapaId,
+    },
+    orderBy: { criadoEm: 'desc' },
+  });
+  if (!ref) return 0;
+
+  if (Number(ref.tempo_por_peca) > 0) return Number(ref.tempo_por_peca);
+
+  const quantidade = Number(ref.quantidade_ciclos) || Number(ref.quantidade_pecas) || 0;
+  if (Number(ref.tempo_minutos) > 0 && quantidade > 0) {
+    return Number(ref.tempo_minutos) / quantidade;
+  }
+  return 0;
+}
+
+/**
+ * Monta o payload consultado pela placa.
+ * Retorna null quando não existe sessão aberta (controlador responde 204).
+ */
+async function getStationSessionPayload(stationId, cnpj) {
+  const session = await prisma.cycleCountSession.findFirst({
+    where: { stationId, estabelecimentoCnpj: cnpj, status: 'active' },
+    include: {
+      operator: { select: { email: true } },
+      operation: { select: { descricao: true } },
+    },
+  });
+
+  if (!session) return null;
+
+  const etapa = await resolveSessionStage(session, cnpj);
+  const referenciaMinutos = await resolveTempoReferenciaMinutos(session, etapa ? etapa.id_da_funcao : null, cnpj);
+
+  return {
+    session_id: session.sessionId,
+    station_id: session.stationId,
+    operation: etapa ? etapa.descricao : (session.operation ? session.operation.descricao : null),
+    operator_id: session.operatorId,
+    // A OP do Linha Tex é identificada por um número inteiro (PecasOP.id_da_op).
+    // O rótulo externo estável é `OP-<número>`, formato usado pelo firmware.
+    op_id: `OP-${session.opId}`,
+    tempo_padrao_s: etapa ? segundos(etapa.tempo_padrao) : 0,
+    tempo_referencia_s: segundos(referenciaMinutos),
+    estabelecimento_cnpj: session.estabelecimentoCnpj,
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -252,7 +446,82 @@ async function resolveStage(eventId, sessionId, opId, cnpj, sessionOperationId, 
   return null;
 }
 
-async function processCycleEvent(body, cnpj, rawPayload) {
+/**
+ * Valida a estação de um evento enviado pela placa (ESP32).
+ * Só é chamado para eventos de sensor; as câmeras seguem sem cadastro.
+ */
+async function validateSensorStation({ eventId, sessionId, stationId, cnpj, authenticatedStation }) {
+  if (!stationId) {
+    logCycleEvent(eventId, sessionId, 'Evento de sensor sem station_id', 'error');
+    throw fail('Campo obrigatório para eventos de sensor: station_id', 400, 'MISSING_STATION_ID');
+  }
+
+  const station = authenticatedStation || await prisma.cycleCountStation.findUnique({ where: { stationId } });
+
+  if (!station) {
+    logCycleEvent(eventId, sessionId, `Estação não cadastrada: station_id=${stationId}`, 'error');
+    throw fail('Estação não encontrada. Cadastre a estação no Linha Tex.', 404, 'STATION_NOT_FOUND');
+  }
+
+  if (station.stationId !== stationId) {
+    logCycleEvent(eventId, sessionId, `Chave da estação ${station.stationId} usada para a estação ${stationId}`, 'error');
+    throw fail('A API Key não pertence a esta estação.', 403, 'STATION_KEY_MISMATCH');
+  }
+
+  if (station.estabelecimentoCnpj !== cnpj) {
+    logCycleEvent(eventId, sessionId, `Estação ${stationId} pertence a outro estabelecimento (${station.estabelecimentoCnpj})`, 'error');
+    throw fail('A estação informada não pertence a este estabelecimento.', 400, 'STATION_ESTABLISHMENT_MISMATCH');
+  }
+
+  if (station.status !== 'active') {
+    logCycleEvent(eventId, sessionId, `Estação inativa: station_id=${stationId}`, 'error');
+    throw fail('Estação desativada. Ative a estação no Linha Tex.', 403, 'STATION_INACTIVE');
+  }
+
+  return station;
+}
+
+/**
+ * Carrega a sessão do evento e valida estação/estabelecimento.
+ *
+ * `isSensor`: para a placa, um evento atrasado de uma sessão encerrada há
+ * pouco tempo continua valendo (fila offline). Para as câmeras o
+ * comportamento antigo é mantido (SESSION_NOT_ACTIVE).
+ */
+async function loadSessionForEvent({ eventId, sessionId: sid, cnpj, stationId, isSensor }) {
+  const session = await prisma.cycleCountSession.findFirst({
+    where: { sessionId: sid, estabelecimentoCnpj: cnpj },
+  });
+
+  if (!session) {
+    logCycleEvent(eventId, sid, 'Session not found in database', 'error');
+    throw fail('Sessão do CycleCount não encontrada.', 404, 'SESSION_NOT_FOUND');
+  }
+
+  if (isSensor && stationId && session.stationId !== stationId) {
+    logCycleEvent(eventId, sid, `Sessão pertence à estação ${session.stationId}, evento veio da estação ${stationId}`, 'error');
+    throw fail('A sessão não pertence à estação informada.', 409, 'STATION_SESSION_MISMATCH');
+  }
+
+  if (session.status !== 'active') {
+    const endedAtMs = session.endedAt ? session.endedAt.getTime() : null;
+    const dentroDaJanela = isSensor
+      && session.status === 'closed'
+      && endedAtMs !== null
+      && (Date.now() - endedAtMs) <= config.cyclecount.closedSessionGraceMs;
+
+    if (!dentroDaJanela) {
+      logCycleEvent(eventId, sid, `Session is not active (status: ${session.status})`, 'error');
+      throw fail('Sessão não está ativa.', 400, 'SESSION_NOT_ACTIVE');
+    }
+
+    logCycleEvent(eventId, sid, `Evento atrasado aceito: sessão encerrada em ${session.endedAt.toISOString()} (dentro da janela de tolerância)`);
+  }
+
+  return session;
+}
+
+async function processCycleEvent(body, cnpj, rawPayload, opts = {}) {
   const {
     event_id,
     session_id,
@@ -274,34 +543,55 @@ async function processCycleEvent(body, cnpj, rawPayload) {
     station_id: bodyStationId,
   } = body;
 
+  const authenticatedStation = opts.station || null;
+  const isSensor = source === SENSOR_SOURCE || opts.apiKeyType === 'station';
+
   // ── 1. Validate universally required fields ──
   if (!event_id) {
-    throw Object.assign(new Error('Campo obrigatório: event_id'), { statusCode: 400, code: 'MISSING_EVENT_ID' });
+    throw fail('Campo obrigatório: event_id', 400, 'MISSING_EVENT_ID');
   }
   if (!session_id) {
     logCycleEvent(event_id, null, 'Missing session_id', 'error');
-    throw Object.assign(new Error('Campo obrigatório: session_id'), { statusCode: 400, code: 'MISSING_SESSION_ID' });
+    throw fail('Campo obrigatório: session_id', 400, 'MISSING_SESSION_ID');
   }
   if (!type) {
     logCycleEvent(event_id, session_id, 'Missing type', 'error');
-    throw Object.assign(new Error('Campo obrigatório: type'), { statusCode: 400, code: 'MISSING_TYPE' });
+    throw fail('Campo obrigatório: type', 400, 'MISSING_TYPE');
   }
 
-  logCycleEvent(event_id, session_id, `[Type: ${type}] Processing event. State: ${state}, Completed: ${cycle_completed}`);
+  logCycleEvent(event_id, session_id, `[Type: ${type}][Source: ${source || 'cyclecount'}] Processing event. State: ${state}, Completed: ${cycle_completed}`);
 
-  // ── 2. Validate type-specific required fields ──
+  // ── 2. Validate and normalize establishment ──
+  const eventoCnpj = estabelecimento_cnpj || cnpj;
+  if (eventoCnpj && eventoCnpj !== cnpj) {
+    logCycleEvent(event_id, session_id, `CNPJ mismatch: event has ${eventoCnpj}, request context has ${cnpj}`, 'error');
+    throw fail('estabelecimento_cnpj do evento não corresponde ao contexto da requisição.', 400, 'CNPJ_MISMATCH');
+  }
+
+  // ── 3. Station validation (sensor only) ──
+  if (isSensor) {
+    await validateSensorStation({
+      eventId: event_id,
+      sessionId: session_id,
+      stationId: bodyStationId,
+      cnpj,
+      authenticatedStation,
+    });
+  }
+
+  // ── 4. Validate type-specific required fields ──
   if (type === 'cycle') {
     if (cycle_id === undefined || cycle_id === null) {
       logCycleEvent(event_id, session_id, 'Missing cycle_id for cycle event', 'error');
-      throw Object.assign(new Error('Campo obrigatório para evento cycle: cycle_id'), { statusCode: 400, code: 'MISSING_CYCLE_ID' });
+      throw fail('Campo obrigatório para evento cycle: cycle_id', 400, 'MISSING_CYCLE_ID');
     }
     if (!state) {
       logCycleEvent(event_id, session_id, 'Missing state for cycle event', 'error');
-      throw Object.assign(new Error('Campo obrigatório para evento cycle: state'), { statusCode: 400, code: 'MISSING_STATE' });
+      throw fail('Campo obrigatório para evento cycle: state', 400, 'MISSING_STATE');
     }
     if (cycle_completed === undefined || cycle_completed === null) {
       logCycleEvent(event_id, session_id, 'Missing cycle_completed for cycle event', 'error');
-      throw Object.assign(new Error('Campo obrigatório para evento cycle: cycle_completed'), { statusCode: 400, code: 'MISSING_CYCLE_COMPLETED' });
+      throw fail('Campo obrigatório para evento cycle: cycle_completed', 400, 'MISSING_CYCLE_COMPLETED');
     }
   } else if (type === 'summary') {
     // summary events do not require cycle_id, state, or cycle_completed
@@ -312,63 +602,50 @@ async function processCycleEvent(body, cnpj, rawPayload) {
     logCycleEvent(event_id, session_id, `Unknown event type: ${type} — accepting with basic validation only`);
   }
 
-  // ── 3. Idempotency check ──
+  // ── 5. Idempotency check ──
   const existingEvent = await prisma.cycleCountEvent.findUnique({
     where: { eventId: event_id },
   });
 
   if (existingEvent) {
     logCycleEvent(event_id, session_id, `Duplicate event ignored: eventId=${event_id}`);
-    throw Object.assign(new Error('Evento já processado.'), {
-      statusCode: 409,
-      code: 'EVENT_ALREADY_PROCESSED',
-    });
+    throw fail('Evento já processado.', 409, 'EVENT_ALREADY_PROCESSED');
   }
 
-  // ── 4. Validate session ──
-  const session = await prisma.cycleCountSession.findFirst({
-    where: { sessionId: session_id, estabelecimentoCnpj: cnpj },
+  // ── 6. Validate session ──
+  const session = await loadSessionForEvent({
+    eventId: event_id,
+    sessionId: session_id,
+    cnpj,
+    stationId: bodyStationId,
+    isSensor,
   });
-  if (!session) {
-    logCycleEvent(event_id, session_id, 'Session not found in database', 'error');
-    throw Object.assign(new Error('Sessão do CycleCount não encontrada.'), { statusCode: 404, code: 'SESSION_NOT_FOUND' });
-  }
-  if (session.status !== 'active') {
-    logCycleEvent(event_id, session_id, `Session is not active (status: ${session.status})`, 'error');
-    throw Object.assign(new Error('Sessão não está ativa.'), { statusCode: 400, code: 'SESSION_NOT_ACTIVE' });
-  }
 
   logCycleEvent(event_id, session_id, `Session found: sessionId=${session.sessionId}, estabelecimento=${session.estabelecimentoCnpj}, operator=${session.operatorId}, op=${session.opId}, operationId=${session.operationId}`);
 
-  // ── 5. Validate CNPJ consistency ──
-  if (estabelecimento_cnpj && estabelecimento_cnpj !== cnpj) {
-    logCycleEvent(event_id, session_id, `CNPJ mismatch: event has ${estabelecimento_cnpj}, session has ${cnpj}`, 'error');
-    throw Object.assign(new Error('estabelecimento_cnpj do evento não corresponde à sessão.'), { statusCode: 400, code: 'CNPJ_MISMATCH' });
-  }
-
-  // ── 6. Use session context as source of truth ──
+  // ── 7. Use session context as source of truth ──
   const operatorId = session.operatorId;
   const opId = session.opId;
 
-  // ── 7. Validate operator exists ──
+  // ── 8. Validate operator exists ──
   const funcionario = await prisma.usuarios.findFirst({
     where: { email: operatorId, estabelecimentoCnpj: cnpj },
   });
   if (!funcionario) {
     logCycleEvent(event_id, session_id, `Operator ${operatorId} not found in establishment`, 'error');
-    throw Object.assign(new Error('Funcionário da sessão não encontrado no estabelecimento.'), { statusCode: 404, code: 'OPERATOR_NOT_FOUND' });
+    throw fail('Funcionário da sessão não encontrado no estabelecimento.', 404, 'OPERATOR_NOT_FOUND');
   }
 
-  // ── 8. Validate OP exists ──
+  // ── 9. Validate OP exists ──
   const op = await prisma.pecasOP.findFirst({
     where: { id_da_op: Number(opId), id_Estabelecimento: cnpj },
   });
   if (!op) {
     logCycleEvent(event_id, session_id, `OP ${opId} not found in establishment`, 'error');
-    throw Object.assign(new Error('OP da sessão não encontrada no estabelecimento.'), { statusCode: 404, code: 'OP_NOT_FOUND' });
+    throw fail('OP da sessão não encontrada no estabelecimento.', 404, 'OP_NOT_FOUND');
   }
 
-  // ── 9. Resolve stage — summary events skip stage validation ──
+  // ── 10. Resolve stage — summary events skip stage validation ──
   let etapa = null;
 
   if (type === 'summary') {
@@ -378,11 +655,11 @@ async function processCycleEvent(body, cnpj, rawPayload) {
     // Cycle events (and unknown types) require a valid stage
     etapa = await resolveStage(event_id, session_id, opId, cnpj, session.operationId, bodyOperation);
     if (!etapa) {
-      throw Object.assign(new Error('Etapa da sessão não encontrada no estabelecimento.'), { statusCode: 404, code: 'STAGE_NOT_FOUND' });
+      throw fail('Etapa da sessão não encontrada no estabelecimento.', 404, 'STAGE_NOT_FOUND');
     }
   }
 
-  // ── 10. Validate OP + etapa relationship (only for cycle events with resolved stage) ──
+  // ── 11. Validate OP + etapa relationship (only for cycle events with resolved stage) ──
   if (etapa) {
     const pecasEtapa = await prisma.pecasEtapas.findUnique({
       where: {
@@ -394,47 +671,60 @@ async function processCycleEvent(body, cnpj, rawPayload) {
     });
     if (!pecasEtapa) {
       logCycleEvent(event_id, session_id, `Etapa ${etapa.id_da_funcao} (${etapa.descricao}) not associated with OP ${opId}`, 'error');
-      throw Object.assign(new Error('Etapa não está associada a esta OP.'), { statusCode: 400, code: 'OP_STAGE_MISMATCH' });
+      throw fail('Etapa não está associada a esta OP.', 400, 'OP_STAGE_MISMATCH');
     }
   }
 
-  // ── 11. Determine if production should be created ──
+  // ── 12. Determine if production should be created ──
   const shouldCreateProduction = type === 'cycle' && state === 'CONFIRMED' && cycle_completed === true;
 
-  // ── 12. Transactional: create event + optionally create production ──
-  const result = await prisma.$transaction(async (tx) => {
+  // ── 13. Transactional: create event + optionally create production ──
+  const result = await executarTransacao(async (tx, ctx) => {
     const startedAtDate = started_at ? new Date(started_at) : new Date();
     const endedAtDate = ended_at ? new Date(ended_at) : null;
 
-    const cycleEvent = await tx.cycleCountEvent.create({
-      data: {
-        eventId: event_id,
-        sessionId: session_id,
-        stationId: session.stationId,
-        operatorId,
-        opId: Number(opId),
-        operation: etapa ? etapa.descricao : (type || null),
-        cycleId: cycle_id !== undefined ? Number(cycle_id) : null,
-        state: state || type,
-        cycleCompleted: cycle_completed === true,
-        startedAt: startedAtDate,
-        endedAt: endedAtDate,
-        confidence: confidence !== undefined ? confidence : null,
-        durationS: duration_s !== undefined ? duration_s : null,
-        sewingTimeS: sewing_time_s !== undefined ? sewing_time_s : null,
-        source: source || 'cyclecount',
-        rawPayload: rawPayload || undefined,
-        processedAt: new Date(),
-      },
-    });
+    if (Number.isNaN(startedAtDate.getTime()) || (endedAtDate && Number.isNaN(endedAtDate.getTime()))) {
+      throw fail('Horários inválidos em started_at/ended_at. Use ISO 8601 em UTC.', 400, 'INVALID_TIMESTAMP');
+    }
+
+    let cycleEvent;
+    try {
+      cycleEvent = await tx.cycleCountEvent.create({
+        data: {
+          eventId: event_id,
+          sessionId: session_id,
+          stationId: session.stationId,
+          operatorId,
+          opId: Number(opId),
+          operation: etapa ? etapa.descricao : (type || null),
+          cycleId: cycle_id !== undefined ? Number(cycle_id) : null,
+          state: state || type,
+          cycleCompleted: cycle_completed === true,
+          startedAt: startedAtDate,
+          endedAt: endedAtDate,
+          confidence: confidence !== undefined ? confidence : null,
+          durationS: duration_s !== undefined ? duration_s : null,
+          sewingTimeS: sewing_time_s !== undefined ? sewing_time_s : null,
+          source: source || 'cyclecount',
+          rawPayload: rawPayload || undefined,
+          processedAt: new Date(),
+        },
+      });
+    } catch (err) {
+      // Corrida entre duas requisições com o mesmo event_id.
+      if (isUniqueViolation(err)) {
+        logCycleEvent(event_id, session_id, 'Duplicate event detected at insert time (concurrent request)', 'error');
+        throw fail('Evento já processado.', 409, 'EVENT_ALREADY_PROCESSED');
+      }
+      throw err;
+    }
 
     let production = null;
 
     if (shouldCreateProduction && etapa) {
       const productionDate = endedAtDate || new Date();
-      const horaRegistro = getHoraRegistro(productionDate, true);
-      const dataReferencia = getDataReferencia(productionDate);
-      const dataInicio = getDataInicio();
+      const dataInicio = isSensor ? dataReferenciaBrasil(productionDate) : getDataInicio();
+      const { horaRegistro, dataReferencia } = horarioProducao(productionDate, ctx.offset, isSensor);
 
       production = await tx.producao.create({
         data: {
@@ -457,7 +747,7 @@ async function processCycleEvent(body, cnpj, rawPayload) {
         data: { productionId: production.id_da_producao },
       });
 
-      logCycleEvent(event_id, session_id, `Cycle accepted: eventId=${event_id}, cycleId=${cycle_id}, productionId=${production.id_da_producao}`);
+      logCycleEvent(event_id, session_id, `Cycle accepted: eventId=${event_id}, cycleId=${cycle_id}, productionId=${production.id_da_producao}, hora=${production.hora_registro}`);
     } else if (type === 'summary') {
       logCycleEvent(event_id, session_id, `Summary accepted: eventId=${event_id}`);
     } else {
@@ -468,6 +758,162 @@ async function processCycleEvent(body, cnpj, rawPayload) {
   });
 
   return result;
+}
+
+/**
+ * Ajuste (desconto de retrabalho) enviado pela placa.
+ *
+ * - Idempotência pelo `event_id` do ajuste (unique em CycleCountAdjustment).
+ * - Localiza o ciclo original por sessão + cycle_id (o cycle_id reinicia a
+ *   cada sessão, então nunca é usado isoladamente).
+ * - Cria uma linha de Producao negativa; o registro original do ciclo não é
+ *   alterado nem apagado.
+ */
+async function processAdjustmentEvent(body, cnpj, rawPayload, opts = {}) {
+  const {
+    event_id,
+    session_id,
+    station_id,
+    delta,
+    reason,
+    ref_cycle_id,
+    at,
+    source,
+    estabelecimento_cnpj,
+  } = body;
+
+  if (!event_id) throw fail('Campo obrigatório: event_id', 400, 'MISSING_EVENT_ID');
+  if (!session_id) throw fail('Campo obrigatório: session_id', 400, 'MISSING_SESSION_ID');
+
+  logCycleEvent(event_id, session_id, `[Type: adjustment] Processing adjustment. delta=${delta}, ref_cycle_id=${ref_cycle_id}`);
+
+  const eventoCnpj = estabelecimento_cnpj || cnpj;
+  if (eventoCnpj && eventoCnpj !== cnpj) {
+    throw fail('estabelecimento_cnpj do evento não corresponde ao contexto da requisição.', 400, 'CNPJ_MISMATCH');
+  }
+
+  if (delta === undefined || delta === null || delta === '') {
+    throw fail('Campo obrigatório para evento adjustment: delta', 400, 'MISSING_DELTA');
+  }
+  if (Number(delta) !== -1) {
+    throw fail('delta inválido. Nesta versão é aceito apenas o desconto de uma peça (delta: -1).', 400, 'UNSUPPORTED_DELTA');
+  }
+  if (ref_cycle_id === undefined || ref_cycle_id === null || ref_cycle_id === '') {
+    throw fail('Campo obrigatório para evento adjustment: ref_cycle_id', 400, 'MISSING_REF_CYCLE_ID');
+  }
+  if (Number.isNaN(Number(ref_cycle_id))) {
+    throw fail('ref_cycle_id deve ser um número.', 400, 'INVALID_REF_CYCLE_ID');
+  }
+
+  const authenticatedStation = opts.station || null;
+  await validateSensorStation({
+    eventId: event_id,
+    sessionId: session_id,
+    stationId: station_id,
+    cnpj,
+    authenticatedStation,
+  });
+
+  const existing = await prisma.cycleCountAdjustment.findUnique({ where: { eventId: event_id } });
+  if (existing) {
+    logCycleEvent(event_id, session_id, `Duplicate adjustment ignored: eventId=${event_id}`);
+    throw fail('Ajuste já processado.', 409, 'EVENT_ALREADY_PROCESSED');
+  }
+
+  const session = await loadSessionForEvent({
+    eventId: event_id,
+    sessionId: session_id,
+    cnpj,
+    stationId: station_id,
+    isSensor: true,
+  });
+
+  const refEvent = await prisma.cycleCountEvent.findFirst({
+    where: {
+      sessionId: session.sessionId,
+      cycleId: Number(ref_cycle_id),
+      opId: session.opId,
+    },
+    orderBy: { createdAt: 'desc' },
+    include: { production: true },
+  });
+
+  if (!refEvent) {
+    logCycleEvent(event_id, session_id, `Ciclo de referência não encontrado: cycle_id=${ref_cycle_id}`, 'error');
+    throw fail('Ciclo de referência não encontrado nesta sessão.', 404, 'REF_CYCLE_NOT_FOUND');
+  }
+
+  if (!refEvent.production) {
+    logCycleEvent(event_id, session_id, `Ciclo ${ref_cycle_id} não gerou produção; desconto recusado`, 'error');
+    throw fail('O ciclo de referência não possui produção para descontar.', 400, 'NO_PRODUCTION');
+  }
+
+  const atDate = at ? new Date(at) : new Date();
+  if (Number.isNaN(atDate.getTime())) {
+    throw fail('Campo at inválido. Use ISO 8601 em UTC.', 400, 'INVALID_TIMESTAMP');
+  }
+
+  const result = await executarTransacao(async (tx, ctx) => {
+    let adjustment;
+    try {
+      adjustment = await tx.cycleCountAdjustment.create({
+        data: {
+          eventId: event_id,
+          cycleCountEventId: refEvent.id,
+          sessionId: session.sessionId,
+          stationId: station_id,
+          refCycleId: Number(ref_cycle_id),
+          delta: Number(delta),
+          reason: reason || null,
+          user: session.operatorId,
+          source: source || SENSOR_SOURCE,
+          rawPayload: rawPayload || undefined,
+        },
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        logCycleEvent(event_id, session_id, 'Duplicate adjustment detected at insert time (concurrent request)', 'error');
+        throw fail('Ajuste já processado.', 409, 'EVENT_ALREADY_PROCESSED');
+      }
+      throw err;
+    }
+
+    const { horaRegistro, dataReferencia } = horarioProducao(atDate, ctx.offset, true);
+    const adjustmentProd = await tx.producao.create({
+      data: {
+        quantidade_pecas: Number(delta),
+        id_Estabelecimento: cnpj,
+        id_da_op: refEvent.opId,
+        id_funcionario: refEvent.operatorId,
+        id_da_funcao: refEvent.production.id_da_funcao,
+        data_inicio: dataReferencia,
+        hora_registro: horaRegistro,
+        dataReferencia,
+        tipoRegistro: 'cyclecount_adjustment',
+        tempo_produzido: 0,
+      },
+    });
+
+    logCycleEvent(event_id, session_id, `Ajuste aceito: delta=${delta}, ciclo=${ref_cycle_id}, producaoAjuste=${adjustmentProd.id_da_producao}`);
+
+    return { adjustment, production: adjustmentProd };
+  });
+
+  return result;
+}
+
+/**
+ * Ponto único de entrada do webhook: decide pelo `type` do evento.
+ * Mantém o caminho das câmeras intacto e adiciona o do sensor.
+ */
+async function processWebhookEvent(body, cnpj, rawPayload, opts = {}) {
+  const type = body && body.type;
+
+  if (type === 'adjustment') {
+    return { kind: 'adjustment', ...(await processAdjustmentEvent(body, cnpj, rawPayload, opts)) };
+  }
+
+  return { kind: 'event', ...(await processCycleEvent(body, cnpj, rawPayload, opts)) };
 }
 
 async function getEvents(cnpj, filters = {}) {
@@ -500,11 +946,11 @@ async function adjustCycleEvent(eventId, delta, reason, user, cnpj) {
   });
 
   if (!event) {
-    throw Object.assign(new Error('Evento não encontrado.'), { statusCode: 404, code: 'EVENT_NOT_FOUND' });
+    throw fail('Evento não encontrado.', 404, 'EVENT_NOT_FOUND');
   }
 
   if (!event.production) {
-    throw Object.assign(new Error('Evento não possui produção associada.'), { statusCode: 400, code: 'NO_PRODUCTION' });
+    throw fail('Evento não possui produção associada.', 400, 'NO_PRODUCTION');
   }
 
   const result = await prisma.$transaction(async (tx) => {
@@ -512,13 +958,18 @@ async function adjustCycleEvent(eventId, delta, reason, user, cnpj) {
     const adjustment = await tx.cycleCountAdjustment.create({
       data: {
         cycleCountEventId: event.id,
+        sessionId: event.sessionId,
+        stationId: event.stationId,
+        refCycleId: event.cycleId,
         delta: Number(delta),
         reason: reason || null,
         user: user || null,
+        source: 'manual',
       },
     });
 
     // Create an adjustment production record (negative or positive delta)
+    const { horaRegistro, dataReferencia } = horarioProducao(new Date(), 0, true);
     const adjustmentProd = await tx.producao.create({
       data: {
         quantidade_pecas: Number(delta),
@@ -526,9 +977,9 @@ async function adjustCycleEvent(eventId, delta, reason, user, cnpj) {
         id_da_op: event.opId,
         id_funcionario: event.operatorId,
         id_da_funcao: event.production.id_da_funcao,
-        data_inicio: new Date(),
-        hora_registro: getHoraRegistro(),
-        dataReferencia: getDataReferencia(),
+        data_inicio: dataReferencia,
+        hora_registro: horaRegistro,
+        dataReferencia,
         tipoRegistro: 'cyclecount_adjustment',
         tempo_produzido: 0,
       },
@@ -577,7 +1028,10 @@ module.exports = {
   closeSession,
   getSessions,
   getSessionByStation,
+  getStationSessionPayload,
   processCycleEvent,
+  processAdjustmentEvent,
+  processWebhookEvent,
   getEvents,
   adjustCycleEvent,
   getHealth,

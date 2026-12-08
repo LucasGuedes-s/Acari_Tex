@@ -30,7 +30,7 @@
       <div v-else class="hero-metrics">
         <div
           class="metric-featured metric-geral"
-          title="Eficiência Geral (oficial): usa o Tempo Referência do Profissional somente quando ele é menor que o Tempo Ficha; caso contrário, usa o Tempo Padrão da Etapa. Calculada pelo tempo total da turma."
+          title="Eficiência Geral (OFICIAL) = (Σ peças × tempo aplicado) ÷ (Σ minutos efetivamente trabalhados) × 100. O tempo aplicado de cada lançamento é o MENOR entre o Tempo Ficha da etapa e o Tempo Referência do Profissional naquela OP/etapa/data; se só um dos dois existir, usa-se o que existir (regra SAM). É razão de TOTAIS da turma — nunca média de percentuais."
         >
           <span class="mf-label">
             Eficiência Geral
@@ -642,7 +642,9 @@
                 <div v-if="isFabrica"><strong>Eficiência Referência:</strong> {{ totaisFuncionarioSelecionado.formulaReferencia }}</div>
                 <div>
                   <strong>Eficiência Geral (oficial):</strong>
-                  {{ metricasSelecionado.totais.usado == null ? 'indisponível' : formatarDecimal(metricasSelecionado.totais.usado) + ' ÷ ' + totaisFuncionarioSelecionado.tempoRegistrado + ' × 100' }}
+                  {{ metricasSelecionado.totais.usado == null
+                    ? 'indisponível — há lançamento com produção sem Tempo Ficha nem Tempo Referência'
+                    : formatarDecimal(metricasSelecionado.totais.usado) + ' ÷ ' + formatarDecimal(metricasSelecionado.tempoRegistrado) + ' × 100 = ' + fmtPct(metricasSelecionado.geral) }}
                 </div>
               </div>
             </details>
@@ -956,9 +958,24 @@ export default {
       return [...horasSet].sort((a, b) => horaParaMinutos(a) - horaParaMinutos(b))
     },
 
-    // ── MÉTRICAS (FONTE ÚNICA DOS TRÊS INDICADORES) ───────
-    // Para cada profissional: { geral, ficha, referencia, origem, ... }.
-    // Lista, filtros, ranking, ordenação e detalhamento leem SEMPRE daqui.
+    // ══════════════════════════════════════════════════════════════════
+    // MÉTRICAS (FONTE ÚNICA DOS TRÊS INDICADORES)
+    // ══════════════════════════════════════════════════════════════════
+    // Para cada profissional: { geral, ficha, referencia, origem, totais }.
+    // Lista, filtros, ranking, ordenação e detalhamento leem SEMPRE daqui
+    // (nada é recalculado por fora, então não existe um segundo número para
+    // a mesma eficiência na tela).
+    //
+    // CADEIA DA EFICIÊNCIA GERAL (a que leva a tag OFICIAL):
+    //   1. `executarBuscaMetaDia` monta `funcionariosDia[].linhas[]` (etapa ×
+    //      OP) com `registros[hora] = { quantidade, tempoProduzido }` e o
+    //      Tempo Ficha da etapa em `linha.tempoPadrao`.
+    //   2. `calcularMetricasFuncionario` percorre esses registros e acumula
+    //      peças × tempo aplicado (numerador) e minutos trabalhados
+    //      (denominador), resolvendo o tempo aplicado linha a linha em
+    //      `resolverTempoOficialLinha`.
+    //   3. `eficienciaGeralTurma` soma os acumulados de todos os profissionais
+    //      com produção e divide uma única vez — razão de totais.
     mapaMetricas() {
       const mapa = new Map()
       for (const f of this.funcionariosDia || []) {
@@ -1067,19 +1084,43 @@ export default {
     },
 
     // ── TURMA ─────────────────────────────────────────────
-    // Geral da turma: tempo total escolhido (por profissional/etapa) ÷ tempo
-    // total registrado × 100. Só entram profissionais com Geral disponível.
+    // EFICIÊNCIA GERAL DA TURMA (número grande com a tag OFICIAL).
+    //
+    //   Geral da turma (%) =
+    //       Σ (peças × tempo aplicado) de TODOS os profissionais × 100
+    //       ─────────────────────────────────────────────────────────
+    //              Σ (minutos efetivamente trabalhados)
+    //
+    // Por que SOMAR os acumulados em vez de tirar a média das eficiências
+    // individuais: quem trabalhou 500 min precisa pesar 10× mais que quem
+    // trabalhou 50 min. A média das eficiências daria o mesmo peso aos dois e
+    // permitiria que um lançamento pequeno com 900% distorcesse o resultado.
+    // Somando numeradores e denominadores, cada minuto trabalhado entra uma
+    // única vez e o resultado é idêntico ao que sairia de um único acumulador
+    // gigante da turma.
+    //
+    // QUEM ENTRA: profissionais com produção no dia e com a Geral disponível
+    // (todas as etapas com produção têm tempo resolvido). Uma etapa sem Tempo
+    // Ficha e sem Tempo Referência torna a Geral daquele profissional
+    // indefinida — nesse caso ele fica FORA do numerador E do denominador, em
+    // vez de ser contado com um tempo inventado (isso distorceria a turma).
+    // Nenhum profissional é contado duas vezes: a lista é percorrida uma vez.
     eficienciaGeralTurma() {
-      let usado = 0
-      let registrado = 0
+      let tempoAplicadoTotal = 0 // numerador: Σ (peças × tempo aplicado)
+      let tempoTrabalhadoTotal = 0 // denominador: Σ minutos trabalhados
+
       for (const f of this.funcionariosComProducao) {
         const m = this.metricasFuncionario(f)
         if (m.totais.usado != null && valido(m.tempoRegistrado)) {
-          usado += m.totais.usado
-          registrado += m.tempoRegistrado
+          tempoAplicadoTotal += m.totais.usado
+          tempoTrabalhadoTotal += m.tempoRegistrado
         }
       }
-      return registrado > 0 ? arred2((usado / registrado) * 100) : null
+
+      // Sem minutos trabalhados não existe percentual (nunca 0% artificial).
+      return tempoTrabalhadoTotal > 0
+        ? arred2((tempoAplicadoTotal / tempoTrabalhadoTotal) * 100)
+        : null
     },
 
     // A média de referência da turma só é exibida se existir Tempo Referência
@@ -1415,24 +1456,48 @@ export default {
       return minutosDisponiveisDia(dataFiltro)
     },
 
-    // ── MÉTRICAS: FICHA / REFERÊNCIA / GERAL (OFICIAL) ────
-    // Tempo Padrão da Etapa  = linha.tempoPadrao (tempo da etapa)
-    // Tempo Ficha            = resolverTempoPadrao(...)  (o mesmo que a Eficiência Ficha usa)
-    // Tempo Referência Prof. = resolverTempoReferenciaComOrigem(...)
+    // ══════════════════════════════════════════════════════════════════
+    // TEMPO APLICADO DE UMA LINHA (etapa × OP de UM profissional)
+    // ══════════════════════════════════════════════════════════════════
+    // Esta é a única decisão de tempo da Eficiência Geral. Unidade: minutos
+    // por peça (o mesmo do Tempo Ficha, portanto comparável diretamente).
     //
-    // Regra da Eficiência Geral, decidida POR ETAPA e pelo valor dos TEMPOS:
-    //   usarReferencia = tempoRef != null && tempoFicha != null && tempoRef < tempoFicha
-    //   tempoEfetivo   = usarReferencia ? tempoRef : tempoPadraoEtapa
+    // TEMPOS ENVOLVIDOS:
+    //   • tFicha → Tempo Ficha da ETAPA (`producao_etapa.tempo_padrao`), o
+    //              mesmo que a Eficiência Ficha usa (resolverTempoPadrao).
+    //   • tRef   → Tempo Referência DESTE profissional para esta etapa/OP,
+    //              escolhido pela data da tela (resolverTempoReferenciaComOrigem
+    //              → manual → OP/etapa/data → mesma etapa em outra OP).
+    //              Nunca pega o tempo de outro profissional.
+    //
+    // REGRA (SAM — fonte única: utils/calculosProducao.resolverSam, a mesma
+    // dos relatórios oficiais, que rodam com `usarMenorTempo: true`):
+    //   1. se os dois existem → usa o MENOR (o padrão mais rápido que a peça
+    //      já tem comprovado);
+    //   2. se só um existe  → usa o que existe (antes, referência sem ficha
+    //      era descartada e a Geral inteira ficava "—");
+    //   3. se nenhum existe → indefinido (null), nunca um valor inventado.
+    //
+    // Detalhe: usando um tempo MENOR por peça, a capacidade gerada é menor e o
+    // percentual cai. É o comportamento correto da fórmula (a peça "vale"
+    // menos minutos quando o padrão é mais rápido) e é o que os relatórios
+    // oficiais fazem.
     resolverTempoOficialLinha(func, linha, quantidade) {
+      // 1) Tempo Ficha da etapa (fallback: cadastro da etapa).
       const tFicha = numValido(resolverTempoPadrao(linha, this.etapasPorId))
-      // fallback existente: sem tempo na etapa, usa o tempo resolvido da ficha
+      // 2) Tempo Padrão exibido na tela — mesmo valor; se a linha não trouxe
+      //    tempo, herda o Tempo Ficha resolvido acima.
       const tPadrao = numValido(linha.tempoPadrao) ?? tFicha
+      // 3) Tempo Referência do profissional (somente em estabelecimento de
+      //    fábrica). Fora de fábrica a Geral usa apenas a ficha.
       const tRef = this.isFabrica
         ? this.extrairTempoRef(resolverTempoReferenciaComOrigem(func, linha, this.etapasPorId, null, this.dataSelecionada))
         : null
 
-      const usarReferencia = tRef != null && tFicha != null && tRef < tFicha
-      const tUsado = usarReferencia ? tRef : tPadrao
+      // 4) Regra SAM: a referência vence quando é o único tempo disponível ou
+      //    quando é menor que a ficha (empate fica com a ficha).
+      const usarReferencia = tRef != null && (tFicha == null || tRef < tFicha)
+      const tUsado = usarReferencia ? tRef : (tPadrao ?? tRef)
       const origem = tUsado == null ? null : (usarReferencia ? 'referencia' : 'padrao')
 
       return {
@@ -1448,9 +1513,14 @@ export default {
       }
     },
 
+    // Explicação textual da escolha feita em resolverTempoOficialLinha —
+    // é o que aparece etapa a etapa no painel de detalhes (auditoria).
     motivoEscolhaOficial({ tPadrao, tFicha, tRef, origem }) {
       const f2 = (n) => this.formatarDecimal(n)
       if (origem === 'referencia') {
+        if (tFicha == null) {
+          return `A Eficiência Geral utiliza o Tempo Referência do Profissional (${f2(tRef)} min) porque esta etapa não tem Tempo Ficha cadastrado — pela regra SAM usa-se o único tempo disponível.`
+        }
         return `A Eficiência Geral utiliza o Tempo Referência do Profissional (${f2(tRef)} min), pois esse tempo é menor que o Tempo Ficha (${f2(tFicha)} min).`
       }
       if (origem === null) {
@@ -1459,12 +1529,56 @@ export default {
       if (tRef == null) {
         return `A Eficiência Geral utiliza o Tempo Padrão da Etapa (${f2(tPadrao)} min) porque não existe Tempo Referência do Profissional disponível.`
       }
-      if (tFicha == null) {
-        return `A Eficiência Geral utiliza o Tempo Padrão da Etapa (${f2(tPadrao)} min) porque não há Tempo Ficha para comparar com o Tempo Referência do Profissional (${f2(tRef)} min).`
-      }
       return `A Eficiência Geral utiliza o Tempo Padrão da Etapa (${f2(tPadrao)} min), pois o Tempo Referência do Profissional (${f2(tRef)} min) não é menor que o Tempo Ficha (${f2(tFicha)} min).`
     },
 
+    // ══════════════════════════════════════════════════════════════════
+    // EFICIÊNCIA GERAL (OFICIAL) DE UM PROFISSIONAL — MEMÓRIA DE CÁLCULO
+    // ══════════════════════════════════════════════════════════════════
+    // FÓRMULA
+    //
+    //   Eficiência Geral (%) =
+    //       Σ (peças do lançamento × tempo aplicado do lançamento) × 100
+    //       ───────────────────────────────────────────────────────────
+    //                    Σ (minutos efetivamente trabalhados)
+    //
+    //   tempo aplicado = MENOR entre Tempo Ficha da etapa e Tempo Referência
+    //                    do profissional naquela etapa/OP/data (regra SAM);
+    //                    se só um dos dois existir, usa-se o que existir.
+    //                    → resolverTempoOficialLinha()
+    //
+    // DADOS UTILIZADOS (montados em executarBuscaMetaDia, já normalizados)
+    //   • peças ......... linha.registros[hora].quantidade
+    //   • minutos ....... linha.registros[hora].tempoProduzido
+    //                     (minutos daquela hora; no máximo 60 por hora/pessoa)
+    //   • Tempo Ficha ... linha.tempoPadrao (producao_etapa.tempo_padrao),
+    //                     com fallback para o cadastro da etapa
+    //   • Tempo Ref. .... resolverTempoReferenciaComOrigem(func, linha, …, data)
+    //   • ausência ...... horas bloqueadas por ausência são descartadas dos
+    //                     DOIS lados (peças e minutos), pela mesma função
+    //
+    // ETAPAS DO CÁLCULO
+    //   1. Para cada linha (etapa × OP) do profissional, varre os registros de
+    //      hora em hora e acumula, no MESMO laço, as peças e os minutos. Isso
+    //      garante que numerador e denominador cubram exatamente os mesmos
+    //      lançamentos — o erro clássico aqui é somar o tempo de um lugar e a
+    //      produção de outro, o que infla o percentual.
+    //   2. Resolve o tempo aplicado da linha e acumula `peças × tempo` em
+    //      quatro acumuladores INDEPENDENTES: padrão, ficha, referência e o
+    //      usado pela Geral. Nenhum indicador é derivado do outro.
+    //   3. Divide o acumulado usado pela soma dos minutos. Se alguma linha com
+    //      produção ficou sem tempo resolvido, a Geral fica INDISPONÍVEL
+    //      (null → "—") em vez de completar com um tempo inventado.
+    //   4. Arredonda só no fim (2 casas), para o número exibido bater com a
+    //      fórmula mostrada no painel de detalhes.
+    //
+    // POR QUE RAZÃO DE TOTAIS (e nunca média de percentuais)
+    //   Eficiência é razão, não média. Somando peças × tempo e minutos de
+    //   todas as etapas, cada lançamento pesa exatamente o tempo que consumiu;
+    //   uma média de percentuais daria o mesmo peso a 10 min e a 500 min. É a
+    //   mesma metodologia dos relatórios oficiais do backend
+    //   (backend/utils/producaoCalculos.js → montarEficienciasPorCriterio), em
+    //   que a Geral também é o consolidado do tempo aplicado.
     calcularMetricasFuncionario(func) {
       const data = this.dataSelecionada
       const producao = this.calcularTotalFuncionario(func)
@@ -1490,16 +1604,29 @@ export default {
         referencia = valido(r) ? r : null
       }
 
-      // GERAL (OFICIAL) — escolha por etapa e soma de (peças × tempo escolhido).
-      const tot = calcularTotaisFuncionarioDia(func, this.etapasPorId, null, data)
-      const tempoRegistradoBruto = Number(tot?.tempoRegistrado)
-      const tempoRegistrado = valido(tempoRegistradoBruto) ? tempoRegistradoBruto : 0
-
+      // GERAL (OFICIAL) — acumula peças × tempo aplicado e os minutos no
+      // MESMO laço, a partir das MESMAS linhas e dos MESMOS registros.
       const acc = { padrao: novoAcc(), ficha: novoAcc(), ref: novoAcc(), usado: novoAcc() }
       const linhas = []
+      let minutosTrabalhados = 0
+
       for (const linha of func.linhas || []) {
+        // Peças exatamente como o resto da tela soma (respeita a ausência).
         const q = calcularTotalLinha(linha, func)
         if (!q) continue
+
+        // Minutos dos lançamentos que geraram `q`: registros com peças e com
+        // tempo medido, fora as horas bloqueadas por ausência. Antes o tempo
+        // vinha de `calcularTotaisFuncionarioDia`, que IGNORA linhas sem OP;
+        // a produção dessas linhas entrava no numerador sem os minutos no
+        // denominador (percentual inflado). Agora os dois lados são o mesmo
+        // conjunto de lançamentos.
+        for (const [hora, reg] of Object.entries(linha.registros || {})) {
+          if (horaBloqueadaPorAusencia(func, hora)) continue
+          if (!reg || !reg.quantidade || !reg.tempoProduzido) continue
+          minutosTrabalhados += Number(reg.tempoProduzido)
+        }
+
         const info = this.resolverTempoOficialLinha(func, linha, q)
         linhas.push(info)
         somarAcc(acc.padrao, q, info.tPadrao)
@@ -1508,13 +1635,19 @@ export default {
         somarAcc(acc.usado, q, info.tUsado)
       }
 
+      // Acumulados arredondados apenas no fim: 2 casas, sem arredondamento
+      // intermediário (evita 1000,49 virar 1000 e distorcer a razão).
+      const r2 = (v) => (v == null ? null : arred2(v))
       const totais = {
-        padrao: totalAcc(acc.padrao),
-        ficha: totalAcc(acc.ficha),
-        ref: this.isFabrica ? totalAcc(acc.ref) : null,
-        usado: totalAcc(acc.usado),
+        padrao: r2(totalAcc(acc.padrao)),
+        ficha: r2(totalAcc(acc.ficha)),
+        ref: this.isFabrica ? r2(totalAcc(acc.ref)) : null,
+        usado: r2(totalAcc(acc.usado)),
       }
 
+      const tempoRegistrado = arred2(minutosTrabalhados)
+      // Numerador e denominador já estão nos mesmos lançamentos; `usado` só é
+      // null quando alguma etapa com produção não tem NENHUM tempo resolvido.
       const geral =
         tempoRegistrado > 0 && totais.usado != null
           ? arred2((totais.usado / tempoRegistrado) * 100)

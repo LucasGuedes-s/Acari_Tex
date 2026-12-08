@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const jwtMiddleware = require('../middlewares/auth');
 const apiKeyAuth = require('../middlewares/apiKeyAuth');
+const stationApiKeyAuth = require('../middlewares/stationApiKeyAuth');
+const webhookApiKeyAuth = require('../middlewares/webhookApiKeyAuth');
 const cycleCountController = require('../Controllers/CycleCountController');
 
 // ═══════════════════════════════════════════════════════════════
@@ -27,8 +29,9 @@ router.get('/cyclecount/sessions/:station_id', [jwtMiddleware], cycleCountContro
 // WEBHOOK
 // ═══════════════════════════════════════════════════════════════
 
-// Receive cycle events from CycleCount
-router.post('/cyclecount/webhook', [apiKeyAuth], cycleCountController.postWebhook);
+// Receive events from CycleCount cameras (global key) and from ESP32 sensors
+// (station key). Both types are delivered to the same handler.
+router.post('/cyclecount/webhook', [webhookApiKeyAuth], cycleCountController.postWebhook);
 
 // ═══════════════════════════════════════════════════════════════
 // EVENTS
@@ -53,5 +56,18 @@ router.get('/cyclecount/health', cycleCountController.getHealth);
 
 // Station-specific health check
 router.get('/cyclecount/stations/:station_id/health', [jwtMiddleware], cycleCountController.getStationHealth);
+
+// ═══════════════════════════════════════════════════════════════
+// STATIONS (ESP32 boards)
+// ═══════════════════════════════════════════════════════════════
+
+// Session lookup used by the board on boot and every 30 seconds.
+// Authenticated with the board's own x-api-key. Returns 204 when no session.
+router.get('/cyclecount/stations/:station_id/session', [stationApiKeyAuth], cycleCountController.getStationSession);
+
+// Station registry (Linha Tex UI)
+router.post('/cyclecount/stations', [jwtMiddleware], cycleCountController.postStation);
+router.get('/cyclecount/stations', [jwtMiddleware], cycleCountController.getStations);
+router.patch('/cyclecount/stations/:station_id', [jwtMiddleware], cycleCountController.patchStation);
 
 module.exports = router;

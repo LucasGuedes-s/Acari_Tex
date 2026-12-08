@@ -1,4 +1,12 @@
 const cycleCountService = require('../Services/CycleCount.services');
+const cycleCountStations = require('../Services/CycleCountStations.services');
+
+function respondError(res, err, context) {
+  console.error(context, err.message);
+  const statusCode = err.statusCode || 500;
+  const code = err.code || 'INTERNAL_ERROR';
+  return res.status(statusCode).json({ error: code, message: err.message });
+}
 
 // ═══════════════════════════════════════════════════════════════
 // SESSION CONTROLLERS
@@ -58,6 +66,25 @@ async function getSessions(req, res, next) {
   }
 }
 
+async function getStationSession(req, res, next) {
+  try {
+    const { station_id } = req.params;
+    const station = req.station; // preenchido por stationApiKeyAuth
+
+    const session = await cycleCountService.getStationSessionPayload(station_id, station.estabelecimentoCnpj);
+
+    if (!session) {
+      // Sem sessão aberta: 204 sem corpo, como o firmware espera.
+      return res.status(204).end();
+    }
+
+    cycleCountStations.touchStation(station.id);
+    return res.status(200).json(session);
+  } catch (err) {
+    return respondError(res, err, 'Erro ao consultar sessão da estação:');
+  }
+}
+
 async function getSessionByStation(req, res, next) {
   try {
     const cnpj = req.user.cnpj;
@@ -80,7 +107,11 @@ async function getSessionByStation(req, res, next) {
 async function postWebhook(req, res, next) {
   try {
     const rawPayload = req.body;
-    const cnpj = rawPayload.estabelecimento_cnpj;
+
+    // Estação autenticada pela própria chave: o estabelecimento vem dela.
+    // A chave global (câmeras) continua exigindo estabelecimento_cnpj no corpo.
+    const cnpj = rawPayload.estabelecimento_cnpj
+      || (req.apiKeyType === 'station' && req.station ? req.station.estabelecimentoCnpj : null);
 
     if (!cnpj) {
       return res.status(400).json({
@@ -89,7 +120,31 @@ async function postWebhook(req, res, next) {
       });
     }
 
-    const result = await cycleCountService.processCycleEvent(req.body, cnpj, rawPayload);
+    const result = await cycleCountService.processWebhookEvent(req.body, cnpj, rawPayload, {
+      station: req.station || null,
+      apiKeyType: req.apiKeyType || 'global',
+    });
+
+    if (result.kind === 'adjustment') {
+      if (req.io) {
+        req.io.emit(`nova_atualizacao_${cnpj}`, {
+          type: 'cyclecount_adjustment',
+          production: result.production,
+          adjustment: {
+            eventId: result.adjustment.eventId,
+            delta: result.adjustment.delta,
+            reason: result.adjustment.reason,
+          },
+        });
+      }
+      return res.status(201).json({
+        message: 'Ajuste registrado.',
+        event_id: result.adjustment.eventId,
+        delta: result.adjustment.delta,
+        ref_cycle_id: result.adjustment.refCycleId,
+        production_id: result.production.id_da_producao,
+      });
+    }
 
     if (result.production) {
       // Cycle event with CONFIRMED + cycle_completed → production created
@@ -198,6 +253,42 @@ async function getHealth(req, res, next) {
   }
 }
 
+// ═══════════════════════════════════════════════════════════════
+// STATION MANAGEMENT CONTROLLERS
+// ═══════════════════════════════════════════════════════════════
+
+async function postStation(req, res, next) {
+  try {
+    const cnpj = req.user.cnpj;
+    const result = await cycleCountStations.createStation(req.body, cnpj);
+    // A API Key em texto puro só aparece nesta resposta.
+    res.status(201).json(result);
+  } catch (err) {
+    return respondError(res, err, 'Erro ao criar estação CycleCount:');
+  }
+}
+
+async function getStations(req, res, next) {
+  try {
+    const cnpj = req.user.cnpj;
+    const stations = await cycleCountStations.listStations(cnpj);
+    res.status(200).json(stations);
+  } catch (err) {
+    return respondError(res, err, 'Erro ao listar estações CycleCount:');
+  }
+}
+
+async function patchStation(req, res, next) {
+  try {
+    const cnpj = req.user.cnpj;
+    const { station_id } = req.params;
+    const result = await cycleCountStations.updateStation(station_id, cnpj, req.body || {});
+    res.status(200).json(result);
+  } catch (err) {
+    return respondError(res, err, 'Erro ao atualizar estação CycleCount:');
+  }
+}
+
 async function getStationHealth(req, res, next) {
   try {
     const cnpj = req.user.cnpj;
@@ -216,6 +307,10 @@ module.exports = {
   deleteSession,
   getSessions,
   getSessionByStation,
+  getStationSession,
+  postStation,
+  getStations,
+  patchStation,
   postWebhook,
   getEvents,
   postAdjust,

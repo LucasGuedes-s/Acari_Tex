@@ -68,6 +68,7 @@ model Estabelecimento {
   tarefas            Tarefas[]
   usuarios           Usuarios[]
   cycleCountSessions CycleCountSession[]
+  cycleCountStations CycleCountStation[]
   criadoEm           DateTime            @default(now())
 }
 
@@ -379,10 +380,32 @@ model Financeiro {
   @@index([estabelecimentoCnpj], map: "Financeiro_estabelecimentoCnpj_fkey")
 }
 
+/// Estação (máquina de costura) com placa ESP32 de sensor de vibração.
+/// A chave fica armazenada apenas como hash SHA-256 (a chave tem 192 bits de
+/// entropia, então o hash é suficiente e permite busca direta por índice unique).
+model CycleCountStation {
+  id                  Int      @id @default(autoincrement())
+  stationId           String   @unique
+  name                String
+  estabelecimentoCnpj String
+  apiKeyHash          String   @unique @db.VarChar(64)
+  apiKeyHint          String   @db.VarChar(16)
+  status              String   @default("active")
+  lastSeenAt          DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  estabelecimento     Estabelecimento @relation(fields: [estabelecimentoCnpj], references: [cnpj])
+
+  @@index([estabelecimentoCnpj])
+}
+
 model CycleCountSession {
   id                  Int               @id @default(autoincrement())
   sessionId           String            @unique
   stationId           String
+  /// Preenchido apenas enquanto a sessão está aberta: garante, pelo índice
+  /// unique, no máximo uma sessão aberta por estação (inclusive em corrida).
+  activeStationKey    String?           @unique
   estabelecimentoCnpj String
   operatorId          String
   opId                Int
@@ -397,6 +420,7 @@ model CycleCountSession {
   op                  PecasOP           @relation(fields: [opId], references: [id_da_op])
   operation           Etapa?            @relation(fields: [operationId], references: [id_da_funcao])
   events              CycleCountEvent[]
+  adjustments         CycleCountAdjustment[]
 
   @@index([estabelecimentoCnpj])
   @@index([operatorId])
@@ -437,15 +461,23 @@ model CycleCountEvent {
 
 model CycleCountAdjustment {
   id                Int             @id @default(autoincrement())
+  /// Idempotência dos ajustes enviados pela placa (sensor-vibracao).
+  eventId           String?         @unique
   cycleCountEventId Int
+  sessionId         String?
+  stationId         String?
+  refCycleId        Int?
   delta             Int
   reason            String?
   user              String?
+  source            String?
+  rawPayload        Json?
   createdAt         DateTime        @default(now())
   cycleCountEvent   CycleCountEvent @relation(fields: [cycleCountEventId], references: [id])
+  session           CycleCountSession? @relation(fields: [sessionId], references: [sessionId])
 
-  @@unique([cycleCountEventId])
   @@index([cycleCountEventId])
+  @@index([sessionId])
 }
 
 
