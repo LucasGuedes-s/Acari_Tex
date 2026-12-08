@@ -58,7 +58,6 @@
             <div class="funcionario">Nome: {{ funcionario.nome }}</div>
             <div class="funcionario">Funções: {{ funcionario.funcoes }}</div>
             <div class="funcionario">Notas: {{ funcionario.notas }}</div>
-            <div class="funcionario">Status: {{ rotuloStatus(funcionario.status) }}</div>
           </div>
         </div>
 
@@ -432,12 +431,6 @@ export default {
     }
   },
   methods: {
-    rotuloStatus(status) {
-      if (status === 'ativo') return 'Ativo'
-      if (status === 'inativo') return 'Inativo'
-      return 'Sem status definido'
-    },
-
     iniciais(nome) {
       if (!nome) return '?';
       const partes = nome.trim().split(/\s+/);
