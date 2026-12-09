@@ -4,6 +4,39 @@ const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 
+// Autenticação exclusiva das integrações externas
+function validarChaveIntegracao(req, res, next) {
+    const chaveRecebida = req.headers['x-api-key'];
+    const chaveConfigurada = process.env.INTEGRACAO_WHATSAPP_API_KEY;
+
+    if (!chaveConfigurada) {
+        console.error('INTEGRACAO_WHATSAPP_API_KEY não configurada.');
+
+        return res.status(500).json({
+            erro: 'Autenticação da integração não configurada.'
+        });
+    }
+
+    if (!chaveRecebida || chaveRecebida !== chaveConfigurada) {
+        return res.status(401).json({
+            erro: 'Acesso não autorizado.'
+        });
+    }
+
+    next();
+}
+
+router.get(
+    '/whatsapp/validar-integracao',
+    validarChaveIntegracao,
+    (req, res) => {
+        return res.json({
+            sucesso: true,
+            mensagem: 'Integração WhatsApp autenticada.'
+        });
+    }
+);
+
 const FUSO_SP = 'America/Sao_Paulo';
 
 function horaParaMinutos(hora) {
@@ -129,12 +162,72 @@ function resolverSAM(funcionarioEmail, idDaFuncao, idDaOp, tempoPadraoEtapa, eta
 // ROTAS EXISTENTES
 // ═══════════════════════════════════════════════════════════════
 
-router.get("/usuarios/telefone/:telefone", async function(req, res) {
-  var telefone = req.params.telefone;
-  var usuario = await prisma.usuarios.findFirst({ where: { telefone: telefone } });
-  if (!usuario) { return res.status(404).json({ error: "Nao encontrado" }); }
-  res.json(usuario);
-});
+router.get(
+    '/usuarios/telefone/:telefone',
+    validarChaveIntegracao,
+    async (req, res) => {
+        try {
+            const telefone = req.params.telefone.replace(/\D/g, '');
+
+            const usuario = await prisma.usuarios.findFirst({
+                where: {
+                    telefone: telefone
+                },
+                select: {
+                    nome: true,
+                    email: true,
+                    telefone: true,
+                    permissoes: true,
+                    superAdmin: true,
+                    status: true,
+                    estabelecimentoCnpj: true
+                }
+            });
+
+            if (!usuario) {
+                return res.status(404).json({
+                    erro: 'Usuário não encontrado.'
+                });
+            }
+
+            if (usuario.status !== 'ativo') {
+                return res.status(403).json({
+                    erro: 'Usuário inativo.'
+                });
+            }
+
+            const autorizado =
+                usuario.superAdmin === true ||
+                usuario.permissoes === 1 ||
+                usuario.permissoes === 3;
+
+            if (!autorizado) {
+                return res.status(403).json({
+                    erro: 'Usuário sem permissão para consultar informações do estabelecimento.'
+                });
+            }
+
+            return res.json({
+                autorizado: true,
+                usuario: {
+                    nome: usuario.nome,
+                    email: usuario.email,
+                    telefone: usuario.telefone,
+                    permissoes: usuario.permissoes,
+                    superAdmin: usuario.superAdmin,
+                    estabelecimentoCnpj: usuario.estabelecimentoCnpj
+                }
+            });
+
+        } catch (error) {
+            console.error('Erro ao consultar usuário WhatsApp:', error);
+
+            return res.status(500).json({
+                erro: 'Erro interno ao consultar usuário.'
+            });
+        }
+    }
+);
 
 router.post("/auth/login-cpf", async function(req, res) {
   var cpf = req.body.cpf;
@@ -152,15 +245,48 @@ router.post("/auth/login-cpf", async function(req, res) {
 // da requisicao. Formulas identicas a producaoCompartilhada.js.
 // ═══════════════════════════════════════════════════════════════
 
-router.get("/producao/telefone/:telefone/hoje", async function(req, res) {
+router.get(
+  "/producao/telefone/:telefone/hoje",
+  validarChaveIntegracao,
+  async function(req, res) {
   try {
-    var telefone = req.params.telefone;
+    var telefone = req.params.telefone.replace(/\D/g, '');
     // 1. USUARIO
     var usuario = await prisma.usuarios.findFirst({
       where: { telefone: telefone },
-      select: { email: true, nome: true, estabelecimentoCnpj: true }
+      select: {
+        email: true,
+        nome: true,
+        estabelecimentoCnpj: true,
+        permissoes: true,
+        superAdmin: true,
+        status: true
+      }
     });
-    if (!usuario) { return res.status(404).json({ erro: "Usuario nao encontrado em nosso banco de dados" }); }
+
+    if (!usuario) {
+      return res.status(404).json({
+        erro: "Usuario nao encontrado"
+      });
+    }
+
+    if (usuario.status !== "ativo") {
+      return res.status(403).json({
+        erro: "Usuario inativo"
+      });
+    }
+
+    var autorizado =
+      usuario.superAdmin === true ||
+      usuario.permissoes === 1 ||
+      usuario.permissoes === 3;
+
+    if (!autorizado) {
+      return res.status(403).json({
+        erro: "Usuario sem permissao para consultar a producao"
+      });
+    }
+
     var cnpj = usuario.estabelecimentoCnpj;
 
     // 2. ESTABELECIMENTO (CNPJ como STRING, nunca objeto)
