@@ -17,8 +17,7 @@ import Chart from "chart.js/auto";
 export default {
   props: {
     tempoPeca: { type: Number, required: true },
-    etapasSelecionadas: { type: Array, required: true },
-    etapasDefinidas: { type: Array, required: true }
+    etapasSelecionadas: { type: Array, required: true }
   },
 
   setup(props) {
@@ -34,13 +33,9 @@ export default {
       const valores = [props.tempoPeca || 0];
       const cores = ["#16a34a"]; // peça em destaque
 
-      props.etapasSelecionadas.forEach(nomeEtapa => {
-        const etapa = props.etapasDefinidas.find(
-          e => e.descricao === nomeEtapa
-        );
-
-        labels.push(nomeEtapa);
-        valores.push(etapa?.tempo_padrao || 0);
+      props.etapasSelecionadas.forEach(etapa => {
+        labels.push(etapa.descricao);
+        valores.push(etapa.tempo_padrao || 0);
         cores.push("#2563eb");
       });
 

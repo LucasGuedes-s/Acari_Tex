@@ -105,7 +105,7 @@ async function postImportarPdf(req, res) {
       orderBy: { descricao: 'asc' },
     });
 
-    const dados = extrairDadosOp(resultado.texto, etapas);
+    const dados = extrairDadosOp(resultado.texto, etapas, resultado.operacoesBol);
     const avisos = [];
 
     // Número da OP: o sistema não possui campo próprio (id_da_op é automático),
@@ -132,10 +132,10 @@ async function postImportarPdf(req, res) {
     }
 
     if (dados.etapasNaoReconhecidas.length) {
-      avisos.push(
-        'Algumas etapas do documento não correspondem às etapas cadastradas. ' +
-          'Selecione manualmente na etapa "Processo de Produção".'
-      );
+      avisos.push(dados.operacoesBol
+        ? 'As etapas novas serão cadastradas ao salvar a OP.'
+        : 'Algumas etapas do documento não correspondem às etapas cadastradas. ' +
+          'Selecione manualmente na etapa "Processo de Produção".');
     }
     if (dados.camposNaoEncontrados.length) {
       avisos.push(
@@ -155,10 +155,12 @@ async function postImportarPdf(req, res) {
       informacoes: {
         numero_op: numero,
         referencia: dados.informacoes.referencia,
+        materialSap: dados.informacoes.materialSap ?? null,
         opExistente,
       },
       etapas: dados.etapas,
       etapasNaoReconhecidas: dados.etapasNaoReconhecidas,
+      operacoesBol: dados.operacoesBol,
       avisos,
     });
   } catch (err) {

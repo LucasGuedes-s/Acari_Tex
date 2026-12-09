@@ -69,12 +69,18 @@ async function extrairTextoPdf(buffer) {
 
   let texto = '';
   let paginas = 0;
+  let operacoesBol = null;
   try {
     paginas = documento.numPages;
     for (let p = 1; p <= paginas; p++) {
       const pagina = await documento.getPage(p);
       const conteudo = await pagina.getTextContent();
       texto += montarTextoDaPagina(conteudo) + '\n';
+      const operacoes = lerTabelaBol(conteudo.items);
+      if (operacoes) {
+        operacoesBol ??= [];
+        operacoesBol.push(...operacoes);
+      }
       pagina.cleanup();
     }
   } catch (e) {
@@ -106,7 +112,7 @@ async function extrairTextoPdf(buffer) {
     throw err;
   }
 
-  return { texto, paginas, caracteres: texto.length };
+  return { texto, paginas, caracteres: texto.length, operacoesBol };
 }
 
 // Reconstrói o texto de uma página a partir dos itens do PDF.js,
@@ -321,7 +327,9 @@ const NAO_E_DESCRICAO = '(?<!\\b(?:por|da|de|do|no|na|em|com)\\s)';
 // Extração dos campos
 // ─────────────────────────────────────────────────────────────
 
-function extrairDadosOp(texto, etapasEstabelecimento = []) {
+function extrairDadosOp(texto, etapasEstabelecimento = [], operacoesBol = null) {
+  const documento = texto;
+  if (operacoesBol) texto = texto.split(/^[ \t]*ord\.[ \t]*op\b/im, 1)[0];
   const plano = normalizar(texto);
 
   const campos = {
@@ -389,7 +397,7 @@ function extrairDadosOp(texto, etapasEstabelecimento = []) {
   );
 
   // "500 peças" / "500 pçs" quando não houver rótulo explícito
-  if (campos.quantidade_pecas === null) {
+  if (!operacoesBol && campos.quantidade_pecas === null) {
     const m = plano.match(
       /(\d[\d./,\s]*)\s*(?:unid(?:ades)?|un|pca[s]?|peca[s]?|pares|itens)\b/
     );
@@ -456,7 +464,20 @@ function extrairDadosOp(texto, etapasEstabelecimento = []) {
     observacao
   );
 
-  const etapas = identificarEtapas(texto, etapasEstabelecimento);
+  if (operacoesBol) {
+    const referenciaBol = texto.match(/^BOL[ \t]+Alt\.[ \t]*\d+[ \t]*-[ \t]*([a-z0-9.]+)[ \t]*$/im);
+    informacoes.referencia ??= referenciaBol?.[1] ?? null;
+    informacoes.materialSap = texto.match(/^Material SAP[ \t]+(\d+)[ \t]*$/im)?.[1] ?? null;
+    campos.descricao ??= extrairPorRotulo(plano, texto, ['(?:^|\\n)descricao[ \\t]+'], textoLivre);
+    campos.tempo_padrao ??= extrairPorRotulo(
+      normalizar(documento),
+      documento,
+      ['(?:^|\\n)relatorio[ \\t]+(?=\\d+(?:[.,]\\d+)?[ \\t]*(?:\\n|$))'],
+      decimal
+    );
+  }
+
+  const etapas = identificarEtapas(texto, etapasEstabelecimento, operacoesBol);
 
   const camposNaoEncontrados = Object.keys(campos).filter(
     (k) => campos[k] === null || campos[k] === undefined
@@ -468,6 +489,7 @@ function extrairDadosOp(texto, etapasEstabelecimento = []) {
     informacoes,
     etapas: etapas.encontradas,
     etapasNaoReconhecidas: etapas.naoReconhecidas,
+    operacoesBol: etapas.operacoes || null,
   };
 }
 
@@ -476,18 +498,134 @@ function extrairDadosOp(texto, etapasEstabelecimento = []) {
 // estabelecimento (nunca cria etapa duplicada por aqui)
 // ─────────────────────────────────────────────────────────────
 
-function identificarEtapas(texto, etapasEstabelecimento) {
+// O cabeçalho fornece as posições das colunas de cada página. Assim,
+// comentários e centros de trabalho podem ocupar várias linhas sem virar etapas.
+function lerTabelaBol(itens) {
+  const blocos = itens
+    .filter((item) => item.str?.trim() && item.transform)
+    .map(({ str, transform: [, , , , x, y] }) => ({ str, x, y }))
+    .sort((a, b) => b.y - a.y);
+  const linhas = [];
+  for (const bloco of blocos) {
+    const ultima = linhas.at(-1);
+    if (ultima && ultima.y - bloco.y <= 2) {
+      ultima.blocos.push(bloco);
+    } else {
+      linhas.push({ y: bloco.y, blocos: [bloco] });
+    }
+  }
+
+  const cabecalhos = ['ord. op', 'operacao', 'centro de trabalho', 'tempo', 'pecas/hora'];
+  for (const [indice, linha] of linhas.entries()) {
+    const colunas = cabecalhos.map((titulo) => linha.blocos.find(
+      (bloco) => colapsar(semAcento(bloco.str)) === titulo
+    )?.x);
+    if (!colunas.every((x, i) => i === 0 ? x !== undefined : x > colunas[i - 1])) continue;
+
+    const [, operacao, centro, tempo, produtividade] = colunas;
+    const comentario = linha.blocos.find(({ str }) => colapsar(semAcento(str)) === 'comentario')?.x ?? Infinity;
+    const operacoes = [];
+    let atual = null;
+    for (const linhaDados of linhas.slice(indice + 1)) {
+      const ordenados = linhaDados.blocos.sort((a, b) => a.x - b.x);
+      const lerColuna = (inicio, fim) => colapsar(ordenados
+        .filter(({ x }) => x >= inicio - 2 && x < fim - 2)
+        .map(({ str }) => str).join(' '));
+      const ordem = lerColuna(-Infinity, operacao);
+      const descricao = lerColuna(operacao, centro);
+      const minutos = lerColuna(tempo, produtividade);
+      const centroTrabalho = lerColuna(centro, tempo);
+      const pecasHora = lerColuna(produtividade, comentario);
+
+      if (/^\d+$/.test(ordem)) {
+        atual = descricao && /^\d+(?:[.,]\d+)?$/.test(minutos)
+          ? {
+            ordem: Number(ordem),
+            descricao,
+            tempo_documento: Number(minutos.replace(',', '.')),
+            centro_trabalho: centroTrabalho,
+            pecas_hora: /^\d+$/.test(pecasHora) ? Number(pecasHora) : null,
+          }
+          : null;
+        if (atual) operacoes.push(atual);
+      } else if (atual && !ordem && !minutos && !pecasHora && (descricao || centroTrabalho)) {
+        atual.descricao = colapsar(`${atual.descricao} ${descricao}`);
+        atual.centro_trabalho = colapsar(`${atual.centro_trabalho} ${centroTrabalho}`);
+      } else {
+        atual = null;
+      }
+    }
+    return operacoes;
+  }
+  return null;
+}
+
+const EQUIVALENCIAS_BOL = {
+  'preparar gola': ['unir gola'],
+  'pregar gola': ['pregar gola over'],
+  'pregar manga aberta': ['pregar manga'],
+  'fechar laterais': ['fechar lateral'],
+  'inspecao final': ['revisao final'],
+};
+
+const APROXIMACOES_BOL = {
+  'rebater decote': ['pregar vivo no decote', 'pesponto'],
+};
+
+function chaveEtapaBol(descricao) {
+  return colapsar(semAcento(descricao)
+    .replace(/\(\s*\d+(?:[.,]\d+)?\s*min\s*\)\s*$/, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\bfz\b/g, 'fazer')
+    .replace(/\bpg\b/g, 'pregar'));
+}
+
+function identificarEtapasBol(operacoes, base) {
+  const detalhes = operacoes.map((operacao) => {
+    const chave = chaveEtapaBol(operacao.descricao);
+    const equivalencias = EQUIVALENCIAS_BOL[chave] || [];
+    const aproximacoes = APROXIMACOES_BOL[chave] || [];
+    const diferencaTempo = (etapa) => etapa.tempo_padrao > 0
+      ? Math.abs(etapa.tempo_padrao - operacao.tempo_documento)
+      : Infinity;
+
+    const candidatas = base.flatMap((etapa) => {
+      if (etapa.chave === chave) return [{ ...etapa, prioridade: 0 }];
+      if (equivalencias.includes(etapa.chave)) return [{ ...etapa, prioridade: 1 }];
+      if (aproximacoes.includes(etapa.chave)) return [{ ...etapa, prioridade: 2 }];
+      return [];
+    }).sort((a, b) => a.prioridade - b.prioridade
+      || diferencaTempo(a) - diferencaTempo(b)
+      || a.id_da_funcao - b.id_da_funcao)
+      .map(({ chave: _, prioridade, ...etapa }) => ({ ...etapa, aproximada: prioridade === 2 }));
+
+    return { ...operacao, candidatas };
+  });
+
+  return {
+    operacoes: detalhes,
+    encontradas: detalhes.flatMap(({ candidatas: [etapa], tempo_documento }) =>
+      etapa ? [{ ...etapa, tempo_documento }] : []
+    ),
+    naoReconhecidas: detalhes.filter(({ candidatas }) => !candidatas.length).map(({ descricao }) => descricao),
+  };
+}
+
+function identificarEtapas(texto, etapasEstabelecimento, operacoesBol = null) {
   const plano = normalizar(texto);
+  const chaveEtapa = operacoesBol ? chaveEtapaBol : (descricao) => colapsar(semAcento(descricao));
 
   const base = (Array.isArray(etapasEstabelecimento) ? etapasEstabelecimento : [])
     .filter((e) => e && e.descricao)
     .map((e) => ({
       id_da_funcao: e.id_da_funcao,
       descricao: e.descricao,
-      chave: semAcento(e.descricao).replace(/\s+/g, ' ').trim().toLowerCase(),
+      chave: chaveEtapa(e.descricao),
       tempo_padrao: e.tempo_padrao ?? null,
     }))
     .filter((e) => e.chave);
+
+  if (operacoesBol) return identificarEtapasBol(operacoesBol, base);
 
   const encontradas = [];
   const trechosOcupados = [];

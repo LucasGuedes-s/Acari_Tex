@@ -24,14 +24,14 @@ function verificar(nome, obtido, esperado) {
   )
 }
 
-function gerarPdf(linhas) {
+function gerarPdf(escrever) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4' })
     const chunks = []
     doc.on('data', (c) => chunks.push(c))
     doc.on('end', () => resolve(Buffer.concat(chunks)))
     doc.on('error', reject)
-    for (const linha of linhas) doc.text(linha)
+    escrever(doc)
     doc.end()
   })
 }
@@ -61,7 +61,7 @@ async function principal() {
   // ─────────────────────────────────────────────────────────
   // 1. Extração de texto
   // ─────────────────────────────────────────────────────────
-  const pdfCompleto = await gerarPdf([
+  const pdfCompleto = await gerarPdf((doc) => [
     'Linha Tex',
     'Documento de Identificação Logística',
     'OP: 79',
@@ -72,7 +72,7 @@ async function principal() {
     'Data de Entrega: 10/06/2026',
     'Valor por Peça: R$ 4,50',
     'Observações: Entregar sem etiqueta',
-  ])
+  ].forEach((linha) => doc.text(linha)))
   const extraido = await extrairTextoPdf(pdfCompleto)
   verificar('PDF digital retorna texto', extraido.caracteres > 100, true)
 
@@ -194,6 +194,40 @@ async function principal() {
 
   const semEtapas = extrairDadosOp('OP: 5\nDescrição: Shorts', [])
   verificar('sem etapa no documento → lista vazia', semEtapas.etapas, [])
+
+  const bol = await gerarPdf((doc) => {
+    const colunas = [38, 90, 250, 375, 425, 490]
+    const linha = (y, valores) => valores.forEach((valor, i) => {
+      if (valor) doc.text(valor, colunas[i], y, { lineBreak: false })
+    })
+    doc.text('BOL Alt. 02 - I26.123.00001', 90, 40)
+    doc.text('Material SAP 000000000000123456', 90, 55)
+    linha(75, ['Ord. Op', 'Operação', 'Centro de Trabalho', 'Tempo', 'Peças/hora', 'Comentário'])
+    linha(90, ['8', 'FAZER BAINHA DE MANGA', 'GALONEIRA', '0,4', '150', 'Quantidade: 2'])
+    linha(102, ['', '', '', '', '', 'AGULHAS'])
+    linha(110, ['9', 'PREPARAR GOLA', 'RETA', '0,25', '240'])
+    linha(130, ['15', 'PREGAR VIÉS DE REFORÇO', 'RETA', '0,28', '214'])
+    linha(145, ['', 'OMBRO A OMBRO', 'FIXA'])
+    linha(165, ['16', 'REBATER DECOTE', 'GALONEIRA', '0,45', '133'])
+  })
+  const boletim = await extrairTextoPdf(bol)
+  const etapasBol = [
+    { id_da_funcao: 1, descricao: 'FAZER BAINHA DE MANGA', tempo_padrao: 0.31 },
+    { id_da_funcao: 2, descricao: 'fazer bainha de manga', tempo_padrao: 0.44 },
+    { id_da_funcao: 3, descricao: 'Unir gola', tempo_padrao: 0.25 },
+    { id_da_funcao: 4, descricao: 'Ombro a ombro', tempo_padrao: 0.45 },
+    { id_da_funcao: 5, descricao: 'Pregar vivo no decote', tempo_padrao: 0.5 },
+  ]
+  const dadosBol = extrairDadosOp(boletim.texto, etapasBol, boletim.operacoesBol)
+  verificar('BOL: referência preservada', dadosBol.informacoes.referencia, 'I26.123.00001')
+  verificar('BOL: material SAP mantém os zeros à esquerda', dadosBol.informacoes.materialSap, '000000000000123456')
+  verificar('BOL: comentário não define quantidade', dadosBol.campos.quantidade_pecas, null)
+  verificar('BOL: comentário da operação não preenche observações', dadosBol.campos.observacoes, null)
+  verificar('BOL: peças por hora da operação', dadosBol.operacoesBol[0]?.pecas_hora, 150)
+  verificar('BOL: escolhe pelo tempo e aplica equivalência', dadosBol.etapas.map(e => e.id_da_funcao), [2, 3, 5])
+  verificar('BOL: agrupa maiúsculas e minúsculas e ordena por tempo', dadosBol.operacoesBol[0]?.candidatas.map(e => e.id_da_funcao), [2, 1])
+  verificar('BOL: descrição completa sem correspondência parcial', dadosBol.etapasNaoReconhecidas, ['PREGAR VIÉS DE REFORÇO OMBRO A OMBRO'])
+  verificar('BOL: opção aproximada sinalizada', dadosBol.operacoesBol[3]?.candidatas[0]?.aproximada, true)
 
   // ─────────────────────────────────────────────────────────
   // 6. PDF real gerado pelo sistema (quando presente)

@@ -9,7 +9,7 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
             Cadastrar nova peça
           </div>
-        </div> -->
+        </div>
 
         <!-- Stepper -->
         <div class="stepper-card">
@@ -131,15 +131,15 @@
             <div class="chips-grid">
               <div
                 v-for="etapaItem in locaisPredefinidos"
-                :key="etapaItem.id"
+                :key="etapaItem.id_da_funcao"
                 class="etapa-chip"
-                :class="{ 'chip-added': novaPeca.producao.includes(etapaItem.descricao) }"
+                :class="{ 'chip-added': novaPeca.producao.some((etapa) => etapa.id_da_funcao === etapaItem.id_da_funcao) }"
                 draggable="true"
-                @dragstart="onDragStart(etapaItem.descricao)"
-                @click="adicionarEtapa(etapaItem.descricao)"
+                @dragstart="onDragStart(etapaItem)"
+                @click="adicionarEtapa(etapaItem)"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                {{ etapaItem.descricao }}
+                {{ formatarEtapa(etapaItem) }}
               </div>
             </div>
 
@@ -154,7 +154,7 @@
               </div>
 
               <div class="pipeline-flow" v-if="novaPeca.producao.length > 0">
-                <template v-for="(local, index) in novaPeca.producao" :key="index">
+                <template v-for="(local, index) in novaPeca.producao" :key="chaveEtapa(local)">
                   <div
                     class="pipeline-node"
                     draggable="true"
@@ -162,7 +162,7 @@
                     @dragover.prevent
                     @dragenter="dragEnter(index)"
                   >
-                    <span>{{ local }}</span>
+                    <span>{{ formatarEtapa(local) }}</span>
                     <button class="remove-node" @click.stop="removerLocal(index)">✕</button>
                   </div>
                   <span v-if="index < novaPeca.producao.length - 1" class="arrow-sep">
@@ -176,7 +176,6 @@
             <GraficoTempoPadrao
               :tempoPeca="novaPeca.tempo_padrao"
               :etapasSelecionadas="novaPeca.producao"
-              :etapasDefinidas="locaisPredefinidos"
             />
 
             <div class="actions-row">
@@ -237,22 +236,22 @@
               </div>
               <div v-else class="prof-list">
                 <div
-                  v-for="etapaNome in novaPeca.producao"
-                  :key="etapaNome"
+                  v-for="etapa in novaPeca.producao"
+                  :key="chaveEtapa(etapa)"
                   class="prof-row"
                 >
                   <div class="prof-avatar">
-                    {{ getInitials(getMelhorFuncionario(etapaNome)?.nome) }}
+                    {{ getInitials(getMelhorFuncionario(etapa.descricao)?.nome) }}
                   </div>
                   <div class="prof-info">
-                    <span class="prof-name" v-if="getMelhorFuncionario(etapaNome)">
-                      {{ getMelhorFuncionario(etapaNome).nome }}
+                    <span class="prof-name" v-if="getMelhorFuncionario(etapa.descricao)">
+                      {{ getMelhorFuncionario(etapa.descricao).nome }}
                     </span>
                     <span class="prof-name vazio" v-else>Nenhum profissional indicado</span>
-                    <span class="prof-role">{{ etapaNome }}</span>
+                    <span class="prof-role">{{ formatarEtapa(etapa) }}</span>
                   </div>
-                  <span class="prof-badge" v-if="getMelhorFuncionario(etapaNome)">
-                    {{ getMelhorFuncionario(etapaNome).eficiencia }}% eficiência
+                  <span class="prof-badge" v-if="getMelhorFuncionario(etapa.descricao)">
+                    {{ getMelhorFuncionario(etapa.descricao).eficiencia }}% eficiência
                   </span>
                 </div>
               </div>
@@ -317,9 +316,10 @@
                 <div v-for="(aviso, i) in pdfResultado.avisos" :key="i" class="pdf-aviso">⚠ {{ aviso }}</div>
               </div>
 
-              <div v-if="pdfResultado.informacoes.numero_op || pdfResultado.informacoes.referencia" class="pdf-infos">
+              <div v-if="pdfResultado.informacoes.numero_op || pdfResultado.informacoes.referencia || pdfResultado.informacoes.materialSap" class="pdf-infos">
                 <span v-if="pdfResultado.informacoes.numero_op" class="pdf-info-chip">OP nº {{ pdfResultado.informacoes.numero_op }}</span>
                 <span v-if="pdfResultado.informacoes.referencia" class="pdf-info-chip">Referência: {{ pdfResultado.informacoes.referencia }}</span>
+                <span v-if="pdfResultado.informacoes.materialSap" class="pdf-info-chip">Material SAP: {{ pdfResultado.informacoes.materialSap }}</span>
                 <span class="pdf-info-chip muted">{{ pdfResultado.arquivo.nome }}</span>
               </div>
 
@@ -351,25 +351,38 @@
 
                 <div class="field">
                   <label>Tempo padrão (min) <span v-if="campoNaoIdentificado('tempo_padrao')" class="badge-nao">não identificado</span></label>
-                  <div class="input-wrap"><input v-model="pdfForm.tempo_padrao" type="number" min="0" step="0.5" placeholder="Ex: 5" /></div>
+                  <div class="input-wrap"><input v-model="pdfForm.tempo_padrao" type="number" min="0" step="any" placeholder="Ex: 5" /></div>
                 </div>
 
                 <div class="field full">
-                  <label>Observações <span v-if="campoNaoIdentificado('observacoes')" class="badge-nao">não identificado</span></label>
-                  <textarea v-model="pdfForm.observacoes" class="pdf-textarea" rows="2" placeholder="Observações encontradas no documento"></textarea>
+                  <label>Observações</label>
+                  <textarea v-model="pdfForm.observacoes" class="pdf-textarea" rows="2" placeholder="Adicione observações, se necessário"></textarea>
                 </div>
               </div>
 
               <div class="pdf-etapas">
                 <div class="pdf-etapas-label">Etapas identificadas no documento</div>
-                <div v-if="pdfForm.etapas.length" class="pdf-etapas-chips">
-                  <span v-for="(nome, i) in pdfForm.etapas" :key="nome" class="pdf-etapa-chip">
-                    {{ nome }}
-                    <button type="button" @click="removerEtapaImportada(i)">✕</button>
+                <div v-if="etapasSelecionadasPdf.length" class="pdf-etapas-chips">
+                  <span
+                    v-for="({ etapa, operacao, indice }) in etapasSelecionadasPdf"
+                    :key="indice"
+                    class="pdf-etapa-chip"
+                    :title="operacao ? [operacao.descricao, formatarTempo(operacao.tempo_documento), operacao.centro_trabalho].filter(Boolean).join(' · ') : undefined"
+                  >
+                    <span v-if="operacao && operacao.candidatas.length > 1" class="pdf-chip-escolha">
+                      {{ formatarEtapa(etapa) }}{{ etapa.aproximada ? ' · Aproximada' : '' }} <span aria-hidden="true">▾</span>
+                      <select v-model="operacao.id_da_funcao" :aria-label="'Escolher etapa para ' + operacao.descricao">
+                        <option v-for="candidata in operacao.candidatas" :key="candidata.id_da_funcao" :value="candidata.id_da_funcao">
+                          {{ formatarEtapa(candidata) }}{{ candidata.aproximada ? ' · Aproximada' : '' }}
+                        </option>
+                      </select>
+                    </span>
+                    <span v-else>{{ formatarEtapa(etapa) }}{{ etapa.aproximada ? ' · Aproximada' : '' }}</span>
+                    <button type="button" :aria-label="'Remover ' + etapa.descricao" @click="removerEtapaImportada(indice, operacao)">✕</button>
                   </span>
                 </div>
                 <p v-else class="pdf-etapas-vazio">Nenhuma etapa identificada — você poderá selecioná-las na próxima etapa.</p>
-                <p v-if="pdfResultado.etapasNaoReconhecidas && pdfResultado.etapasNaoReconhecidas.length" class="pdf-nao-reconhecidas">
+                <p v-if="!pdfForm.operacoesBol.length && pdfResultado.etapasNaoReconhecidas && pdfResultado.etapasNaoReconhecidas.length" class="pdf-nao-reconhecidas">
                   Não correspondem às etapas cadastradas: {{ pdfResultado.etapasNaoReconhecidas.join(", ") }}. Confirme as etapas manualmente na próxima etapa.
                 </p>
               </div>
@@ -445,6 +458,7 @@ export default {
         tempo_padrao: "",
         observacoes: "",
         etapas: [],
+        operacoesBol: [],
       },
       loading: false,
       insightIA: null,
@@ -452,6 +466,21 @@ export default {
   },
 
   computed: {
+    etapasSelecionadasPdf() {
+      if (this.pdfForm.operacoesBol.length) {
+        return this.pdfForm.operacoesBol.flatMap((operacao, indice) => {
+          if (operacao.id_da_funcao === "") return [];
+          if (!operacao.candidatas.length) {
+            const etapa = { descricao: operacao.descricao, tempo_padrao: operacao.tempo_documento };
+            return [{ etapa, operacao, indice }];
+          }
+          const etapa = operacao.candidatas.find((candidata) => candidata.id_da_funcao === operacao.id_da_funcao);
+          return etapa ? [{ etapa, operacao, indice }] : [];
+        });
+      }
+      return this.pdfForm.etapas.map((etapa, indice) => ({ etapa, indice }));
+    },
+
     reviewItems() {
       const p = this.novaPeca;
       const fmtDate = (v) => {
@@ -493,7 +522,7 @@ export default {
         {
           icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M5.34 18.66l-1.41 1.41M4.93 4.93l1.41 1.41M18.66 18.66l1.41 1.41"/></svg>`,
           label: "Processo de Produção",
-          value: p.producao.length ? p.producao.join(" → ") : "",
+          value: p.producao.map(this.formatarEtapa).join(" → "),
           full: true,
         },
         {
@@ -620,6 +649,7 @@ export default {
         tempo_padrao: "",
         observacoes: "",
         etapas: [],
+        operacoesBol: [],
       };
       if (this.$refs.pdfInput) this.$refs.pdfInput.value = "";
     },
@@ -659,6 +689,19 @@ export default {
       return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
     },
 
+    formatarTempo(minutos) {
+      return `${minutos.toLocaleString("pt-BR")} min`;
+    },
+
+    formatarEtapa(etapa) {
+      if (!(etapa.tempo_padrao > 0) || /\([^)]*min\)\s*$/i.test(etapa.descricao)) return etapa.descricao;
+      return `${etapa.descricao} (${this.formatarTempo(etapa.tempo_padrao)})`;
+    },
+
+    chaveEtapa(etapa) {
+      return etapa.id_da_funcao ?? etapa.descricao.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    },
+
     campoNaoIdentificado(campo) {
       return Boolean(
         this.pdfResultado &&
@@ -667,8 +710,12 @@ export default {
       );
     },
 
-    removerEtapaImportada(index) {
-      this.pdfForm.etapas.splice(index, 1);
+    removerEtapaImportada(index, operacao) {
+      if (operacao) {
+        operacao.id_da_funcao = "";
+      } else {
+        this.pdfForm.etapas.splice(index, 1);
+      }
     },
 
     async processarPdf() {
@@ -698,8 +745,12 @@ export default {
           data_entrega: dados.campos.data_entrega || "",
           pedido_por: dados.campos.pedido_por || "",
           tempo_padrao: dados.campos.tempo_padrao ?? "",
-          observacoes: dados.campos.observacoes || "",
-          etapas: (dados.etapas || []).map((e) => e.descricao),
+          observacoes: "",
+          etapas: dados.etapas || [],
+          operacoesBol: (dados.operacoesBol || []).map((operacao) => ({
+            ...operacao,
+            id_da_funcao: operacao.candidatas[0]?.id_da_funcao ?? null,
+          })),
         };
       } catch (error) {
         const data = error.response && error.response.data;
@@ -736,12 +787,17 @@ export default {
         return;
       }
 
+      const producao = [];
+      for (const { etapa } of this.etapasSelecionadasPdf) {
+        if (!producao.some((item) => this.chaveEtapa(item) === this.chaveEtapa(etapa))) producao.push(etapa);
+      }
+
       this.novaPeca = {
         descricao,
         quantidade_pecas: Number(quantidade),
         pedido_por: String(f.pedido_por || "").trim(),
         data_entrega: f.data_entrega || null,
-        producao: [...f.etapas],
+        producao,
         valor_peca: String(f.valor_peca).trim() === "" ? null : Number(f.valor_peca),
         tempo_padrao: String(f.tempo_padrao).trim() === "" ? null : Number(f.tempo_padrao),
         notas: String(f.observacoes || "").trim(),
@@ -763,10 +819,16 @@ export default {
 
     async getEtpas() {
       const token = this.store.pegar_token;
-      const etapas = await api.get("/etapas/estabelecimento", {
-        headers: { Authorization: `${token}` },
-      });
-      this.locaisPredefinidos = etapas.data.etapa;
+      if (!token) return;
+
+      try {
+        const etapas = await api.get("/etapas/estabelecimento", {
+          headers: { Authorization: `${token}` },
+        });
+        this.locaisPredefinidos = etapas.data.etapa;
+      } catch (error) {
+        console.error("Erro ao carregar etapas do estabelecimento:", error);
+      }
     },
 
     async buscarIndicacoesIA() {
@@ -799,7 +861,9 @@ export default {
               quantidade_pecas: this.novaPeca.quantidade_pecas,
               pedido_por: this.novaPeca.pedido_por,
               data_entrega: this.novaPeca.data_entrega,
-              etapas: this.novaPeca.producao,
+              etapas: this.novaPeca.producao.map(({ id_da_funcao, descricao, tempo_padrao }) => ({
+                id_da_funcao, descricao, tempo_padrao,
+              })),
               tempo_padrao: this.novaPeca.tempo_padrao,
               valor_peca: this.novaPeca.valor_peca,
               notas: this.novaPeca.notas,
@@ -825,7 +889,6 @@ export default {
         this.loading = false;
         router.push("/dashboard");
       } catch (error) {
-        this.resetForm();
         this.loading = false;
         Swal.fire({ icon: "error", title: "Erro", text: "Não foi possível cadastrar a peça. Tente novamente.", confirmButtonColor: "#1e8a52" });
       }
@@ -845,7 +908,9 @@ export default {
     },
 
     onDrop() {
-      if (this.draggedItem !== null && this.targetIndex !== null) {
+      if (this.draggedItem !== null && this.draggedIndex == null) {
+        this.adicionarEtapa(this.draggedItem);
+      } else if (this.draggedIndex != null && this.targetIndex !== null) {
         this.novaPeca.producao.splice(this.draggedIndex, 1);
         this.novaPeca.producao.splice(this.targetIndex, 0, this.draggedItem);
       }
@@ -855,7 +920,7 @@ export default {
     },
 
     adicionarEtapa(local) {
-      if (!this.novaPeca.producao.includes(local)) {
+      if (!this.novaPeca.producao.some((etapa) => etapa.id_da_funcao === local.id_da_funcao)) {
         this.novaPeca.producao.push(local);
       }
     },
@@ -1293,7 +1358,7 @@ label {
   word-break: break-word;
 }
 
-.review-processo { color: #0e6632; }
+.review-processo { color: #0e6632; white-space: pre-line; }
 
 /* ── Profissionais ── */
 .prof-section {
@@ -1675,6 +1740,7 @@ label {
   color: #4a7a5c;
   font-weight: 500;
   margin-bottom: 0.5rem;
+  text-align: center;
 }
 
 .pdf-etapas-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1689,6 +1755,17 @@ label {
   padding: 6px 12px;
   font-size: 12.5px;
   font-weight: 500;
+}
+
+.pdf-chip-escolha { position: relative; }
+.pdf-chip-escolha:focus-within { outline: 1px solid #fff; outline-offset: 2px; }
+.pdf-chip-escolha select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .pdf-etapa-chip button {

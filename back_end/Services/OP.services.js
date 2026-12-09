@@ -12,59 +12,87 @@ function getData() {
   return brasil;
 }
 
-async function postPecaOP(req, user) {
-  const etapas = req.peca.etapas || [];
+async function postPecaOP({ peca }, user) {
+  const etapas = peca.etapas || [];
+  const cnpj = user.cnpj;
 
-  const etapasIds = await Promise.all(
-    etapas.map(async (etapaItem) => {
-      const descricao = typeof etapaItem === "string" ? etapaItem : etapaItem.descricao;
+  return prisma.$transaction(async (tx) => {
+    // Serializa cadastros por nome para reaproveitar etapas em importações simultâneas.
+    if (etapas.some((etapa) => etapa?.id_da_funcao == null)) {
+      await tx.$queryRaw`SELECT cnpj FROM Estabelecimento WHERE cnpj = ${cnpj} FOR UPDATE`;
+    }
+    const etapasIds = new Set();
+    for (const etapaItem of etapas) {
+      const id = etapaItem?.id_da_funcao;
+      if (id != null) {
+        const etapa = await tx.etapa.findFirst({
+          where: { id_da_funcao: id, id_Estabelecimento: cnpj },
+          select: { id_da_funcao: true },
+        });
+        if (!etapa) throw Object.assign(new Error("Etapa não encontrada no estabelecimento"), { status: 400 });
+        etapasIds.add(etapa.id_da_funcao);
+        continue;
+      }
+
+      const nome = typeof etapaItem === "string" ? etapaItem : etapaItem?.descricao;
+      const descricao = typeof nome === "string" ? nome.trim() : "";
+      const tempoPadrao = etapaItem?.tempo_padrao;
 
       if (!descricao) throw new Error("Descrição da etapa inválida");
+      if (tempoPadrao != null && (!Number.isFinite(tempoPadrao) || tempoPadrao < 0)) {
+        throw Object.assign(new Error("Tempo padrão da etapa inválido"), { status: 400 });
+      }
 
-      let etapa = await prisma.etapa.findUnique({
-        where: { descricao },
+      let etapa = await tx.etapa.findFirst({
+        where: { descricao, id_Estabelecimento: cnpj },
+        orderBy: { id_da_funcao: "asc" },
         select: { id_da_funcao: true },
       });
 
-      if (!etapa) {
-        etapa = await prisma.etapa.create({
-          data: { descricao },
+      if (!etapa && tempoPadrao == null) {
+        etapa = await tx.etapa.findFirst({
+          where: { descricao, id_Estabelecimento: null },
+          orderBy: { id_da_funcao: "asc" },
           select: { id_da_funcao: true },
         });
       }
 
-      return { id_da_funcao: etapa.id_da_funcao, descricao };
-    })
-  );
+      if (!etapa) {
+        etapa = await tx.etapa.create({
+          data: { descricao, id_Estabelecimento: cnpj, tempo_padrao: tempoPadrao ?? null },
+          select: { id_da_funcao: true },
+        });
+      }
 
-  const novaPeca = await prisma.pecasOP.create({
-    data: {
-      status: "nao_iniciado",
-      descricao: req.peca.descricao || null,
-      quantidade_pecas: req.peca.quantidade_pecas || null,
-      pedido_por: req.peca.pedido_por || null,
-      data_do_pedido: new Date().toISOString(),
-      // o frontend envia "data_entrega"; mantemos "data_de_entrega" por compatibilidade
-      data_de_entrega: req.peca.data_de_entrega || req.peca.data_entrega || null,
-      notas: req.peca.notas || null,
-      valor_peca: parseFloat(req.peca.valor_peca) || null,
-      tempo_padrao: parseFloat(req.peca.tempo_padrao) || null,
-      Estabelecimento: {
-        connect: { cnpj: user.cnpj },
+      etapasIds.add(etapa.id_da_funcao);
+    }
+
+    return tx.pecasOP.create({
+      data: {
+        status: "nao_iniciado",
+        descricao: peca.descricao || null,
+        quantidade_pecas: peca.quantidade_pecas || null,
+        pedido_por: peca.pedido_por || null,
+        data_do_pedido: new Date().toISOString(),
+        data_de_entrega: peca.data_de_entrega || peca.data_entrega || null,
+        notas: peca.notas || null,
+        valor_peca: parseFloat(peca.valor_peca) || null,
+        tempo_padrao: parseFloat(peca.tempo_padrao) || null,
+        Estabelecimento: {
+          connect: { cnpj },
+        },
+        etapas: {
+          createMany: {
+            data: [...etapasIds].map((id_da_funcao) => ({
+              id_da_funcao,
+              quantidade_meta: peca.quantidade_pecas || 0,
+              status: "PENDENTE",
+            })),
+          },
+        },
       },
-    },
+    });
   });
-
-  await prisma.pecasEtapas.createMany({
-    data: etapasIds.map((etapa) => ({
-      id_da_op: novaPeca.id_da_op,
-      id_da_funcao: etapa.id_da_funcao,
-      quantidade_meta: req.peca.quantidade_pecas || 0,
-      status: "PENDENTE"
-    })),
-  });
-
-  return novaPeca;
 }
 async function duplicarOP(opId, dados, user) {
   if (!opId) {
