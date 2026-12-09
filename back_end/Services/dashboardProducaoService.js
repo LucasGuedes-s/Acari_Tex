@@ -20,8 +20,12 @@
  *   tempoUtilizado   = Σ(qtd × SAM), com SAM = MENOR entre Ficha e Referência
  *                      (mesma regra da tela). Vem de `porDia[].tempoReferencia`
  *                      (tempo APLICADO) da consolidação oficial.
- *   tempoEfetivado   = jornada DO DIA × funcionários que apontaram no dia
- *                      (pessoas × tempo; nunca o tempo de uma pessoa só).
+ *   tempoRegistrado  = Σ tempo_produzido dos apontamentos válidos do dia
+ *                      (MINUTOS REAIS). É o denominador das eficiências,
+ *                      igual ao relatório gerencial.
+ *   tempoEfetivado   = jornada DO DIA × funcionários que apontaram no dia.
+ *                      Fica só como informação de capacidade: NÃO divide a
+ *                      eficiência.
  *
  *   A jornada do dia parte de `estabelecimento.tempo_de_producao` (ex.: 540
  *   min) e é REDUZIDA quando a fábrica trabalhou menos: o limite é o horário
@@ -31,13 +35,10 @@
  *   etapas, `tempo_produzido` da revisão final pode ser 30, mas o slot
  *   continua sendo a hora inteira.
  *
- *   `tempoRegistrado` (Σ tempo_produzido) continua exposto só como informação
- *   de auditoria, nunca como denominador da eficiência.
- *
  * ── Eficiências ──────────────────────────────────────────────────────────────
- *   eficienciaPadrao     = tempoPadrao     × 100 ÷ tempoEfetivado
- *   eficienciaReferencia = tempoReferencia × 100 ÷ tempoEfetivado
- *   eficienciaUtilizada  = tempoUtilizado  × 100 ÷ tempoEfetivado
+ *   eficienciaPadrao     = tempoPadrao     × 100 ÷ tempoRegistrado
+ *   eficienciaReferencia = tempoReferencia × 100 ÷ tempoRegistrado
+ *   eficienciaUtilizada  = tempoUtilizado  × 100 ÷ tempoRegistrado
  *
  *   Cada uma com o seu numerador — nunca uma a partir da outra — e nunca pela
  *   média das eficiências dos dias. Denominador zero devolve `null` (sem
@@ -332,9 +333,11 @@ async function obterEvolucaoProducao(cnpj, params) {
 
     const jornadaDia = jornadaPorDia.get(data) ?? minutosJornada
 
-    // TEMPO EFETIVADO = jornada do dia × profissionais que apontaram nele.
-    const tempoEfetivado = round2(profissionais * jornadaDia)
+    // TEMPO TRABALHADO = minutos reais apontados (Σ tempo_produzido).
+    // É o denominador das eficiências, igual ao relatório gerencial.
     const tempoRegistrado = round2(d ? d.tempoTrabalhado : 0)
+    // TEMPO EFETIVADO = jornada do dia × profissionais (capacidade do dia).
+    const tempoEfetivado = round2(profissionais * jornadaDia)
 
     return {
       data,
@@ -344,10 +347,10 @@ async function obterEvolucaoProducao(cnpj, params) {
       tempoReferencia,
       tempoUtilizado,
       tempoEfetivado,
-      eficienciaPadrao: eficienciaOuNulo(tempoPadrao, tempoEfetivado),
-      eficienciaReferencia: eficienciaOuNulo(tempoReferencia, tempoEfetivado),
+      eficienciaPadrao: eficienciaOuNulo(tempoPadrao, tempoRegistrado),
+      eficienciaReferencia: eficienciaOuNulo(tempoReferencia, tempoRegistrado),
       // Eficiência oficial da tela (SAM = menor entre ficha e referência).
-      eficienciaUtilizada: eficienciaOuNulo(tempoUtilizado, tempoEfetivado),
+      eficienciaUtilizada: eficienciaOuNulo(tempoUtilizado, tempoRegistrado),
       profissionais,
       minutosJornada,
       jornadaDia,
@@ -395,9 +398,9 @@ async function obterEvolucaoProducao(cnpj, params) {
       minutosJornada,
       funcionariosDia,
       tempoRegistradoTotal,
-      eficienciaPadrao: eficienciaOuNulo(tempoPadraoTotal, tempoEfetivadoTotal),
-      eficienciaReferencia: eficienciaOuNulo(tempoReferenciaTotal, tempoEfetivadoTotal),
-      eficienciaUtilizada: eficienciaOuNulo(tempoUtilizadoTotal, tempoEfetivadoTotal),
+      eficienciaPadrao: eficienciaOuNulo(tempoPadraoTotal, tempoRegistradoTotal),
+      eficienciaReferencia: eficienciaOuNulo(tempoReferenciaTotal, tempoRegistradoTotal),
+      eficienciaUtilizada: eficienciaOuNulo(tempoUtilizadoTotal, tempoRegistradoTotal),
       diasComProducao,
       diasComReferencia,
       diasSemProducao: evolucao.length - diasComProducao,
@@ -412,11 +415,13 @@ async function obterEvolucaoProducao(cnpj, params) {
       tempoReferencia:
         'soma(quantidade x tempo de referencia individual valido); pecas sem referencia nao entram, entao a eficiencia de referencia e subestimada quando a cobertura for menor que 100%',
       tempoUtilizado: 'soma(quantidade x menor entre tempo ficha e tempo de referencia)',
+      tempoTrabalhado:
+        'soma(tempo_produzido) dos apontamentos validos: minutos reais, denominador das eficiencias',
       tempoEfetivado:
-        'jornada do dia (tempo_de_producao, reduzida pelo horario da revisao final, slots de 1h) x funcionarios que apontaram',
-      eficienciaPadrao: 'tempoPadrao / tempoEfetivado * 100',
-      eficienciaReferencia: 'tempoReferencia / tempoEfetivado * 100',
-      eficienciaUtilizada: 'tempoUtilizado / tempoEfetivado * 100 (mesma regra da tela)',
+        'jornada do dia (tempo_de_producao, reduzida pelo horario da revisao final, slots de 1h) x funcionarios que apontaram; apenas informativo',
+      eficienciaPadrao: 'tempoPadrao / tempoTrabalhado * 100',
+      eficienciaReferencia: 'tempoReferencia / tempoTrabalhado * 100',
+      eficienciaUtilizada: 'tempoUtilizado / tempoTrabalhado * 100 (mesma regra da tela)',
       arredondamento: '1 casa decimal',
       quantidadePecas: 'pecas concluidas (etapa final da OP + saldo liquido)',
       pecasApontadas: 'todas as pecas apontadas, de todas as etapas',

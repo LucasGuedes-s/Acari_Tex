@@ -72,21 +72,21 @@
       </div>
 
       <div class="kpi">
-        <span class="kpi-rotulo">Tempo efetivado</span>
-        <strong class="kpi-valor">{{ formatarHoras(resumo.tempoEfetivadoTotal) }}</strong>
-        <span class="kpi-apoio">{{ textoJornadaResumo }}</span>
+        <span class="kpi-rotulo">Tempo trabalhado</span>
+        <strong class="kpi-valor">{{ formatarHoras(resumo.tempoRegistradoTotal) }}</strong>
+        <span class="kpi-apoio">minutos reais apontados</span>
       </div>
 
       <div class="kpi kpi-destaque">
         <span class="kpi-rotulo">Eficiência · tempo padrão</span>
         <strong class="kpi-valor">{{ formatarPercentual(resumo.eficienciaPadrao) }}</strong>
-        <span class="kpi-apoio">padrão ÷ efetivado</span>
+        <span class="kpi-apoio">padrão ÷ tempo trabalhado</span>
       </div>
 
       <div class="kpi kpi-destaque">
         <span class="kpi-rotulo">Eficiência · referência</span>
         <strong class="kpi-valor">{{ formatarPercentual(resumo.eficienciaReferencia) }}</strong>
-        <span class="kpi-apoio">referência ÷ efetivado</span>
+        <span class="kpi-apoio">referência ÷ tempo trabalhado</span>
       </div>
     </div>
 
@@ -138,11 +138,9 @@
           <strong>{{ formatarHoras(diaSelecionado.tempoReferencia) }}</strong>
         </div>
         <div>
-          <span>Tempo efetivado</span>
-          <strong>{{ formatarHoras(diaSelecionado.tempoEfetivado) }}</strong>
-          <small>
-            {{ textoProfissionais(diaSelecionado) }} × {{ formatarHoras(diaSelecionado.jornadaDia) }}
-          </small>
+          <span>Tempo trabalhado</span>
+          <strong>{{ formatarHoras(diaSelecionado.tempoRegistrado) }}</strong>
+          <small>{{ textoApontamentos(diaSelecionado) }}</small>
         </div>
         <div>
           <span>Efic. padrão</span>
@@ -170,8 +168,7 @@
 
       <p class="dia-nota">
         Jornada do dia {{ formatarHoras(diaSelecionado.jornadaDia) }} (máx.
-        {{ formatarHoras(diaSelecionado.minutosJornada) }}) · {{ textoApontamentos(diaSelecionado) }} ·
-        {{ formatarHoras(diaSelecionado.tempoRegistrado) }} registrados nos apontamentos
+        {{ formatarHoras(diaSelecionado.minutosJornada) }}) · {{ textoProfissionais(diaSelecionado) }}
       </p>
     </div>
   </div>
@@ -201,7 +198,7 @@ const RESUMO_VAZIO = {
   totalPecasApontadas: 0,
   tempoPadraoTotal: 0,
   tempoReferenciaTotal: 0,
-  tempoEfetivadoTotal: 0,
+  tempoRegistradoTotal: 0,
   eficienciaPadrao: null,
   eficienciaReferencia: null,
   diasComProducao: 0,
@@ -336,7 +333,7 @@ export default {
       const labels = dias.map(d => formatarDataGrafico(d.data))
       const dadosPadrao = dias.map(d => paraHoras(d.tempoPadrao))
       const dadosReferencia = dias.map(d => (d.tempoReferencia > 0 ? paraHoras(d.tempoReferencia) : null))
-      const dadosEfetivado = dias.map(d => paraHoras(d.tempoEfetivado))
+      const dadosEfetivado = dias.map(d => paraHoras(d.tempoRegistrado))
 
       await new Promise(r => setTimeout(r, 30))
       if (!chartCanvas.value) return
@@ -466,7 +463,7 @@ export default {
               fill: false,
             },
             {
-              label: 'Tempo efetivado',
+              label: 'Tempo trabalhado',
               data: dadosEfetivado,
               borderColor: CORES.efetivado,
               backgroundColor: CORES.efetivado,
@@ -603,13 +600,6 @@ export default {
     const textoApontamentos = dia =>
       dia.registros === 1 ? '1 apontamento' : `${dia.registros} apontamentos`
 
-    // Jornada do dia = tempo de fábrica (reduzido pela revisão final) × pessoas.
-    const textoJornadaResumo = computed(() => {
-      const r = resumo.value
-      if (!r.funcionariosDia) return 'jornada do dia × profissionais'
-      return `${r.funcionariosDia} profissionais-dia · jornada pela revisão final`
-    })
-
     const limparSelecao = () => {
       diaSelecionado.value = null
     }
@@ -643,7 +633,6 @@ export default {
       formatarPercentual,
       formatarDataCompleta,
       alturaSkeleton,
-      textoJornadaResumo,
       selecionarPreset,
       abrirPersonalizado,
       aplicarPersonalizado,

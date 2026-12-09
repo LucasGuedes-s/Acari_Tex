@@ -197,8 +197,9 @@ async function main() {
   verificar('29/10 — jornada máxima configurada', dia29.minutosJornada, 480)
   verificar('29/10 — sem revisão final: mantém a jornada cheia', dia29.jornadaDia, 480)
   // Arredondamento oficial: 1 casa decimal (igual ao calculosProducao.js).
-  verificar('29/10 — eficiência padrão (105/960)', dia29.eficienciaPadrao, 10.9)
-  verificar('29/10 — eficiência referência (95/960)', dia29.eficienciaReferencia, 9.9)
+  // Denominador = MINUTOS REAIS (Σ tempo_produzido), igual ao relatório.
+  verificar('29/10 — eficiência padrão (105/100 minutos reais)', dia29.eficienciaPadrao, 105)
+  verificar('29/10 — eficiência referência (95/100 minutos reais)', dia29.eficienciaReferencia, 95)
   verificar('29/10 — tempo registrado apenas informativo (60 + 40)', dia29.tempoRegistrado, 100)
   verificar('29/10 — duas etapas apontadas, nenhuma final', dia29.quantidadePecas, 0)
   verificar('29/10 — peças apontadas (100 + 50)', dia29.pecasApontadas, 150)
@@ -211,7 +212,7 @@ async function main() {
   // de 30/30 entre etapas não encurta o expediente) → jornada do dia = 60.
   verificar('31/10 — jornada do dia reduzida pela revisão final', dia31.jornadaDia, 60)
   verificar('31/10 — tempo efetivado (1 profissional × 60)', dia31.tempoEfetivado, 60)
-  verificar('31/10 — eficiência padrão (24/60)', dia31.eficienciaPadrao, 40)
+  verificar('31/10 — eficiência padrão (24/30 minutos reais)', dia31.eficienciaPadrao, 80)
   verificar('31/10 — peças finais (etapa final da OP)', dia31.quantidadePecas, 60)
 
   console.log('\n' + '═'.repeat(70))
@@ -255,8 +256,10 @@ async function main() {
   verificar('resumo — funcionários-dia (2 + 1 + 1)', resumo.funcionariosDia, 4)
   // 960 (29/10) + 60 (31/10 reduzido) + 480 (01/11)
   verificar('resumo — tempo efetivado (soma das jornadas reais)', resumo.tempoEfetivadoTotal, 1500)
-  verificar('resumo — eficiência padrão (129/1500)', resumo.eficienciaPadrao, 8.6)
-  verificar('resumo — eficiência referência (95/1500)', resumo.eficienciaReferencia, 6.3)
+  // 100 (29/10) + 30 (31/10) + 10 (01/11) = 140 minutos reais.
+  verificar('resumo — tempo trabalhado (soma dos minutos reais)', resumo.tempoRegistradoTotal, 140)
+  verificar('resumo — eficiência padrão (129/140)', resumo.eficienciaPadrao, 92.1)
+  verificar('resumo — eficiência referência (95/140)', resumo.eficienciaReferencia, 67.9)
   verificar('resumo — jornada aplicada', resumo.minutosJornada, 480)
 
   const mediaSimplesReferencia = Math.round((10 + 0 + 0) / 3)
@@ -303,19 +306,18 @@ async function main() {
     resumo.tempoReferenciaTotal,
     Math.round(consolidado.resumo.tempoReferenciaPuro * 100) / 100
   )
-  // O relatório divide pelo tempo registrado; o gráfico divide pela jornada.
-  // O NUMERADOR tem de ser exatamente o mesmo — já verificado acima.
+  // O gráfico usa o MESMO denominador do relatório: os minutos reais.
   const round1 = valor => Math.round((Number(valor) || 0) * 10) / 10
 
   verificar(
-    'eficiência padrão = tempo padrão do relatório ÷ jornada do período',
+    'eficiência padrão = tempo padrão do relatório ÷ minutos reais',
     resumo.eficienciaPadrao,
-    round1((consolidado.resumo.tempoFicha * 100) / resumo.tempoEfetivadoTotal)
+    round1((consolidado.resumo.tempoFicha * 100) / resumo.tempoRegistradoTotal)
   )
   verificar(
-    'eficiência referência = tempo referência do relatório ÷ jornada do período',
+    'eficiência referência = tempo referência do relatório ÷ minutos reais',
     resumo.eficienciaReferencia,
-    round1((consolidado.resumo.tempoReferenciaPuro * 100) / resumo.tempoEfetivadoTotal)
+    round1((consolidado.resumo.tempoReferenciaPuro * 100) / resumo.tempoRegistradoTotal)
   )
   verificar(
     'peças finais = relatorio.resumo.producaoConcluida',
@@ -338,7 +340,7 @@ async function main() {
   verificar('período curto — tempo efetivado só de 29/10 (2 × 480)', curto.resumo.tempoEfetivadoTotal, 960)
   verificar('período curto — peças apontadas só de 29/10', curto.resumo.totalPecasApontadas, 150)
   verificar('período curto — 1 dia sem produção', curto.resumo.diasSemProducao, 1)
-  verificar('período curto — eficiência padrão (105/960)', curto.resumo.eficienciaPadrao, 10.9)
+  verificar('período curto — eficiência padrão (105/100 minutos reais)', curto.resumo.eficienciaPadrao, 105)
 
   const vazio = await dashboardService.obterEvolucaoProducao(CNPJ, {
     dias: 2,

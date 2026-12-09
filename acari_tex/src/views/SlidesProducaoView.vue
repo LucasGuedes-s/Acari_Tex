@@ -823,178 +823,9 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { io } from 'socket.io-client'
 import api from '@/Axios'
-import ProducaoDia from '@/components/ProducaoDia.vue'
 import { useAuthStore } from '@/store/store'
-import { agruparProducaoPorOp, resumoConsolidadoOp } from '@/utils/producaoCompartilhada'
 
 const socket = io('https://linhatex.cloud')
-
-/* ================= PRODUÇÃO DIA (usado exclusivamente para o ranking por OP) ================= */
-const eficienciaProducaoDiaPorEmail = ref(new Map())
-const etapasPorId = ref(new Map())
-const eficienciaPorOpEProfissional = ref(new Map())
-const funcionariosProducaoDia = ref([])
-const ehFabrica = ref(false)
-const validoNum = n => Number.isFinite(Number(n)) && Number(n) > 0
-
-function sincronizarEficienciasDoProducaoDia(funcionariosDia = []) {
-  const isFabrica = String(useAuthStore().pegar_usuario?.tipo_de_producao || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLowerCase()
-    .includes('fabrica')
-
-  const contextoProducaoDia = {
-    dataSelecionada: obterDataLocalISO(),
-    isFabrica,
-    etapasPorId: etapasPorId.value,
-    calcularTotalFuncionario: ProducaoDia.methods.calcularTotalFuncionario,
-    resolverTempoOficialLinha: ProducaoDia.methods.resolverTempoOficialLinha,
-    motivoEscolhaOficial: ProducaoDia.methods.motivoEscolhaOficial,
-    extrairTempoRef: ProducaoDia.methods.extrairTempoRef,
-    formatarDecimal: ProducaoDia.methods.formatarDecimal,
-  }
-
-  function calcularEficienciaPorOp(funcionariosDia, contextoBase) {
-    const mapaPorOp = new Map()
-
-    for (const func of funcionariosDia) {
-      if (!func?.email) continue
-      const opsDaPessoa = new Set((func.linhas || []).map(l => String(l.opId ?? 'sem-op')))
-
-      for (const opId of opsDaPessoa) {
-        // Cópia profunda: nada do cálculo por OP toca nos dados do pódio.
-        const recorte = JSON.parse(
-          JSON.stringify({
-            ...func,
-            linhas: func.linhas.filter(l => String(l.opId ?? 'sem-op') === opId),
-          })
-        )
-        const m = ProducaoDia.methods.calcularMetricasFuncionario.call({ ...contextoBase }, recorte)
-        if (m) mapaPorOp.set(`${opId}::${func.email}`, m)
-      }
-    }
-
-    return mapaPorOp
-  }
-
-    // 1) Por OP (isolado, em cópias) — só alimenta o slide "Desempenho por OP"
-    eficienciaPorOpEProfissional.value = calcularEficienciaPorOp(funcionariosDia, contextoProducaoDia)
-
-    // 2) Pódio — exatamente o cálculo original, por último
-    const mapa = new Map()
-    for (const func of funcionariosDia) {
-      const metricas = ProducaoDia.methods.calcularMetricasFuncionario.call(contextoProducaoDia, func)
-      if (func?.email && metricas) {
-        mapa.set(func.email, {
-          geral: metricas.geral,
-          ficha: metricas.ficha,
-          referencia: metricas.referencia,
-          producao: metricas.producao,
-          tempoRegistrado: metricas.tempoRegistrado,
-          totais: metricas.totais,
-        })
-      }
-    }
-
-    ehFabrica.value = isFabrica
-    funcionariosProducaoDia.value = funcionariosDia
-    eficienciaProducaoDiaPorEmail.value = mapa
-}
-
-async function carregarDadosProducaoDia() {
-  try {
-    const token = useAuthStore().pegar_token
-    const cnpj = useAuthStore().pegar_usuario?.cnpj
-    const hoje = obterDataLocalISO()
-
-    if (!etapasPorId.value.size) {
-      const resPecas = await api.get('/pecas', {
-        headers: { Authorization: token },
-      })
-      const grupos = resPecas.data?.peca || {}
-      const indice = new Map()
-      for (const lista of Object.values(grupos)) {
-        if (!Array.isArray(lista)) continue
-        for (const peca of lista) {
-          for (const etapa of peca.etapas || []) {
-            const idFuncao = etapa.id_da_funcao || etapa.etapa?.id_da_funcao
-            if (!idFuncao) continue
-            if (!indice.has(idFuncao)) indice.set(idFuncao, [])
-            indice.get(idFuncao).push(etapa)
-          }
-        }
-      }
-      etapasPorId.value = indice
-    }
-
-    const resposta = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Timeout buscar-meta-dia')), 8000)
-      socket.emit('buscar-meta-dia', { estabelecimento: cnpj, data: hoje }, (res) => {
-        clearTimeout(timer)
-        resolve(res)
-      })
-    })
-
-    if (!resposta?.sucesso || !resposta.metaDia) return
-
-    const funcionariosMontados = (resposta.metaDia.funcionarios || []).map(metaFunc => {
-      const linhas = []
-      for (const producao of metaFunc.producoes || []) {
-        const etapaId = producao.id_da_funcao
-        const opId = producao.id_da_op || null
-        let linha = linhas.find(l => l.etapaId === etapaId && l.opId === opId)
-        if (!linha) {
-          linha = {
-            id: `${metaFunc.funcionarioId}-${etapaId}-${opId || 'sem-op'}`,
-            etapaId,
-            descricao: producao.producao_etapa?.descricao || '',
-            tempoPadrao: producao.producao_etapa?.tempo_padrao || 0,
-            opId,
-            modoTempo: 'padrao',
-            referenciaSelecionadaId: null,
-            registros: {},
-          }
-          linhas.push(linha)
-        }
-        if (producao.hora_registro) {
-          linha.registros[producao.hora_registro] = {
-            quantidade: producao.quantidade_pecas || 0,
-            tempoProduzido: producao.tempo_produzido || 60,
-          }
-        }
-      }
-
-      return {
-        email: metaFunc.funcionarioId,
-        nome: metaFunc.funcionario?.nome || metaFunc.funcionarioId,
-        foto: metaFunc.funcionario?.foto || null,
-        ausencia: metaFunc.ausencia || null,
-        linhas,
-      }
-    })
-
-    for (const func of funcionariosMontados) {
-      for (const linha of func.linhas) {
-        if (!linha.etapaId) continue
-        const chaveLS = `apontamento_tempo_referencia_escolhido::${cnpj}::${hoje}::${func.email}::${linha.opId || 'sem-op'}::${linha.etapaId}`
-        try {
-          const bruto = localStorage.getItem(chaveLS)
-          const escolha = bruto ? JSON.parse(bruto) : null
-          if (escolha && (escolha.modoTempo === 'padrao' || escolha.referenciaSelecionadaId)) {
-            linha.modoTempo = escolha.modoTempo
-            linha.referenciaSelecionadaId = escolha.referenciaSelecionadaId || null
-          }
-        } catch { /* ignora erro de parse */ }
-      }
-    }
-
-    sincronizarEficienciasDoProducaoDia(funcionariosMontados)
-  } catch (err) {
-    console.error('Erro ao sincronizar eficiências do ProducaoDia:', err)
-  }
-}
 
 /* ================= CONFIGURAÇÃO ================= */
 const configuracoes = ref({
@@ -1051,80 +882,30 @@ const eficienciaGeralTurma = computed(() => {
     : null
 })
 
-/** Eficiência Ficha/Referência por OP — mesma fonte dos cards de OP do dashboard */
-const eficienciasOpDashboard = computed(() => {
-  const mapa = new Map()
-  if (!funcionariosProducaoDia.value.length || !etapasPorId.value.size) return mapa
-
-  const brutos = agruparProducaoPorOp(
-    funcionariosProducaoDia.value,
-    etapasPorId.value,
-    obterDataLocalISO()
-  ).filter(g => g.producao > 0)
-
-  for (const g of brutos) {
-    const r = resumoConsolidadoOp(g)
-    const refFallback = !validoNum(r.eficienciaReferencia) || !validoNum(r.tempoReferenciaTotal)
-    mapa.set(String(g.opId), {
-      eficienciaFicha: r.eficienciaFicha,
-      eficienciaReferencia:
-        refFallback && validoNum(r.eficienciaFicha) ? r.eficienciaFicha : r.eficienciaReferencia,
-      refFallback: refFallback && validoNum(r.eficienciaFicha),
-    })
-  }
-  return mapa
-})
-
-/** Ranking por OP atualizado com a eficiência do ProducaoDia */
-const grupos = computed(() => {
-  const eficienciasOp = eficienciasOpDashboard.value
-
-  return porOp.value
-    .map(op => {
-      const rankingAtualizado = funcionariosProducaoDia.value.length
-        ? funcionariosProducaoDia.value
-            .map(func => {
-              const m = eficienciaPorOpEProfissional.value.get(`${String(op.idOp)}::${func.email}`)
-              const eficiencia = Number(m?.geral)
-              if (!m || !Number.isFinite(eficiencia) || eficiencia <= 0) return null
-              return {
-                email: func.email,
-                nome: func.nome,
-                foto: func.foto,
-                producao: Number(m.producao) || 0,
-                eficiencia,
-              }
-            })
-            .filter(Boolean)
-            .sort(
-              (a, b) =>
-                b.eficiencia - a.eficiencia ||
-                b.producao - a.producao ||
-                String(a.nome).localeCompare(String(b.nome), 'pt-BR')
-            )
-            .slice(0, 3)
-            .map((p, idx) => ({ ...p, posicao: idx + 1 }))
-        : (op.rankingProfissionais || []).slice(0, 3)   // fallback enquanto o ProducaoDia não carregou
-
-      return {
-        idOp: op.idOp,
-        nome: op.descricao || `OP ${op.idOp}`,
-        producao: Number(op.producaoConcluida) || 0,
-        etapaFinal: op.etapaFinal || 'Etapa final',
-        etapas: Number(op.etapas) || 0,
-        profissionais: Number(op.profissionais) || 0,
-        eficienciaFicha: eficienciasOp.get(String(op.idOp))?.eficienciaFicha ?? null,
-        eficienciaReferencia: eficienciasOp.get(String(op.idOp))?.eficienciaReferencia ?? null,
-        refFallback: eficienciasOp.get(String(op.idOp))?.refFallback ?? false,
-        ranking: rankingAtualizado,
-      }
-    })
+/**
+ * Ranking por OP — eficiência oficial da consolidação (mesmo denominador dos
+ * relatórios e do dashboard: Σ tempo trabalhado de todos os lançamentos da OP).
+ */
+const grupos = computed(() =>
+  porOp.value
+    .map(op => ({
+      idOp: op.idOp,
+      nome: op.descricao || 'OP ' + op.idOp,
+      producao: Number(op.producaoConcluida) || 0,
+      etapaFinal: op.etapaFinal || 'Etapa final',
+      etapas: Number(op.etapas) || 0,
+      profissionais: Number(op.profissionais) || 0,
+      eficienciaFicha: op.eficienciaTempoPadrao ?? null,
+      eficienciaReferencia: op.eficienciaTempoReferencia ?? null,
+      refFallback: false,
+      ranking: (op.rankingProfissionais || []).slice(0, 3),
+    }))
     .sort(
       (a, b) =>
         b.producao - a.producao ||
         String(a.nome).localeCompare(String(b.nome), 'pt-BR')
     )
-})
+)
 
 const etapasComProducao = computed(() => porEtapa.value.filter(e => Number(e.producao) > 0))
 
@@ -1153,19 +934,10 @@ const notaFinalizadas = computed(() => {
 })
 
 /** Lista ordenada de profissionais com produção válida (1º, 2º, 3º, 4º, 5º...) */
-const profissionaisOrdenados = computed(() => {
-  const mapa = eficienciaProducaoDiaPorEmail.value
-
-  return profissionais.value
+const profissionaisOrdenados = computed(() =>
+  profissionais.value
     .filter(p => Number(p.producao) > 0)
-    .map(p => {
-      const metricas = mapa.get(p.email)
-      return {
-        ...p,
-        eficiencia:
-          metricas?.geral != null ? Number(metricas.geral) : Number(p.eficiencia || 0),
-      }
-    })
+    .map(p => ({ ...p, eficiencia: Number(p.eficiencia || 0) }))
     .sort(
       (a, b) =>
         b.eficiencia - a.eficiencia ||
@@ -1175,7 +947,7 @@ const profissionaisOrdenados = computed(() => {
       ...p,
       posicao: idx + 1,
     }))
-})
+)
 
 /** Top 3 do pódio */
 const podioTop3 = computed(() => profissionaisOrdenados.value.slice(0, 3))
@@ -1609,7 +1381,6 @@ async function carregarPainel({ silencioso = false } = {}) {
     await Promise.all([
       carregarMetaGlobal(),
       carregarMediaProducao(),
-      carregarDadosProducaoDia(),
     ])
   } catch (err) {
     if (!silencioso || !painel.value) {
@@ -1671,7 +1442,6 @@ onMounted(() => {
 
   socket.on('connect', () => {
     socketConectado.value = true
-    carregarDadosProducaoDia()
   })
   socket.on('disconnect', () => (socketConectado.value = false))
   socket.on(`nova_atualizacao_${cnpj}`, () => carregarPainel({ silencioso: true }))
