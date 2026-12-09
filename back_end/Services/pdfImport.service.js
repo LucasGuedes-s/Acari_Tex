@@ -329,7 +329,11 @@ const NAO_E_DESCRICAO = '(?<!\\b(?:por|da|de|do|no|na|em|com)\\s)';
 
 function extrairDadosOp(texto, etapasEstabelecimento = [], operacoesBol = null) {
   const documento = texto;
-  if (operacoesBol) texto = texto.split(/^[ \t]*ord\.[ \t]*op\b/im, 1)[0];
+  if (operacoesBol) {
+    texto = texto.split(/^[ \t]*ord\.[ \t]*op\b/im, 1)[0]
+      // O PDF pode intercalar o rodapé entre o rótulo e o valor.
+      .replace(/^[ \t]*page[ \t]+\d+[ \t]+of[ \t]+\d+[ \t]*\n/gim, '');
+  }
   const plano = normalizar(texto);
 
   const campos = {
@@ -468,7 +472,16 @@ function extrairDadosOp(texto, etapasEstabelecimento = [], operacoesBol = null) 
     const referenciaBol = texto.match(/^BOL[ \t]+Alt\.[ \t]*\d+[ \t]*-[ \t]*([a-z0-9.]+)[ \t]*$/im);
     informacoes.referencia ??= referenciaBol?.[1] ?? null;
     informacoes.materialSap = texto.match(/^Material SAP[ \t]+(\d+)[ \t]*$/im)?.[1] ?? null;
-    campos.descricao ??= extrairPorRotulo(plano, texto, ['(?:^|\\n)descricao[ \\t]+'], textoLivre);
+    campos.descricao ??= extrairPorRotulo(
+      plano,
+      texto,
+      ['(?:^|\\n)[ \\t]*descricao(?:[ \\t]+(?=\\S)|[ \\t]*\\n[ \\t]*(?=\\S))(?!quantidade\\b|itens da bol\\b|bol alt\\.)'],
+      textoLivre
+    );
+    const quantidadeBol = plano.match(
+      /^[ \t]*quantidade(?:[ \t]+|[ \t]*\n[ \t]*)(\d+(?:[.,]\d{3})*)[ \t]*(?:pecas?|unidades?)?[ \t]*$/im
+    );
+    campos.quantidade_pecas ??= inteiroPositivo(quantidadeBol?.[1]);
     campos.tempo_padrao ??= extrairPorRotulo(
       normalizar(documento),
       documento,

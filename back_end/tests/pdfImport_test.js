@@ -229,6 +229,22 @@ async function principal() {
   verificar('BOL: descrição completa sem correspondência parcial', dadosBol.etapasNaoReconhecidas, ['PREGAR VIÉS DE REFORÇO OMBRO A OMBRO'])
   verificar('BOL: opção aproximada sinalizada', dadosBol.operacoesBol[3]?.candidatas[0]?.aproximada, true)
 
+  const bolComCabecalho = await gerarPdf((doc) => {
+    doc.text('Descrição', 90, 75, { lineBreak: false })
+    doc.text('Page 1 of 2', 490, 730, { lineBreak: false })
+    doc.text('Camiseta listrada com bolso', 250, 75, { lineBreak: false })
+    doc.text('Quantidade', 90, 95, { lineBreak: false })
+    doc.text('480 peças', 250, 95, { lineBreak: false })
+    doc.addPage()
+    const colunas = [38, 90, 250, 375, 425, 490]
+    const titulos = ['Ord. Op', 'Operação', 'Centro de Trabalho', 'Tempo', 'Peças/hora', 'Comentário']
+    titulos.forEach((titulo, i) => doc.text(titulo, colunas[i], 75, { lineBreak: false }))
+  })
+  const cabecalhoBol = await extrairTextoPdf(bolComCabecalho)
+  const dadosCabecalhoBol = extrairDadosOp(cabecalhoBol.texto, [], cabecalhoBol.operacoesBol)
+  verificar('BOL: descrição após rodapé intercalado', dadosCabecalhoBol.campos.descricao, 'Camiseta listrada com bolso')
+  verificar('BOL: quantidade sem dois-pontos', dadosCabecalhoBol.campos.quantidade_pecas, 480)
+
   // ─────────────────────────────────────────────────────────
   // 6. PDF real gerado pelo sistema (quando presente)
   // ─────────────────────────────────────────────────────────
