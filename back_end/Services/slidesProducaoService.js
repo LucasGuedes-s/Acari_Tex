@@ -55,6 +55,21 @@ const DATA_REGEX = /^\d{4}-\d{2}-\d{2}$/
  */
 const META_HORA_PERCENTUAL = 100
 
+/**
+ * Eficiência com a MESMA precisão do dashboard (2 casas), a partir dos totais
+ * somados: Σ(qtd × tempo) × 100 ÷ tempo trabalhado.
+ *
+ * A consolidação dos relatórios guarda o percentual arredondado para inteiro
+ * (67%); o ranking geral do dashboard mostra 66,67%. Os slides precisam do
+ * mesmo número do dashboard, então a conta é refeita aqui sobre os mesmos
+ * totais — nada é recalculado por outra fonte.
+ */
+function eficienciaDecimal(ponderado, tempoTrabalhado) {
+  const divisor = Number(tempoTrabalhado) || 0
+  if (!divisor) return 0
+  return round2(((Number(ponderado) || 0) * 100) / divisor)
+}
+
 /** Jornada padrão quando o estabelecimento não tem tempo de produção cadastrado. */
 const JORNADA_PADRAO_MIN = 540
 
@@ -414,7 +429,7 @@ function montarPorOp(
           producao: dadosOp.producao,
           tempoTrabalhado: dadosOp.tempoTrabalhado,
           tempoAplicado: dadosOp.tempoReferencia,
-          eficiencia: dadosOp.eficiencia,
+          eficiencia: eficienciaDecimal(dadosOp.tempoReferencia, dadosOp.tempoTrabalhado),
         })
       }
     }
@@ -918,18 +933,13 @@ async function obterPainelProducao(cnpj, params) {
   const etapasPorProfissional = montarEtapasPorProfissional(detalhes)
 
   const profissionais = [...funcionarios]
-    .sort(
-      (a, b) =>
-        (b.eficienciaTempoAplicado || 0) - (a.eficienciaTempoAplicado || 0) ||
-        b.producaoRegistrada - a.producaoRegistrada ||
-        String(a.nome).localeCompare(String(b.nome))
-    )
-    .map((f, indice) => {
+    .map(f => {
       const etapasFunc = etapasPorProfissional.get(f.email) || new Map()
-      const eficiencia = f.eficienciaTempoAplicado
+      // Percentual com a precisão do dashboard (2 casas), sobre os totais.
+      const eficiencia = eficienciaDecimal(f.tempoReferencia, f.tempoTrabalhado)
 
       return {
-        posicao: indice + 1,
+        posicao: 0,
         email: f.email,
         nome: f.nome,
         foto: f.foto,
@@ -942,11 +952,12 @@ async function obterPainelProducao(cnpj, params) {
         tempoAplicado: f.tempoReferencia,
         tempoFicha: f.tempoFicha,
         tempoReferencia: f.tempoReferencia,
-        // Eficiência individual: mesmo critério do Relatório/Análise.
+        // Eficiência individual: mesmo critério do Relatório/Análise, com a
+        // mesma precisão do ranking geral do dashboard.
         eficiencia,
-        eficienciaTempoPadrao: f.eficienciaTempoPadrao,
-        eficienciaTempoReferencia: f.eficienciaTempoReferencia,
-        eficienciaTempoAplicado: f.eficienciaTempoAplicado,
+        eficienciaTempoPadrao: eficienciaDecimal(f.tempoFicha, f.tempoTrabalhado),
+        eficienciaTempoReferencia: eficienciaDecimal(f.tempoReferenciaPuro, f.tempoTrabalhado),
+        eficienciaTempoAplicado: eficiencia,
         // Bateu a meta da hora (100% = 60 min aplicados por hora trabalhada).
         metaHora: META_HORA_PERCENTUAL,
         bateuMeta: Number(eficiencia) >= META_HORA_PERCENTUAL,
@@ -958,6 +969,13 @@ async function obterPainelProducao(cnpj, params) {
         registros: f.registros,
       }
     })
+    .sort(
+      (a, b) =>
+        b.eficiencia - a.eficiencia ||
+        b.producao - a.producao ||
+        String(a.nome).localeCompare(String(b.nome))
+    )
+    .map((p, indice) => ({ ...p, posicao: indice + 1 }))
 
   // ═══ Destaques do dia (a partir dos mesmos números) ═══
   const comProducao = profissionais.filter(p => p.producao > 0)

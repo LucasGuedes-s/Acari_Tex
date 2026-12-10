@@ -1228,16 +1228,14 @@ function formatarPercentual(valor) {
   if (valor === null || valor === undefined) return '—'
   const n = Number(valor)
   if (!Number.isFinite(n)) return '—'
-  return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+  // Duas casas no máximo: o mesmo valor do ranking geral do dashboard
+  // (66,67%), sem zeros à toa (45%).
+  return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
 }
 
 function formatarHoras(minutos) {
   const total = Math.round(Number(minutos) || 0)
-  if (!total) return '0h'
-  const h = Math.floor(total / 60)
-  const m = total % 60
-  if (!h) return `${m}min`
-  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`
+  return `${total.toLocaleString('pt-BR')} min`
 }
 
 function percentualOuTraco(valor) {

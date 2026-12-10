@@ -854,20 +854,9 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
       Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })
     const fmtPct = v =>
       `${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
-    const fmtMinutos = min => {
-      const total = Math.round(Number(min || 0))
-      if (total <= 0) return '0 min'
-      const h = Math.floor(total / 60)
-      const m = total % 60
-      if (h === 0) return `${m} min`
-      return `${fmtQtd(total)} min (${h}h${String(m).padStart(2, '0')})`
-    }
-    const fmtHorasCurto = min => {
-      const total = Math.round(Number(min || 0))
-      const h = Math.floor(total / 60)
-      const m = total % 60
-      return `${h}h${String(m).padStart(2, '0')}`
-    }
+    // Tempos do relatório saem sempre em minutos (nunca em h:mm).
+    const fmtMinutos = min => `${fmtQtd(Math.round(Number(min || 0)))} min`
+    const fmtHorasCurto = min => fmtMinutos(min)
 
     function corEficiencia(valor) {
       if (valor >= LIMIAR_EFICIENCIA_ALTA) return COR.alto
@@ -1571,7 +1560,7 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
           { texto: fmtQtd(prof.producao), align: 'right' },
           { texto: fmtQtd(prof.producaoConcluida), align: 'right', cor: COR.textoSuave },
           { texto: fmtHorasCurto(prof.tempoTrabalhado), align: 'right' },
-          { texto: `${fmtDec(prof.tempoFicha, 0)}m`, align: 'right', cor: COR.textoSuave },
+          { texto: `${fmtDec(prof.tempoFicha, 0)} min`, align: 'right', cor: COR.textoSuave },
           { texto: `${fmtDec(prof.tempoReferenciaPuro, 0)}m`, align: 'right', cor: COR.textoSuave },
           {
             texto: fmtPct(prof.eficienciaTempoAplicado),
@@ -1695,7 +1684,7 @@ function gerarPDF(dados, periodoLabel, tipoLabel, nomeEstabelecimento) {
           { texto: et.descricao || '—', align: 'left', negrito: true },
           { texto: fmtQtd(et.producao), align: 'right', negrito: true },
           { texto: `${fmtDec(et.tempoFichaTotal, 0)}m`, align: 'right', cor: COR.textoSuave },
-          { texto: `${fmtDec(et.tempoAplicadoTotal, 0)}m`, align: 'right', cor: COR.textoSuave },
+          { texto: `${fmtDec(et.tempoAplicadoTotal, 0)} min`, align: 'right', cor: COR.textoSuave },
           { texto: fmtHorasCurto(et.tempoTrabalhadoTotal), align: 'right' },
           { texto: String(et.profissionais), align: 'right' },
           {

@@ -1491,7 +1491,7 @@ export default {
       // 3) Tempo Referência do profissional (somente em estabelecimento de
       //    fábrica). Fora de fábrica a Geral usa apenas a ficha.
       const tRef = this.isFabrica
-        ? this.extrairTempoRef(resolverTempoReferenciaComOrigem(func, linha, this.etapasPorId, null, this.dataSelecionada))
+        ? this.extrairTempoRef(this.resolverTempoRefDaLinha(func, linha))
         : null
 
       // 4) Regra SAM: a referência vence quando é o único tempo disponível ou
@@ -1511,6 +1511,33 @@ export default {
         origem,
         motivo: this.motivoEscolhaOficial({ tPadrao, tFicha, tRef, origem }),
       }
+    },
+
+    /**
+     * Tempo Referência da linha com as referências filtradas pela OP.
+     *
+     * A lista da etapa vem com as referências de TODAS as OPs. Sem o filtro,
+     * a produção de uma OP pegava a referência mais recente de outra OP —
+     * valor que nunca valeu para esta peça. O relatório já filtra assim.
+     */
+    resolverTempoRefDaLinha(func, linha) {
+      const lista = this.etapasPorId.get(linha.etapaId)
+      if (!Array.isArray(lista) || linha.opId == null) {
+        return resolverTempoReferenciaComOrigem(func, linha, this.etapasPorId, null, this.dataSelecionada)
+      }
+
+      const doDaOp = ref =>
+        ref?.opId == null || Number(ref.opId) === Number(linha.opId)
+
+      const filtradas = lista.map(etapa => ({
+        ...etapa,
+        tempo_referencia: (etapa.tempo_referencia || etapa.etapa?.tempo_referencia || []).filter(doDaOp),
+      }))
+
+      const etapas = new Map(this.etapasPorId)
+      etapas.set(linha.etapaId, filtradas)
+
+      return resolverTempoReferenciaComOrigem(func, linha, etapas, null, this.dataSelecionada)
     },
 
     // Explicação textual da escolha feita em resolverTempoOficialLinha —
@@ -1985,9 +2012,13 @@ export default {
             const hora = producao.hora_registro
             if (!hora) continue
 
+            // Dois apontamentos da mesma etapa/OP na MESMA hora se SOMAM.
+            // Antes o segundo sobrescrevia o primeiro: as peças e os minutos
+            // do primeiro desapareciam do painel (o relatório soma os dois).
+            const anterior = linha.registros[hora]
             linha.registros[hora] = {
-              quantidade: producao.quantidade_pecas || 0,
-              tempoProduzido: producao.tempo_produzido || 60,
+              quantidade: (anterior?.quantidade || 0) + (producao.quantidade_pecas || 0),
+              tempoProduzido: (anterior?.tempoProduzido || 0) + (producao.tempo_produzido || 60),
             }
           }
 

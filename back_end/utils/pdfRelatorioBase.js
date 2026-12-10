@@ -70,21 +70,8 @@ const fmtPct = (v, casas = 1) =>
         maximumFractionDigits: casas,
       })}%`
 
-const fmtMinutos = min => {
-  const total = Math.round(Number(min || 0))
-  if (total <= 0) return '0 min'
-  const h = Math.floor(total / 60)
-  const m = total % 60
-  if (h === 0) return `${m} min`
-  return `${fmtQtd(total)} min (${h}h${String(m).padStart(2, '0')})`
-}
-
-const fmtHoras = min => {
-  const total = Math.round(Number(min || 0))
-  const h = Math.floor(total / 60)
-  const m = total % 60
-  return `${h}h${String(m).padStart(2, '0')}`
-}
+// Tempos nos relatórios saem sempre em minutos (nunca em h:mm).
+const fmtMinutos = min => `${fmtQtd(Math.round(Number(min || 0)))} min`
 
 const fmtData = valor => (valor ? formatarBR(valor) : '—')
 
@@ -809,7 +796,6 @@ module.exports = {
   fmtDec,
   fmtPct,
   fmtMinutos,
-  fmtHoras,
   fmtData,
   fmtDataCurta,
   rotuloDiaSemana,

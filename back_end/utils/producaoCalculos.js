@@ -527,21 +527,26 @@ function calcularEficienciaDecimal(params) {
  * agrupamento), então os três indicadores são diretamente comparáveis.
  * Lançamentos sem Tempo de Referência válido não são substituídos pelo
  * Tempo Padrão no critério de referência: contribuem com 0 (nada inventado).
+ *
+ * `funcionarios` (padrão 1) entra na fórmula oficial como multiplicador do
+ * tempo trabalhado:
+ *   Eficiência (%) = Σ(qtd × tempo) × 100 ÷ (funcionarios × tempo trabalhado)
  */
 function montarEficienciasPorCriterio({
   tempoPadrao = 0,
   tempoReferencia = 0,
   tempoAplicado = 0,
   tempoTrabalhado = 0,
+  funcionarios = 1,
   casas = 0,
 } = {}) {
   // `casas: 1` devolve a MESMA fórmula com a precisão de uma casa decimal
   // (calcularEficienciaDecimal), usada na exibição das telas e dos relatórios
   // impressos. O padrão 0 preserva o arredondamento inteiro do JSON.
   const calcular = casas === 1 ? calcularEficienciaDecimal : calcularEficiencia
-  const eficienciaTempoPadrao = calcular({ producaoPonderada: tempoPadrao, tempoTrabalhado })
-  const eficienciaTempoReferencia = calcular({ producaoPonderada: tempoReferencia, tempoTrabalhado })
-  const eficienciaTempoAplicado = calcular({ producaoPonderada: tempoAplicado, tempoTrabalhado })
+  const eficienciaTempoPadrao = calcular({ producaoPonderada: tempoPadrao, funcionarios, tempoTrabalhado })
+  const eficienciaTempoReferencia = calcular({ producaoPonderada: tempoReferencia, funcionarios, tempoTrabalhado })
+  const eficienciaTempoAplicado = calcular({ producaoPonderada: tempoAplicado, funcionarios, tempoTrabalhado })
 
   return {
     eficienciaTempoPadrao,
@@ -911,6 +916,136 @@ function montarEtapasFinaisPorOp({ opsComEtapas, pecaFinalConfigurada }) {
   }
 
   return resultado
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// JORNADA REAL DO DIA (denominador oficial dos dashboards)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/** Jornada configurada usada quando o estabelecimento não informa a sua. */
+const MINUTOS_JORNADA_PADRAO = 480
+
+/** Cada apontamento ocupa um slot de 1 hora, qualquer que seja o `tempo_produzido`. */
+const SLOT_MINUTOS = 60
+
+/**
+ * "HH:MM" → minutos desde a meia-noite (null se inválido).
+ */
+function horaParaMinutos(hora) {
+  if (!hora || typeof hora !== 'string') return null
+  const [h, m] = hora.split(':').map(Number)
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null
+  return h * 60 + m
+}
+
+/**
+ * Jornada REAL de cada dia, derivada da etapa final ("Revisão Final").
+ *
+ * O dia vai do início do PRIMEIRO slot ao fim do ÚLTIMO slot da etapa final.
+ * Cada slot dura SLOT_MINUTOS (1 h) — NÃO o `tempoTrabalhado` do lançamento:
+ * com a divisão automática de minutos entre etapas (30/30), usar o tempo do
+ * lançamento encurtaria o dia em 30 min.
+ *
+ *   ex.: revisão final 08:00 … 14:00 (slots de 1 h) → 08:00 às 15:00 → 420 min
+ *
+ * Regras:
+ *   - nunca ultrapassa `jornadaConfigurada`;
+ *   - dia sem apontamento na etapa final → mantém a jornada configurada
+ *     (não há informação para reduzir; nada é inventado);
+ *   - estornos/quantidade zero (`calculado: false`) ficam fora.
+ *
+ * FONTE ÚNICA: usada pelo dashboard (`dashboardProducaoService`) e pela parte
+ * 04 dos relatórios (`relatoriosPartesService`).
+ *
+ * @param {Array} detalhes lançamentos auditáveis da consolidação oficial
+ * @param {number} jornadaConfigurada minutos/dia do estabelecimento
+ * @returns {Map<string, number>} dia (YYYY-MM-DD) → minutos de jornada
+ */
+function calcularJornadaPorDia(detalhes, jornadaConfigurada) {
+  const janelas = new Map() // dia → { inicio, fim }
+
+  for (const item of detalhes || []) {
+    if (!item || item.calculado === false || !(Number(item.quantidade) > 0)) continue
+    if (!item.etapaFinal) continue
+
+    const inicio = horaParaMinutos(item.hora)
+    if (inicio == null) continue
+
+    const fim = inicio + SLOT_MINUTOS
+    const atual = janelas.get(item.data)
+
+    if (!atual) {
+      janelas.set(item.data, { inicio, fim })
+    } else {
+      if (inicio < atual.inicio) atual.inicio = inicio
+      if (fim > atual.fim) atual.fim = fim
+    }
+  }
+
+  const jornadas = new Map()
+
+  for (const [dia, janela] of janelas) {
+    const span = Math.max(0, janela.fim - janela.inicio)
+    if (!span) continue
+    // A revisão final não pode esticar o dia além da jornada configurada.
+    jornadas.set(dia, Math.min(span, jornadaConfigurada))
+  }
+
+  return jornadas
+}
+
+/**
+ * TEMPO TRABALHADO do dia = tempo do profissional com o MAIOR tempo registrado
+ * no dia. Não é a soma dos profissionais.
+ *
+ * O tempo de cada profissional vai do início do primeiro slot ao fim do último
+ * slot dos SEUS apontamentos no dia (todas as etapas da produção dele),
+ * limitado por `jornadaConfigurada`. O dia vale o maior desses tempos.
+ *
+ * Usado pela parte 04 dos relatórios como denominador das eficiências.
+ *
+ * @param {Array} detalhes lançamentos auditáveis da consolidação oficial
+ * @param {number} jornadaConfigurada minutos/dia do estabelecimento
+ * @returns {Map<string, number>} dia (YYYY-MM-DD) → minutos do profissional com mais tempo
+ */
+function calcularTempoTrabalhadoPorDia(detalhes, jornadaConfigurada) {
+  const janelas = new Map() // dia → Map(profissional → { inicio, fim })
+
+  for (const item of detalhes || []) {
+    if (!item || item.calculado === false || !(Number(item.quantidade) > 0)) continue
+
+    const inicio = horaParaMinutos(item.hora)
+    if (inicio == null) continue
+
+    const chave = String(item.funcionarioEmail || item.profissional || '')
+    if (!janelas.has(item.data)) janelas.set(item.data, new Map())
+
+    const doDia = janelas.get(item.data)
+    const atual = doDia.get(chave)
+    const fim = inicio + SLOT_MINUTOS
+
+    if (!atual) {
+      doDia.set(chave, { inicio, fim })
+    } else {
+      if (inicio < atual.inicio) atual.inicio = inicio
+      if (fim > atual.fim) atual.fim = fim
+    }
+  }
+
+  const tempos = new Map()
+
+  for (const [dia, profissionais] of janelas) {
+    let maior = 0
+
+    for (const janela of profissionais.values()) {
+      const span = Math.min(Math.max(0, janela.fim - janela.inicio), jornadaConfigurada)
+      if (span > maior) maior = span
+    }
+
+    if (maior > 0) tempos.set(dia, maior)
+  }
+
+  return tempos
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -1478,6 +1613,13 @@ module.exports = {
   calcularEficienciaDecimal,
   montarEficienciasPorCriterio,
   calcularCapacidade,  tempoTrabalhadoDoLancamento,
+
+  // Jornada real do dia
+  MINUTOS_JORNADA_PADRAO,
+  SLOT_MINUTOS,
+  horaParaMinutos,
+  calcularJornadaPorDia,
+  calcularTempoTrabalhadoPorDia,
 
   // SAM / Tempo Referência
   valorRecenciaRef,

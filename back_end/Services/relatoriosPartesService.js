@@ -37,6 +37,8 @@ const {
   parseDataUTC,
   round2,
   montarEficienciasPorCriterio,
+  calcularTempoTrabalhadoPorDia,
+  MINUTOS_JORNADA_PADRAO,
 } = require('../utils/producaoCalculos')
 
 const {
@@ -48,7 +50,6 @@ const {
   fmtDec,
   fmtPct,
   fmtMinutos,
-  fmtHoras,
   fmtData,
   fmtDataCurta,
   rotuloDiaSemana,
@@ -673,37 +674,13 @@ function parte01(r, ctx) {
         cor: CORES.texto,
       },
       {
-        label: 'TEMPO TRABALHADO',
-        valor: fmtHoras(i.tempoTrabalhado),
-        detalhe: `${fmtMinutos(i.tempoTrabalhado)} em ${i.diasTrabalhados} dia(s)`,
-        cor: CORES.texto,
-      },
-      {
-        label: 'TEMPO APLICADO (PRODUTIVO)',
-        valor: fmtHoras(i.tempoAplicado),
-        detalhe: 'Tempo aplicado convertido em produção',
-        cor: CORES.primariaEscura,
-      },
-      {
-        label: 'TEMPO PADRÃO GERADO',
-        valor: fmtHoras(i.tempoPadrao),
-        detalhe: 'Quantidade × tempo padrão da etapa',
-        cor: CORES.textoSecundario,
-      },
-      {
-        label: 'TEMPO DE REFERÊNCIA VÁLIDO',
-        valor: fmtHoras(i.tempoReferenciaPuro),
-        detalhe: `Cobertura de ${fmtPct(i.coberturaReferencia)} das peças`,
-        cor: CORES.textoSecundario,
-      },
-      {
         label: 'MÉDIA DIÁRIA CONCLUÍDA',
         valor: `${fmtDec(i.mediaDiariaConcluida)} pçs`,
         detalhe: `Registradas: ${fmtDec(i.mediaDiariaRegistrada)} pçs/dia`,
         cor: CORES.primaria,
       },
     ],
-    { colunas: 3, altura: 44 }
+    { colunas: 2, altura: 44 }
   )
 
   r.espaco(2)
@@ -759,8 +736,8 @@ function parte02(r, ctx) {
     [
       { label: 'PRODUÇÃO CONCLUÍDA', valor: `${fmtQtd(i.producaoConcluida)} pçs`, detalhe: 'Etapa final das OPs', cor: CORES.primaria },
       { label: 'PRODUÇÃO REGISTRADA', valor: `${fmtQtd(i.producaoRegistrada)} pçs`, detalhe: 'Todas as etapas', cor: CORES.texto },
-      { label: 'TEMPO TRABALHADO', valor: fmtHoras(i.tempoTrabalhado), detalhe: fmtMinutos(i.tempoTrabalhado), cor: CORES.texto },
-      { label: 'TEMPO APLICADO', valor: fmtHoras(i.tempoAplicado), detalhe: 'Base da eficiência geral', cor: CORES.primariaEscura },
+      { label: 'TEMPO TRABALHADO', valor: fmtMinutos(i.tempoTrabalhado), detalhe: 'Soma dos apontamentos válidos', cor: CORES.texto },
+      { label: 'TEMPO APLICADO', valor: fmtMinutos(i.tempoAplicado), detalhe: 'Base da eficiência geral', cor: CORES.primariaEscura },
       { label: 'EFICIÊNCIA APLICADA', valor: fmtPct(i.eficienciaAplicada), detalhe: 'Menor tempo válido', cor: corEficiencia(i.eficienciaAplicada) },
       { label: 'TEMPO MÉDIO POR OPERAÇÃO', valor: `${fmtDec(i.tempoMedioPorPeca, 2)} min`, detalhe: 'Tempo trabalhado ÷ operações', cor: CORES.textoSecundario },
       { label: 'TEMPO APLICADO MÉDIO', valor: `${fmtDec(i.tempoReferenciaMedio, 2)} min`, detalhe: 'Tempo aplicado ÷ operações', cor: CORES.textoSecundario },
@@ -836,8 +813,8 @@ function parte03(r, ctx) {
   const i = ctx.ind
   const gapRef = round2(i.eficienciaAplicada - i.eficienciaReferencia)
   const gapPadrao = round2(i.eficienciaAplicada - i.eficienciaPadrao)
-  // Nas células da tabela cabem só os minutos (as horas já estão nos cards).
-  const minCurto = valor => `${fmtQtd(Math.round(Number(valor) || 0))} min`
+  // Todos os tempos do relatório saem em minutos.
+  const minCurto = valor => fmtMinutos(valor)
 
   cabecalhoParte(r, ctx, PARTES[2])
 
@@ -848,19 +825,19 @@ function parte03(r, ctx) {
       {
         label: 'EFICIÊNCIA — TEMPO PADRÃO',
         valor: fmtPct(i.eficienciaPadrao),
-        detalhe: `Tempo gerado: ${fmtHoras(i.tempoPadrao)}`,
+        detalhe: `Tempo gerado: ${fmtMinutos(i.tempoPadrao)}`,
         cor: corEficiencia(i.eficienciaPadrao),
       },
       {
         label: 'EFICIÊNCIA — TEMPO REFERÊNCIA',
         valor: fmtPct(i.eficienciaReferencia),
-        detalhe: `Tempo de referência: ${fmtHoras(i.tempoReferenciaPuro)}`,
+        detalhe: `Tempo de referência: ${fmtMinutos(i.tempoReferenciaPuro)}`,
         cor: corEficiencia(i.eficienciaReferencia),
       },
       {
         label: 'EFICIÊNCIA GERAL — TEMPO APLICADO',
         valor: fmtPct(i.eficienciaAplicada),
-        detalhe: `Tempo aplicado: ${fmtHoras(i.tempoAplicado)}`,
+        detalhe: `Tempo aplicado: ${fmtMinutos(i.tempoAplicado)}`,
         cor: corEficiencia(i.eficienciaAplicada),
       },
     ],
@@ -975,7 +952,77 @@ function parte03(r, ctx) {
 
 function parte04(r, ctx) {
   const i = ctx.ind
-  const dias = diasParaGrafico(ctx.porDia)
+
+  // TEMPO TRABALHADO = tempo do profissional com o MAIOR tempo registrado no
+  // dia (do primeiro ao último slot dele, limitado à jornada). Não é a soma dos
+  // profissionais. O denominador das eficiências é a fórmula oficial com o
+  // número de profissionais do dia:
+  //   Eficiência (%) = Σ(qtd × tempo) × 100 ÷ (funcionários do dia × trabalhado)
+  const jornadaConfigurada =
+    Number(ctx.estabelecimento?.tempo_de_producao) || MINUTOS_JORNADA_PADRAO
+  const tempoTrabalhadoPorDia = calcularTempoTrabalhadoPorDia(
+    ctx.detalhes,
+    jornadaConfigurada
+  )
+
+  const diasCalculados = ctx.porDia.map(d => {
+    const tempoTrabalhado = round2(tempoTrabalhadoPorDia.get(d.data) ?? 0)
+    const eficiencias = montarEficienciasPorCriterio({
+      tempoPadrao: d.tempoFicha,
+      tempoReferencia: d.tempoReferenciaPuro,
+      tempoAplicado: d.tempoReferencia,
+      tempoTrabalhado,
+      funcionarios: Number(d.funcionarios) || 1,
+      casas: 1,
+    })
+
+    // Dia sem tempo trabalhado não tem percentual (nem 0% nem 100%).
+    if (!(tempoTrabalhado > 0)) {
+      eficiencias.eficienciaTempoPadrao = null
+      eficiencias.eficienciaTempoReferencia = null
+      eficiencias.eficienciaTempoAplicado = null
+      eficiencias.eficienciaGeral = null
+    }
+
+    return { ...d, tempoTrabalhado, ...eficiencias }
+  })
+
+  const dias = diasParaGrafico(diasCalculados)
+
+  const melhorDia = diasCalculados
+    .filter(d => d.producao > 0 && d.eficienciaTempoAplicado !== null)
+    .reduce(
+      (melhor, d) =>
+        !melhor || d.eficienciaTempoAplicado > melhor.eficienciaTempoAplicado ? d : melhor,
+      null
+    )
+  const piorDia = diasCalculados
+    .filter(d => d.producao > 0 && d.eficienciaTempoAplicado !== null)
+    .reduce(
+      (pior, d) =>
+        !pior || d.eficienciaTempoAplicado < pior.eficienciaTempoAplicado ? d : pior,
+      null
+    )
+
+  const totalTrabalhado = round2(
+    diasCalculados.reduce((soma, d) => soma + d.tempoTrabalhado, 0)
+  )
+
+  // Totais do período pela razão dos totais, com o MESMO denominador das
+  // linhas: Σ(funcionários do dia × tempo trabalhado do dia).
+  const totalPessoaMinutos = round2(
+    diasCalculados.reduce(
+      (soma, d) => soma + (Number(d.funcionarios) || 1) * d.tempoTrabalhado,
+      0
+    )
+  )
+  const eficienciasTotais = montarEficienciasPorCriterio({
+    tempoPadrao: i.tempoPadrao,
+    tempoReferencia: i.tempoReferenciaPuro,
+    tempoAplicado: i.tempoAplicado,
+    tempoTrabalhado: totalPessoaMinutos,
+    casas: 1,
+  })
 
   cabecalhoParte(r, ctx, PARTES[3])
 
@@ -985,15 +1032,15 @@ function parte04(r, ctx) {
     [
       {
         label: 'MELHOR DIA',
-        valor: i.melhorDia ? `${fmtDataCurta(i.melhorDia.data)} (${rotuloDiaSemana(i.melhorDia.data)})` : 'Sem dados',
-        detalhe: i.melhorDia ? `${fmtQtd(i.melhorDia.producaoConcluida)} pçs · ${fmtPct(i.melhorDia.eficienciaTempoAplicado)}` : '—',
+        valor: melhorDia ? `${fmtDataCurta(melhorDia.data)} (${rotuloDiaSemana(melhorDia.data)})` : 'Sem dados',
+        detalhe: melhorDia ? `${fmtQtd(melhorDia.producaoConcluida)} pçs · ${fmtPct(melhorDia.eficienciaTempoAplicado)}` : '—',
         cor: CORES.alto,
         fundo: CORES.altoFundo,
       },
       {
         label: 'PIOR DIA',
-        valor: i.piorDia ? `${fmtDataCurta(i.piorDia.data)} (${rotuloDiaSemana(i.piorDia.data)})` : 'Sem dados',
-        detalhe: i.piorDia ? `${fmtQtd(i.piorDia.producaoConcluida)} pçs · ${fmtPct(i.piorDia.eficienciaTempoAplicado)}` : '—',
+        valor: piorDia ? `${fmtDataCurta(piorDia.data)} (${rotuloDiaSemana(piorDia.data)})` : 'Sem dados',
+        detalhe: piorDia ? `${fmtQtd(piorDia.producaoConcluida)} pçs · ${fmtPct(piorDia.eficienciaTempoAplicado)}` : '—',
         cor: CORES.baixo,
         fundo: CORES.baixoFundo,
       },
@@ -1038,7 +1085,11 @@ function parte04(r, ctx) {
     sufixo: '%',
   })
 
-  r.secao(4, 'Tabela diária', 'Detalhamento numérico da série do período.')
+  r.secao(
+    4,
+    'Tabela diária',
+    'Tempo trabalhado = tempo do profissional com o maior tempo registrado no dia; o número de profissionais do dia entra no cálculo.'
+  )
 
   r.tabela({
     colunas: [
@@ -1049,9 +1100,9 @@ function parte04(r, ctx) {
       { header: 'Efic. padrão', width: 62, align: 'right' },
       { header: 'Efic. ref.', width: 58, align: 'right' },
       { header: 'Efic. aplic.', width: 62, align: 'right' },
-      { header: 'Trabalhado', width: 64, align: 'right' },
+      { header: 'Trabalhado', width: 74, align: 'right' },
     ],
-    linhas: ctx.porDia.map(d => {
+    linhas: diasCalculados.map(d => {
       return [
         fmtData(d.data),
         rotuloDiaSemana(d.data),
@@ -1060,7 +1111,7 @@ function parte04(r, ctx) {
         { ...linhaEficiencia(d.eficienciaTempoPadrao), align: 'right' },
         { ...linhaEficiencia(d.eficienciaTempoReferencia), align: 'right' },
         { ...linhaEficiencia(d.eficienciaTempoAplicado), align: 'right' },
-        { texto: fmtHoras(d.tempoTrabalhado), align: 'right' },
+        { texto: fmtMinutos(d.tempoTrabalhado), align: 'right' },
       ]
     }),
     totais: [
@@ -1068,13 +1119,13 @@ function parte04(r, ctx) {
       '',
       { texto: fmtQtd(i.producaoConcluida), align: 'right' },
       { texto: fmtQtd(i.producaoRegistrada), align: 'right' },
-      { texto: fmtPct(i.eficienciaPadrao), align: 'right' },
-      { texto: fmtPct(i.eficienciaReferencia), align: 'right' },
-      { texto: fmtPct(i.eficienciaAplicada), align: 'right' },
-      { texto: fmtHoras(i.tempoTrabalhado), align: 'right' },
+      { texto: fmtPct(eficienciasTotais.eficienciaTempoPadrao), align: 'right' },
+      { texto: fmtPct(eficienciasTotais.eficienciaTempoReferencia), align: 'right' },
+      { texto: fmtPct(eficienciasTotais.eficienciaTempoAplicado), align: 'right' },
+      { texto: fmtMinutos(totalTrabalhado), align: 'right' },
     ],
     alturaLinha: 13,
-    nota: 'Os totais da tabela são calculados pelos valores consolidados do período (eficiência por totais), podendo diferir da média simples das linhas.',
+    nota: 'Tempo trabalhado = tempo do profissional com o MAIOR tempo registrado no dia (do primeiro ao último slot dele, limitado à jornada configurada); não é a soma dos profissionais. Todos os tempos estão em minutos. Eficiência do dia = Σ(qtd × tempo) × 100 ÷ (profissionais do dia × tempo trabalhado). Os totais do período usam o mesmo denominador somado nos dias (eficiência por totais), podendo diferir da média simples das linhas.',
   })
 }
 
@@ -1130,7 +1181,7 @@ function parte05(r, ctx) {
       { header: 'OPs', width: 34, align: 'right' },
       { header: 'Concluídas', width: 62, align: 'right' },
       { header: 'Registradas', width: 62, align: 'right' },
-      { header: 'Trabalhado', width: 60, align: 'right' },
+      { header: 'Trabalhado', width: 74, align: 'right' },
       { header: 'Padrão', width: 52, align: 'right' },
       { header: 'Ref.', width: 52, align: 'right' },
       { header: 'Aplicada', width: 54, align: 'right' },
@@ -1146,7 +1197,7 @@ function parte05(r, ctx) {
         String(f.opsTrabalhadas),
         { texto: fmtQtd(f.producaoConcluida), align: 'right', negrito: true },
         { texto: fmtQtd(f.producaoRegistrada), align: 'right' },
-        { texto: fmtHoras(f.tempoTrabalhado), align: 'right' },
+        { texto: fmtMinutos(f.tempoTrabalhado), align: 'right' },
         { ...linhaEficiencia(f.eficienciaTempoPadrao), align: 'right' },
         { ...linhaEficiencia(f.eficienciaTempoReferencia), align: 'right' },
         { ...linhaEficiencia(f.eficienciaTempoAplicado), align: 'right' },
@@ -1613,7 +1664,7 @@ function parte10(r, ctx) {
   )
 
   conclusao.push(
-    `A equipe contou com ${i.profissionaisComProducao} profissionais com apontamento entre ${i.profissionaisAtivos} ativos, em ${i.diasTrabalhados} dia(s) com produção registrada. O tempo trabalhado total foi de ${fmtHoras(i.tempoTrabalhado)}.`
+    `A equipe contou com ${i.profissionaisComProducao} profissionais com apontamento entre ${i.profissionaisAtivos} ativos, em ${i.diasTrabalhados} dia(s) com produção registrada. O tempo trabalhado total foi de ${fmtMinutos(i.tempoTrabalhado)}.`
   )
 
   conclusao.forEach(texto => r.paragrafo(texto, { tamanho: 8.6 }))
@@ -1675,7 +1726,7 @@ function parte10(r, ctx) {
       ['Eficiência — tempo padrão', { texto: fmtPct(i.eficienciaPadrao), align: 'right', cor: corEficiencia(i.eficienciaPadrao) }, 'Cadastro de tempo padrão'],
       ['Eficiência — tempo referência', { texto: fmtPct(i.eficienciaReferencia), align: 'right', cor: corEficiencia(i.eficienciaReferencia) }, `Cobertura de ${fmtPct(i.coberturaReferencia)}`],
       ['Eficiência geral — tempo aplicado', { texto: fmtPct(i.eficienciaAplicada), align: 'right', cor: corEficiencia(i.eficienciaAplicada) }, 'Menor tempo válido'],
-      ['Tempo trabalhado', { texto: fmtHoras(i.tempoTrabalhado), align: 'right' }, fmtMinutos(i.tempoTrabalhado)],
+      ['Tempo trabalhado', { texto: fmtMinutos(i.tempoTrabalhado), align: 'right' }, 'Soma dos apontamentos válidos'],
       ['Profissionais com produção', { texto: `${i.profissionaisComProducao} de ${i.profissionaisAtivos}`, align: 'right' }, 'Ativos no estabelecimento'],
     ],
     alturaLinha: 15,
@@ -1708,7 +1759,7 @@ function parte11(r, ctx) {
       { header: 'Lança.', width: 46, align: 'right' },
       { header: 'T. ficha', width: 50, align: 'right' },
       { header: 'Aplic.', width: 48, align: 'right' },
-      { header: 'Trab.', width: 48, align: 'right' },
+      { header: 'Trab.', width: 62, align: 'right' },
       { header: 'Ef. pad.', width: 50, align: 'right' },
       { header: 'Ef. ref.', width: 52, align: 'right' },
       { header: 'Ef. apl.', width: 50, align: 'right' },
@@ -1722,9 +1773,9 @@ function parte11(r, ctx) {
       { texto: String(e.profissionais), align: 'right' },
       { texto: String(e.ops), align: 'right' },
       { texto: String(e.registros), align: 'right' },
-      { texto: fmtHoras(e.tempoFicha), align: 'right' },
-      { texto: fmtHoras(e.tempoReferencia), align: 'right' },
-      { texto: fmtHoras(e.tempoTrabalhado), align: 'right' },
+      { texto: fmtMinutos(e.tempoFicha), align: 'right' },
+      { texto: fmtMinutos(e.tempoReferencia), align: 'right' },
+      { texto: fmtMinutos(e.tempoTrabalhado), align: 'right' },
       { ...linhaEficiencia(e.eficienciaTempoPadrao), align: 'right' },
       !(e.tempoReferenciaPuro > 0)
         ? { texto: 's/ ref.', align: 'right', cor: CORES.textoSuave }
@@ -1740,15 +1791,15 @@ function parte11(r, ctx) {
       { texto: String(i.profissionaisComProducao), align: 'right' },
       { texto: String(i.opsCount), align: 'right' },
       { texto: String(i.registros), align: 'right' },
-      { texto: fmtHoras(i.tempoPadrao), align: 'right' },
-      { texto: fmtHoras(i.tempoAplicado), align: 'right' },
-      { texto: fmtHoras(i.tempoTrabalhado), align: 'right' },
+      { texto: fmtMinutos(i.tempoPadrao), align: 'right' },
+      { texto: fmtMinutos(i.tempoAplicado), align: 'right' },
+      { texto: fmtMinutos(i.tempoTrabalhado), align: 'right' },
       { texto: fmtPct(i.eficienciaPadrao), align: 'right' },
       { texto: fmtPct(i.eficienciaReferencia), align: 'right' },
       { texto: fmtPct(i.eficienciaAplicada), align: 'right' },
     ],
     alturaLinha: 13,
-    nota: 'Tempos em horas (h:mm) e tempos unitários em minutos por peça. A linha TOTAL é consolidada pelo conjunto, não pela soma das percentagens.',
+    nota: 'Tempos em minutos e tempos unitários em minutos por peça. A linha TOTAL é consolidada pelo conjunto, não pela soma das percentagens.',
   })
 
   r.secao(2, 'Etapas com variação de referência', 'Etapas em que mais de um tempo de referência foi aplicado no período.')
@@ -2053,7 +2104,7 @@ function parte14(r, ctx) {
       { header: 'OPs', width: 30, align: 'right' },
       { header: 'Concl.', width: 54, align: 'right' },
       { header: 'Regist.', width: 54, align: 'right' },
-      { header: 'Trab.', width: 52, align: 'right' },
+      { header: 'Trab.', width: 66, align: 'right' },
       { header: 'Ef. pad.', width: 54, align: 'right' },
       { header: 'Ef. ref.', width: 54, align: 'right' },
       { header: 'Ef. apl.', width: 54, align: 'right' },
@@ -2068,7 +2119,7 @@ function parte14(r, ctx) {
         { texto: p ? String(p.opsTrabalhadas) : '0', align: 'right' },
         { texto: p ? fmtQtd(p.producaoConcluida) : '0', align: 'right', negrito: !!p },
         { texto: p ? fmtQtd(p.producaoRegistrada) : '0', align: 'right' },
-        { texto: p ? fmtHoras(p.tempoTrabalhado) : '—', align: 'right' },
+        { texto: p ? fmtMinutos(p.tempoTrabalhado) : '—', align: 'right' },
         p ? { ...linhaEficiencia(p.eficienciaTempoPadrao), align: 'right' } : { texto: '—', align: 'right' },
         p
           ? p.tempoReferenciaPuro > 0
@@ -2088,7 +2139,7 @@ function parte14(r, ctx) {
 
   const leituras = [
     `${comProducao.length} de ${linhas.length} funcionário(s) listados registraram produção no período.`,
-    `Tempo trabalhado consolidado da equipe: ${fmtHoras(i.tempoTrabalhado)}.`,
+    `Tempo trabalhado consolidado da equipe: ${fmtMinutos(i.tempoTrabalhado)}.`,
   ]
 
   if (semApontamento.length) {

@@ -59,18 +59,15 @@ const {
   dateToSP,
   parseDataUTC,
   isoUTC,
+  calcularJornadaPorDia,
+  MINUTOS_JORNADA_PADRAO,
+  SLOT_MINUTOS,
 } = require('../utils/producaoCalculos')
 
 const DIAS_PADRAO = 7
 const DIAS_MIN = 1
 const DIAS_MAX = 90
 const INTERVALO_MAX_DIAS = 366
-
-// Mesmo fallback de `OP.services.js` e `Relatorios.services.js`.
-const MINUTOS_JORNADA_PADRAO = 480
-
-// Cada apontamento ocupa um slot de 1 hora, qualquer que seja o `tempo_produzido`.
-const SLOT_MINUTOS = 60
 
 const DATA_REGEX = /^\d{4}-\d{2}-\d{2}$/
 
@@ -223,69 +220,6 @@ function eficienciaOuNulo(numerador, tempoEfetivado) {
   if (!(Number(numerador) > 0)) return null
   if (!(Number(tempoEfetivado) > 0)) return null
   return Math.round(((Number(numerador) * 100) / Number(tempoEfetivado)) * 10) / 10
-}
-
-/**
- * "HH:MM" → minutos desde a meia-noite (null se inválido).
- */
-function horaParaMinutos(hora) {
-  if (!hora || typeof hora !== 'string') return null
-  const [h, m] = hora.split(':').map(Number)
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return null
-  return h * 60 + m
-}
-
-/**
- * Jornada REAL de cada dia, derivada da etapa final ("Revisão Final").
- *
- * O dia vai do início do PRIMEIRO slot ao fim do ÚLTIMO slot da etapa final.
- * Cada slot dura SLOT_MINUTOS (1 h) — NÃO o `tempoTrabalhado` do lançamento:
- * com a divisão automática de minutos entre etapas (30/30), usar o tempo do
- * lançamento encurtaria o dia em 30 min.
- *
- *   ex.: revisão final 08:00 … 14:00 (slots de 1 h) → 08:00 às 15:00 → 420 min
- *
- * Regras:
- *   - nunca ultrapassa `jornadaConfigurada`;
- *   - dia sem apontamento na etapa final → mantém a jornada configurada
- *     (não há informação para reduzir; nada é inventado);
- *   - estornos/quantidade zero (`calculado: false`) ficam fora.
- *
- * @param {Array} detalhes lançamentos auditáveis da consolidação oficial
- * @param {number} jornadaConfigurada minutos/dia do estabelecimento
- * @returns {Map<string, number>} dia (YYYY-MM-DD) → minutos de jornada
- */
-function calcularJornadaPorDia(detalhes, jornadaConfigurada) {
-  const janelas = new Map() // dia → { inicio, fim }
-
-  for (const item of detalhes || []) {
-    if (!item || item.calculado === false || !(Number(item.quantidade) > 0)) continue
-    if (!item.etapaFinal) continue
-
-    const inicio = horaParaMinutos(item.hora)
-    if (inicio == null) continue
-
-    const fim = inicio + SLOT_MINUTOS
-    const atual = janelas.get(item.data)
-
-    if (!atual) {
-      janelas.set(item.data, { inicio, fim })
-    } else {
-      if (inicio < atual.inicio) atual.inicio = inicio
-      if (fim > atual.fim) atual.fim = fim
-    }
-  }
-
-  const jornadas = new Map()
-
-  for (const [dia, janela] of janelas) {
-    const span = Math.max(0, janela.fim - janela.inicio)
-    if (!span) continue
-    // A revisão final não pode esticar o dia além da jornada configurada.
-    jornadas.set(dia, Math.min(span, jornadaConfigurada))
-  }
-
-  return jornadas
 }
 
 /**

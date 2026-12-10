@@ -346,7 +346,7 @@ async function main() {
   verificar(
     'eficiências em ordem decrescente',
     resposta.profissionais.map(p => p.eficiencia),
-    [67, 59, 42, 8]
+    [66.67, 59.05, 42.22, 8.33]
   )
 
   const joao = resposta.profissionais[0]
@@ -357,19 +357,19 @@ async function main() {
   ])
   verificar('João — produção total', joao.producao, 150)
   verificar('João — tempo trabalhado', joao.tempoTrabalhado, 120)
-  verificar('João — eficiência (80/120)', joao.eficiencia, 67)
+  verificar('João — eficiência (80/120)', joao.eficiencia, 66.67)
   verificar('João — OPs distintas', joao.ops, 1)
 
   const ana = resposta.profissionais[2]
   verificar('Ana — duas etapas (uma final, uma sem padrão)', ana.etapasExecutadas, 2)
   verificar('Ana — peças concluídas', ana.producaoConcluida, 80)
-  verificar('Ana — eficiência (38/90)', ana.eficiencia, 42)
+  verificar('Ana — eficiência (38/90)', ana.eficiencia, 42.22)
   verificar('Ana — duas OPs', ana.ops, 2)
 
   const pedro = resposta.profissionais[3]
   verificar('Pedro — apenas uma etapa', pedro.etapasExecutadas, 1)
   verificar('Pedro — duplicata descartada (produção 10, não 1009)', pedro.producao, 10)
-  verificar('Pedro — eficiência (5/60)', pedro.eficiencia, 8)
+  verificar('Pedro — eficiência (5/60)', pedro.eficiencia, 8.33)
 
   verificar('destaque de eficiência = 1º do ranking', resposta.destaques.maiorEficiencia.nome, 'João')
   verificar('ninguém bateu a meta de 1h', resposta.destaques.quantidadeNaMeta, 0)
@@ -660,7 +660,13 @@ async function main() {
   verificar('eficiência da etapa = relatório', corte.eficiencia, etapaRelatorio.eficienciaTempoAplicado)
 
   const funcRelatorio = consolidado.funcionarios.find(f => f.email === 'joao@x.com')
-  verificar('eficiência do profissional = relatório', joao.eficiencia, funcRelatorio.eficienciaTempoAplicado)
+  // O slide mostra o decimal (igual ao dashboard); o relatório guarda o inteiro.
+  // Os dois saem dos MESMOS totais.
+  verificar(
+    'eficiência do profissional = relatório (2 casas)',
+    joao.eficiencia,
+    Math.round((funcRelatorio.tempoReferencia / funcRelatorio.tempoTrabalhado) * 100 * 100) / 100
+  )
 
   const opRelatorio = consolidado.ops.find(o => o.idOp === 300)
   verificar('eficiência do módulo de OP = relatório', op300.eficiencia, opRelatorio.eficienciaTempoAplicado)
