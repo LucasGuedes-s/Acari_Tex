@@ -1,23 +1,18 @@
 <template>
   <section class="landing-root">
-    <!-- Botões topo -->
-    <div class="top-actions">
-      <button class="login-btn" @click="$router.push('/login')">
-        Entre
-      </button>
-    </div>
+    <!-- Cabeçalho: logo, acesso e onda -->
+    <header class="site-header">
+      <div class="header-inner">
+        <router-link to="/" class="brand">
+          <img src="/img/logo-branca.jpeg" alt="Linha Tex" class="brand-logo" />
+        </router-link>
+        <button class="login-btn" @click="$router.push('/login')">Entre</button>
+      </div>
+    </header>
 
-    <!-- Onda só aparece no desktop -->
-    <div class="wave-top desktop-only" aria-hidden="true">
-      <svg viewBox="0 0 1440 200" preserveAspectRatio="none">
-        <path fill="url(#gradiente)"
-          d="M0,160L48,154.7C96,149,192,139,288,154.7C384,171,480,213,576,224C672,235,768,213,864,192C960,171,1056,149,1152,154.7C1248,160,1344,192,1392,208L1440,224L1440,0L1392,0C1344,0,1248,0,1152,0C1056,0,960,0,864,0C768,0,672,0,576,0C480,0,384,0,288,0C192,0,96,0,48,0L0,0Z" />
-        <defs>
-          <linearGradient id="gradiente" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0%" stop-color="#0d3927" />
-            <stop offset="100%" stop-color="#145a32" />
-          </linearGradient>
-        </defs>
+    <div class="wave-divider" aria-hidden="true">
+      <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
+        <path fill="#0e3b2a" d="M0,0 H1440 V40 q-72,-30 -144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 Z" />
       </svg>
     </div>
 
@@ -61,49 +56,63 @@
           <h3>Relatórios avançados</h3>
           <p>Dados completos para otimizar processos e reduzir custos.</p>
         </div>
+        <div class="feature-card">
+          <span class="icon">🗂️</span>
+          <h3>Ordens de produção</h3>
+          <p>Cadastre a OP em três etapas, importe por planilha ou PDF e acompanhe o quadro por status.</p>
+        </div>
+        <div class="feature-card">
+          <span class="icon">📶</span>
+          <h3>Registro offline</h3>
+          <p>Anote a produção mesmo sem internet. Os dados são reenviados quando a conexão volta.</p>
+        </div>
       </div>
     </div>
 
     <!-- Planos -->
-    <div class="plans container">
+    <div class="plans">
       <h2>Nossos Planos</h2>
-      <div class="plans-grid">
+      <p class="plans-sub">Compare as características de cada plano.</p>
 
-        <!-- <div class="plan-card">
-          <h3>Semestral</h3>
-          <p>Ideal para pequenas e médias confecções</p>
-          <span class="price">6x de R$ 379,90</span>
-          <ul>
-            <li>✔️ Controle de produção</li>
-            <li>✔️ Gestão de equipes</li>
-            <li>✔️ Relatórios básicos</li>
-          </ul>
-        </div>
+      <div class="plans-table-wrap">
+        <table class="plans-table">
+          <colgroup>
+            <col style="width: 30%" />
+            <col /><col /><col />
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="feature-head" scope="col">Características</th>
+              <th v-for="(plano, i) in planos" :key="i" scope="col" class="plan-head">
+                <span class="plan-name">{{ plano.nome }}</span>
+                <span class="plan-price">{{ plano.preco }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(caracteristica, i) in caracteristicas" :key="i">
+              <th scope="row">{{ caracteristica.nome }}</th>
+              <td v-for="(valor, j) in caracteristica.valores" :key="j">
+                {{ celula(valor) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-        <div class="plan-card destaque">
-          <h3>Anual</h3>
-          <p>Para fábricas em crescimento</p>
-          <span class="price">12x de R$ 329,90 </span>
-          <ul>
-            <li>✔️ Tudo do Semestral</li>
-            <li>✔️ Relatórios avançados</li>
-            <li>✔️ Suporte prioritário</li>
-          </ul>
-        </div> -->
-
-        <div class="plan-card">
-          <h3>Sob Demanda</h3>
-          <p>Grandes indústrias têxteis</p>
-          <span class="price">Sob consulta</span>
-          <ul>
-            <li>✔️ Personalização completa</li>
-            <li>✔️ Treinamento da equipe</li>
-            <li>✔️ Consultoria dedicada</li>
-          </ul>
-        </div>
-        
+      <div class="plans-actions">
+        <span></span>
+        <button
+          v-for="(plano, i) in planos"
+          :key="i"
+          class="btn-comprar"
+          @click="comprarPlano(plano)"
+        >
+          Comprar {{ plano.nome }}
+        </button>
       </div>
     </div>
+
     <section class="ai-section">
   <div class="ai-container">
     
@@ -139,6 +148,47 @@
         indicadores e relatórios em tempo real.
       </p>
     </section>
+    <!-- Camada decorativa: agulha, fio e carretel -->
+    <div
+      v-if="threadHeight"
+      class="thread-layer"
+      aria-hidden="true"
+      :style="{ top: threadTop + 'px', height: threadHeight + 'px' }"
+    >
+      <svg :viewBox="`0 0 80 ${threadHeight}`" width="80" :height="threadHeight">
+        <defs>
+          <linearGradient id="needleGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#8f999e" />
+            <stop offset="45%" stop-color="#e3e8ea" />
+            <stop offset="60%" stop-color="#c6cdd0" />
+            <stop offset="100%" stop-color="#7f898e" />
+          </linearGradient>
+          <mask id="needleEye" maskUnits="userSpaceOnUse" x="0" y="0" width="80" :height="threadHeight">
+            <rect x="0" y="0" width="80" :height="threadHeight" fill="#fff" />
+            <ellipse cx="44" cy="96" rx="3.2" ry="11" fill="#000" />
+          </mask>
+        </defs>
+
+        <path class="thread-line" :d="threadPath" />
+        <path
+          class="needle"
+          d="M38 24 h12 v252 l-6 24 l-6 -24 z"
+          fill="url(#needleGrad)"
+          mask="url(#needleEye)"
+        />
+
+        <g :transform="`translate(0 ${threadHeight - 54})`">
+          <rect x="24" y="0" width="40" height="8" rx="4" fill="#9aa3a8" />
+          <rect x="30" y="8" width="28" height="38" fill="#56b881" />
+          <rect x="30" y="14" width="28" height="2.5" fill="#3f9a63" />
+          <rect x="30" y="22" width="28" height="2.5" fill="#3f9a63" />
+          <rect x="30" y="30" width="28" height="2.5" fill="#3f9a63" />
+          <rect x="30" y="38" width="28" height="2.5" fill="#3f9a63" />
+          <rect x="24" y="46" width="40" height="8" rx="4" fill="#9aa3a8" />
+        </g>
+      </svg>
+    </div>
+
     <AddFooter />
   </section>
 </template>
@@ -171,7 +221,105 @@ export default {
       ]
     })
   },
+  data() {
+    return {
+      planos: [
+        { nome: "Essencial", preco: "Sob consulta" },
+        { nome: "Profissional", preco: "Sob consulta" },
+        { nome: "Sob demanda", preco: "Sob consulta" }
+      ],
+      threadTop: 0,
+      threadHeight: 0,
+      caracteristicas: [
+        { nome: "Controle de produção", valores: ["", "", ""] },
+        { nome: "Gestão de equipes", valores: ["", "", ""] },
+        { nome: "Relatórios em tempo real", valores: ["", "", ""] },
+        { nome: "Inteligência artificial", valores: ["", "", ""] },
+        { nome: "Suporte", valores: ["", "", ""] },
+        { nome: "Treinamento da equipe", valores: ["", "", ""] },
+        { nome: "Personalização", valores: ["", "", ""] }
+      ]
+    }
+  },
+  mounted() {
+    this.measureThread()
+    this.handleResize = () => this.measureThread()
+    window.addEventListener("resize", this.handleResize)
+    window.addEventListener("load", this.handleResize)
+    if (window.ResizeObserver) {
+      this.resizeObserver = new ResizeObserver(() => this.measureThread())
+      this.resizeObserver.observe(this.$el)
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => this.measureThread())
+    }
+  },
+  beforeUnmount() {
+    window.removeEventListener("resize", this.handleResize)
+    window.removeEventListener("load", this.handleResize)
+    if (this.resizeObserver) this.resizeObserver.disconnect()
+  },
+  computed: {
+    threadPath() {
+      const H = this.threadHeight
+      if (!H || H < 420) return ""
+
+      const cx = 44
+      const tip = 300
+      const endY = H - 62
+      const span = endY - tip
+      if (span < 160) return `M ${cx} 0 L ${cx} 96 L ${cx} ${tip} L ${cx} ${endY}`
+
+      const loops = Math.max(1, Math.min(3, Math.round(span / 460)))
+      const segment = span / (loops + 1)
+      let d = `M ${cx} 0 L ${cx} 96 L ${cx} ${tip}`
+      let cursor = tip
+
+      for (let i = 1; i <= loops; i++) {
+        const ly = tip + segment * i
+        const s = i % 2 ? 1 : -1
+        d += ` Q ${cx + 22 * s} ${(cursor + ly) / 2} ${cx} ${ly}`
+        d += ` C ${cx + 32 * s},${ly - 6} ${cx + 32 * s},${ly - 62} ${cx},${ly - 62}`
+        d += ` C ${cx - 32 * s},${ly - 62} ${cx - 32 * s},${ly + 4} ${cx},${ly + 22}`
+        cursor = ly + 22
+      }
+
+      d += ` Q ${cx - 10} ${(cursor + endY) / 2} ${cx} ${endY}`
+      return d
+    }
+  },
   methods: {
+    measureThread() {
+      const root = this.$el
+      if (!root || !root.querySelector) return
+      const features = root.querySelector(".features")
+      const aiSection = root.querySelector(".ai-section")
+      if (!features || !aiSection) return
+
+      const rootRect = root.getBoundingClientRect()
+      const featuresRect = features.getBoundingClientRect()
+      const aiRect = aiSection.getBoundingClientRect()
+
+      const top = Math.round(
+        featuresRect.top - rootRect.top + featuresRect.height / 2 - 150
+      )
+      const height = Math.round(aiRect.bottom - rootRect.top - top)
+
+      if (top === this.threadTop && height === this.threadHeight) return
+      this.threadTop = top
+      this.threadHeight = height
+    },
+    celula(valor) {
+      if (valor === true) return "✓"
+      if (valor === false || valor === "" || valor == null) return "—"
+      return valor
+    },
+    comprarPlano(plano) {
+      const mensagem = encodeURIComponent(
+        `Olá! Quero contratar o plano ${plano.nome} do Linha Tex.`
+      )
+      window.open(`https://wa.me/5584994280599?text=${mensagem}`, "_blank", "noopener")
+    },
     async Login() {
       try {
         await this.$router.push('/login')
@@ -184,12 +332,45 @@ export default {
 </script>
 
 <style scoped>
-:root {
+.landing-root {
+  position: relative;
   --verde-escuro: #0d3927;
   --verde-claro: #145a32;
   --bg: #f6f7f6;
   --card: #ffffff;
 }
+/* Camada decorativa */
+.thread-layer {
+  position: absolute;
+  left: 16px;
+  width: 80px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.thread-layer svg {
+  display: block;
+  overflow: visible;
+}
+
+.thread-line {
+  fill: none;
+  stroke: #56b881;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.needle {
+  filter: drop-shadow(2px 3px 5px rgba(0, 0, 0, 0.3));
+}
+
+@media (max-width: 1279px) {
+  .thread-layer {
+    display: none;
+  }
+}
+
 .seo-text {
   max-width: 900px;
   margin: 40px auto;
@@ -239,7 +420,7 @@ export default {
 }
 .login-btn {
   background: #fff;
-  color: (var(--verde-escuro));
+  color: var(--verde-escuro);
   border: none;
   border-radius: 999px;
   padding: 12px 28px;
@@ -272,6 +453,44 @@ export default {
     font-size: 14px;
   }
 }
+/* Cabeçalho */
+.site-header {
+  position: relative;
+  background: #0e3b2a;
+  padding: 26px 24px 0;
+}
+
+.header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.brand {
+  display: block;
+}
+
+.brand-logo {
+  width: 120px;
+  height: auto;
+  display: block;
+}
+
+.wave-divider {
+  display: block;
+  line-height: 0;
+  background: #fff;
+}
+
+.wave-divider svg {
+  display: block;
+  width: 100%;
+  height: 56px;
+}
+
 /* Mobile */
 @media (max-width: 768px) {
   .ai-container {
@@ -283,94 +502,34 @@ export default {
     text-align: left;
     display: inline-block;
   }
-}
-.top-actions {
-  position: absolute;
-  top: 15px;
-  right: 20px;
-  display: flex;
-  gap: 12px;
-  z-index: 10;
-}
 
-.top-actions .btn-outline,
-.top-actions .btn-solid {
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.9rem;
-  cursor: pointer;
-  border: none;
-  transition: all 0.3s ease;
-}
-
-.btn-outline {
-  background: transparent;
-  border: 2px solid white;
-  color: white;
-}
-
-.btn-outline:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.btn-solid {
-  background: white;
-  color: var(--verde-escuro);
-}
-
-.btn-solid:hover {
-  background: #f0f0f0;
-}
-
-@media (max-width: 768px) {
-  .top-actions {
-    display: flex;
-    margin-right: 40px;
-    justify-content: flex-end;
-    position: static;
-    /* não mais absoluto */
-    margin-bottom: 20px;
-    margin-top: 10px;
+  .site-header {
+    padding: 12px 16px 0;
   }
 
-  .btn-outline,
-  .btn-solid {
-    border: 2px solid var(--verde-claro);
-    color: white;
-    background: var(--verde-claro);
+  .brand-logo {
+    width: 84px;
   }
 
-  .btn-solid {
-    background: var(--verde-claro);
-    color: white;
+  .wave-divider svg {
+    height: 50px;
   }
-}
 
-/* Onda só aparece no desktop */
-.wave-top svg {
-  width: 100%;
-  height: 120px;
-}
-
-.desktop-only {
-  display: block;
-}
-
-@media (max-width: 768px) {
-  .desktop-only {
-    display: none;
+  .login-btn {
+    width: auto;
+    max-width: none;
+    padding: 10px 22px;
   }
 }
 
 .landing-inner {
   position: relative;
-  margin-top: -120px;
+  margin-top: 0;
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 60px;
+  gap: 40px;
   padding: 0 20px;
   flex-wrap: wrap;
   z-index: 2;
@@ -378,18 +537,22 @@ export default {
 
 /* Texto */
 .content {
-  max-width: 500px;
+  max-width: 540px;
+  flex-shrink: 0;
+  text-align: left;
 }
 
 .headline {
-  font-size: 2.8rem;
+  font-size: 2.9rem;
   font-weight: 800;
+  line-height: 1.1;
   color: var(--verde-escuro);
-  margin-bottom: 15px;
+  margin-bottom: 18px;
 }
 
 .lead {
-  font-size: 1.25rem;
+  font-size: 1.4rem;
+  line-height: 1.55;
   color: #444;
   margin-bottom: 15px;
 }
@@ -455,8 +618,22 @@ export default {
 
 .features-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 30px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  .features-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .features-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .feature-card {
@@ -473,70 +650,160 @@ export default {
 }
 
 /* Planos */
+/* Planos */
 .plans {
-  padding: 60px 20px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 80px 20px;
   text-align: center;
 }
 
 .plans h2 {
   font-size: 1.8rem;
   font-weight: 700;
+  margin-bottom: 10px;
+  color: var(--verde-escuro);
+}
+
+.plans-sub {
+  color: #666;
   margin-bottom: 30px;
-  color: var(--verde-escuro);
 }
 
-.plans-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 20px;
+.plans-table-wrap {
+  overflow-x: auto;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(13, 57, 39, 0.12);
 }
 
-.plan-card {
-  background: var(--card);
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
-  text-align: center;
-  transition: transform 0.2s;
+.plans-table {
+  width: 100%;
+  min-width: 680px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: #fff;
+  text-align: left;
 }
 
-.plan-card:hover {
-  transform: translateY(-5px);
-}
-
-.plan-card h3 {
-  margin: 0 0 10px;
-  font-size: 1.3rem;
+.plans-table thead th {
+  background: var(--verde-escuro);
+  color: #fff;
+  padding: 20px 16px;
+  font-size: 1rem;
   font-weight: 700;
-  color: var(--verde-claro);
+  text-align: center;
+  vertical-align: middle;
 }
 
-.plan-card .price {
+.plans-table thead th.feature-head {
+  text-align: left;
+  background: #092a1d;
+}
+
+.plan-head {
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.plan-name {
   display: block;
-  font-size: 1.4rem;
-  font-weight: 800;
-  margin: 10px 0;
-  color: var(--verde-escuro);
+  font-size: 1.05rem;
+  font-weight: 700;
 }
 
-.plan-card ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  color: #444;
+.plan-price {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #bfe3cd;
+}
+
+.plans-table tbody th {
+  padding: 14px 16px;
+  font-weight: 500;
   font-size: 0.95rem;
+  color: #333;
+  text-align: left;
 }
 
-.plan-card ul li {
-  margin: 6px 0;
+.plans-table tbody td {
+  padding: 14px 16px;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--verde-claro);
+  border-left: 1px solid #edf1ee;
 }
 
-.plan-card.destaque {
-  border: 2px solid var(--verde-escuro);
-  transform: scale(1.05);
+.plans-table tbody tr:nth-child(even) {
+  background: #f6f7f6;
 }
 
-/* Mobile ajustes */
+.plans-table tbody tr + tr th,
+.plans-table tbody tr + tr td {
+  border-top: 1px solid #edf1ee;
+}
+
+.plans-actions {
+  display: grid;
+  grid-template-columns: 30% 1fr 1fr 1fr;
+  margin-top: 18px;
+}
+
+.plans-actions .btn-comprar {
+  width: calc(100% - 32px);
+  margin: 0 16px;
+}
+
+.btn-comprar {
+  width: 100%;
+  padding: 12px 18px;
+  background: var(--verde-claro);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.btn-comprar:hover {
+  background: var(--verde-escuro);
+}
+
+.btn-comprar:active {
+  transform: scale(0.98);
+}
+
+.btn-comprar:focus-visible {
+  outline: 3px solid rgba(20, 90, 50, 0.35);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .plans {
+    padding: 50px 16px;
+  }
+
+  .plans-actions {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .plans-actions > span {
+    display: none;
+  }
+
+  .plans-actions .btn-comprar {
+    width: 100%;
+    margin: 0;
+  }
+}
+
+/* Mobile ajustes *//* Mobile ajustes */
 @media (max-width: 768px) {
   .landing-inner {
     flex-direction: column;
@@ -545,8 +812,16 @@ export default {
     gap: 20px;
   }
 
+  .content {
+    text-align: left;
+  }
+
   .headline {
-    font-size: 2rem;
+    font-size: 2.3rem;
+  }
+
+  .lead {
+    font-size: 1.15rem;
   }
 
   .phone-wrap {
