@@ -277,11 +277,11 @@ export default {
 
       for (let i = 1; i <= loops; i++) {
         const ly = tip + segment * i
-        const s = i % 2 ? 1 : -1
-        d += ` Q ${cx + 22 * s} ${(cursor + ly) / 2} ${cx} ${ly}`
-        d += ` C ${cx + 32 * s},${ly - 6} ${cx + 32 * s},${ly - 62} ${cx},${ly - 62}`
-        d += ` C ${cx - 32 * s},${ly - 62} ${cx - 32 * s},${ly + 4} ${cx},${ly + 22}`
-        cursor = ly + 22
+        const s = -1
+        d += ` Q ${cx + 14 * s} ${(cursor + ly) / 2} ${cx} ${ly}`
+        d += ` C ${cx + 38 * s},${ly - 2} ${cx + 38 * s},${ly - 58} ${cx + 8 * s},${ly - 58}`
+        d += ` C ${cx + 34 * s},${ly - 58} ${cx + 34 * s},${ly + 2} ${cx},${ly + 16}`
+        cursor = ly + 16
       }
 
       d += ` Q ${cx - 10} ${(cursor + endY) / 2} ${cx} ${endY}`
