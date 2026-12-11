@@ -340,6 +340,18 @@ router.get(
     // 4. MINUTOS DISPONIVEIS (mesma regra de producaoCompartilhada.js)
     var minutosDisponiveisTotal = minutosDisponiveisDia(nowBrasil);
 
+    if (minutosDisponiveisTotal === 0) {
+      return res.json({
+        status: "sucesso", mensagem: "Producao da equipe - Fim de semana",
+        estabelecimento,
+        periodo: { data: dataHoje, inicio: "00:00", fim: "00:00" },
+        resumo: { peca: null, total_pecas_produzidas: 0, eficiencia_ficha: 0, eficiencia_referencia: 0, quantidade_de_colaboradores: 0, tempo_disponivel_minutos: 0 },
+        feedback: "Hoje e fim de semana. Nenhuma producao registrada.",
+        insight: "A producao e calculada apenas em dias uteis.",
+        dados_completos: { producaoPorOP: [] },
+      });
+    }
+
     // 5. BUSCAR DADOS DO BANCO
     var partes = dataHoje.split('-').map(Number);
     var anoNum = partes[0], mesNum = partes[1], diaNum = partes[2];
@@ -396,7 +408,7 @@ router.get(
     var descricaoPeca = primeiraPeca?.descricao ?? null;
     var tempoPadraoTotalPeca = (primeiraPeca && primeiraPeca.tempo_padrao) || 0;
 
-    // 8. AGRUPAR POR FUNCIONARIO
+    // 8. AGRUPAR POR FUNCIONARIO E POR OP
     var agrupado = {};
     const producaoPorOP = new Map();
     for (var pi = 0; pi < producoesFiltradas.length; pi++) {
