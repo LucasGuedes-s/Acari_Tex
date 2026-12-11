@@ -289,10 +289,10 @@ router.get(
 
     var cnpj = usuario.estabelecimentoCnpj;
 
-    // 2. ESTABELECIMENTO (CNPJ como STRING, nunca objeto)
+    // 2. ESTABELECIMENTO
     var estabelecimento = await prisma.estabelecimento.findUnique({
       where: { cnpj: cnpj },
-      select: { tempo_de_producao: true, peca_final: true },
+      select: { nome: true },
     });
     if (!estabelecimento) { return res.status(404).json({ erro: "Estabelecimento nao encontrado" }); }
 
@@ -312,12 +312,12 @@ router.get(
     if (minutosDisponiveisTotal === 0) {
       return res.json({
         status: "sucesso", mensagem: "Producao da equipe - Fim de semana",
+        estabelecimento,
         periodo: { data: dataHoje, inicio: "00:00", fim: "00:00" },
         resumo: { peca: null, total_pecas_produzidas: 0, eficiencia_ficha: 0, eficiencia_referencia: 0, quantidade_de_colaboradores: 0, tempo_disponivel_minutos: 0 },
         feedback: "Hoje e fim de semana. Nenhuma producao registrada.",
         insight: "A producao e calculada apenas em dias uteis.",
-        dados_completos: {},
-        mensagem_whatsapp: "PRODUCAO DA EQUIPE - ATE O MOMENTO\n\nData: " + dataHoje + "\n\nFim de semana - sem producao registrada."
+        dados_completos: { producaoPorOP: [] },
       });
     }
 
@@ -368,12 +368,12 @@ router.get(
     if (producoesFiltradas.length === 0) {
       return res.json({
         status: "sucesso", mensagem: "Producao da equipe ate o momento",
+        estabelecimento,
         periodo: { data: dataHoje, inicio: "08:00", fim: horaAtualStr },
         resumo: { peca: null, total_pecas_produzidas: 0, eficiencia_ficha: 0, eficiencia_referencia: 0, quantidade_de_colaboradores: 0, tempo_disponivel_minutos: 0 },
         feedback: "Nenhuma producao registrada ate o momento.",
         insight: "Verifique se a producao foi iniciada.",
-        dados_completos: {},
-        mensagem_whatsapp: "PRODUCAO DA EQUIPE - ATE O MOMENTO\n\nData: " + dataHoje + "\nPeriodo: 08:00 as " + horaAtualStr + "\n\nProducao: 0 pecas"
+        dados_completos: { producaoPorOP: [] },
       });
     }
 
@@ -382,8 +382,9 @@ router.get(
     var descricaoPeca = (primeiraPeca && primeiraPeca.descricao) || "Peca nao informada";
     var tempoPadraoTotalPeca = (primeiraPeca && primeiraPeca.tempo_padrao) || 0;
 
-    // 8. AGRUPAR POR FUNCIONARIO
+    // 8. AGRUPAR POR FUNCIONARIO E POR OP
     var agrupado = {};
+    const producaoPorOP = new Map();
     for (var pi = 0; pi < producoesFiltradas.length; pi++) {
       var p = producoesFiltradas[pi];
       var funcId = p.id_funcionario;
@@ -399,6 +400,15 @@ router.get(
       var samRefResultado = resolverSAM(funcId, etapaId, idOp, tempoPadraoEtapa, etapasReferenciaMap);
       var samReferencia = samRefResultado.tempo;
       var samFicha = tempoPadraoEtapa;
+
+      if (!producaoPorOP.has(idOp)) {
+        producaoPorOP.set(idOp, {
+          id_da_op: idOp,
+          descricao: p.producao_peca?.descricao ?? null,
+          total_pecas: 0,
+        });
+      }
+      producaoPorOP.get(idOp).total_pecas += quantidade;
 
       if (!agrupado[funcId]) {
         agrupado[funcId] = { nome: nome, foto: foto, tempoFicha: 0, tempoReferencia: 0, quantidade: 0, tempoRegistrado: 0, entradasParaTempo: [], etapas: {} };
@@ -483,34 +493,13 @@ router.get(
         return { hora: h, total: d.total, etapas: etaps };
       });
 
-    // 12. MENSAGEM WHATSAPP
-    var inicioExpediente = "08:00";
+    // 12. RESPOSTA
     var efFichaFmt = eficienciaFichaTurma.toFixed(1).replace('.', ',');
     var efRefFmt = eficienciaReferenciaTurma.toFixed(1).replace('.', ',');
-    var msgParts = [];
-    msgParts.push("PRODUCAO DA EQUIPE - ATE O MOMENTO");
-    msgParts.push("");
-    msgParts.push("Peca: " + descricaoPeca);
-    msgParts.push("");
-    msgParts.push("Periodo: " + inicioExpediente + " as " + horaAtualStr);
-    msgParts.push("");
-    msgParts.push("Producao: " + totalPecas + " pecas");
-    msgParts.push("");
-    msgParts.push("Colaboradores: " + quantidadePessoas);
-    msgParts.push("");
-    msgParts.push("Eficiencia da ficha: " + efFichaFmt + "%");
-    msgParts.push("");
-    msgParts.push("Eficiencia da referencia: " + efRefFmt + "%");
-    msgParts.push("");
-    msgParts.push("Tempo disponivel: " + tempoTrabalhadoTurma + " minutos");
-    msgParts.push("");
-    msgParts.push("A equipe produziu " + totalPecas + " pecas ate o momento, alcancando " + efFichaFmt + "% de eficiencia pela ficha e " + efRefFmt + "% pela referencia.");
-    var mensagemWhatsApp = msgParts.join("\n");
-
-    // 13. RESPOSTA
     return res.json({
       status: "sucesso", mensagem: "Producao da equipe ate o momento",
-      periodo: { data: dataHoje, inicio: inicioExpediente, fim: horaAtualStr },
+      estabelecimento,
+      periodo: { data: dataHoje, inicio: "08:00", fim: horaAtualStr },
       resumo: {
         peca: descricaoPeca, total_pecas_produzidas: totalPecas,
         eficiencia_ficha: eficienciaFichaTurma, eficiencia_referencia: eficienciaReferenciaTurma,
@@ -518,8 +507,14 @@ router.get(
       },
       feedback: "A equipe produziu " + totalPecas + " pecas ate o momento, com eficiencia de ficha de " + efFichaFmt + "% e eficiencia de referencia de " + efRefFmt + "%.",
       insight: "Dica: Analise as etapas com menor rendimento para aumentar a producao.",
-      dados_completos: { funcionarios: funcionarios, producaoPorHora: producaoPorHora, tempoPadraoTotalPeca: tempoPadraoTotalPeca, minutosDisponiveisTotal: minutosDisponiveisTotal, minutosAgora: minutosAgora },
-      mensagem_whatsapp: mensagemWhatsApp,
+      dados_completos: {
+        funcionarios: funcionarios,
+        producaoPorHora: producaoPorHora,
+        producaoPorOP: Array.from(producaoPorOP.values()),
+        tempoPadraoTotalPeca: tempoPadraoTotalPeca,
+        minutosDisponiveisTotal: minutosDisponiveisTotal,
+        minutosAgora: minutosAgora,
+      },
     });
 
   } catch (error) {
