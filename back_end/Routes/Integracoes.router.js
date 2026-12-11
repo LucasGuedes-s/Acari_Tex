@@ -1,6 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const { PrismaClient } = require('@prisma/client');
+const {
+  agruparReferenciasPorEtapa,
+  escolherReferenciaPorData,
+  tempoDaReferencia,
+  calcularEficienciaExata,
+  round2,
+  selecionarTempoUtilizado,
+} = require('../utils/producaoCalculos');
+const { isEtapaFinal } = require('../utils/etapaFinal');
 
 const prisma = new PrismaClient();
 
@@ -46,12 +55,6 @@ function horaParaMinutos(hora) {
   return (parts[0] || 0) * 60 + (parts[1] || 0);
 }
 
-function minutosParaHora(minutos) {
-  var h = Math.floor(minutos / 60) % 24;
-  var m = minutos % 60;
-  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-}
-
 function minutosDisponiveisDia(date) {
   var d = date instanceof Date ? new Date(date) : new Date();
   d.setHours(0, 0, 0, 0);
@@ -70,92 +73,117 @@ function calcularEficiencia(obj) {
   return Math.round((producaoPonderada * 100) / divisor);
 }
 
-function calcularTempoUtilizadoPorIntervalo(entradas, tempoMaximoDia, minutosAgora) {
-  if (!Array.isArray(entradas) || !entradas.length) return 0;
-  var inicioMin = Infinity;
-  var fimMin = -Infinity;
-  for (var i = 0; i < entradas.length; i++) {
-    var entrada = entradas[i];
-    if (!entrada || !entrada.hora) continue;
-    var inicioSlot = horaParaMinutos(entrada.hora);
-    var fimSlot = inicioSlot + Number(entrada.tempoProduzido || 60);
-    if (inicioSlot < inicioMin) inicioMin = inicioSlot;
-    if (fimSlot > fimMin) fimMin = fimSlot;
-  }
-  if (!isFinite(inicioMin) || !isFinite(fimMin)) return 0;
-  if (minutosAgora != null) { fimMin = Math.min(fimMin, minutosAgora); }
-  var bruto = Math.max(0, fimMin - inicioMin);
-  return tempoMaximoDia != null ? Math.min(bruto, tempoMaximoDia) : bruto;
-}
-
-function valorRecenciaRef(ref) {
-  if (!ref) return -Infinity;
-  var candidatosData = [ref.criadoEm, ref.data_medicao, ref.criado_em, ref.data_criacao, ref.createdAt, ref.created_at, ref.data_cadastro];
-  for (var i = 0; i < candidatosData.length; i++) {
-    var c = candidatosData[i];
-    if (!c) continue;
-    var t = new Date(c).getTime();
-    if (!isNaN(t)) return t;
-  }
-  var idNum = Number(ref.id);
-  return isNaN(idNum) ? -Infinity : idNum;
-}
-
-function escolherRefMaisRecente(refs) {
-  if (!Array.isArray(refs) || !refs.length) return null;
-  return refs.reduce(function(maisRecente, atual) {
-    if (!maisRecente) return atual;
-    return valorRecenciaRef(atual) > valorRecenciaRef(maisRecente) ? atual : maisRecente;
-  }, null);
-}
-
-function isEtapaFinal(descricaoEtapa) {
-  if (!descricaoEtapa) return false;
-  var d = descricaoEtapa.toLowerCase();
-  if (
-    d.includes('revisão intermediaria') ||
-    d.includes('revisao intermediaria') ||
-    d.includes('revisão intermediária')
-  ) {
-    return false;
-  }
-  return (
-    d.includes('final') ||
-    d.includes('revisão final') ||
-    d.includes('revisao final') ||
-    d.includes('revisão') ||
-    d.includes('revisao') ||
-    d.includes('acabamento') ||
-    d.includes('qualidade') ||
-    d.includes('revisar peça pronta') ||
-    d.includes('revisar peca pronta') ||
-    d.includes('expedição') ||
-    d.includes('expedicao')
+function resolverReferencia(producao, referenciasPorEtapa, data, limitarOp = false) {
+  const refs = referenciasPorEtapa.get(producao.id_da_funcao) || [];
+  const referenciasDoFuncionario = refs.filter(ref =>
+    ref.id_funcionario === producao.id_funcionario &&
+    (!limitarOp || ref.opId == null || ref.opId === producao.id_da_op)
   );
+  return escolherReferenciaPorData(referenciasDoFuncionario, data);
 }
 
-function extrairTempoRef(ref) {
-  if (!ref) return 0;
-  return Number(ref.tempo_minutos || ref.tempo_por_peca || 0);
-}
+function calcularEficienciaGeralTurma(linhasPorOp, totaisPorFuncionario, referenciasPorEtapa, data, isFabrica) {
+  const acumulados = new Map();
 
-function resolverSAM(funcionarioEmail, idDaFuncao, idDaOp, tempoPadraoEtapa, etapasReferenciaMap) {
-  var refs = etapasReferenciaMap.get(idDaFuncao) || [];
-  if (idDaOp != null) {
-    var refsOp = refs.filter(function(r) { return r.id_funcionario === funcionarioEmail && r.opId === idDaOp; });
-    var escolhido = escolherRefMaisRecente(refsOp);
-    if (escolhido) {
-      var t = extrairTempoRef(escolhido);
-      if (t > 0) return { tempo: t, origem: 'peca' };
+  // A Geral considera todas as etapas com produção de cada profissional.
+  for (const linhas of linhasPorOp.values()) {
+    for (const { producao, quantidade, registros } of linhas.values()) {
+      const funcionario = producao.id_funcionario;
+      if (!quantidade || !(totaisPorFuncionario.get(funcionario) > 0)) continue;
+
+      if (!acumulados.has(funcionario)) {
+        acumulados.set(funcionario, { capacidade: 0, minutos: 0, temTempoAplicado: true });
+      }
+      const total = acumulados.get(funcionario);
+      const referencia = isFabrica ? resolverReferencia(producao, referenciasPorEtapa, data, true) : null;
+      const { tempo } = selecionarTempoUtilizado({
+        tempoPadrao: producao.producao_etapa?.tempo_padrao,
+        tempoReferencia: tempoDaReferencia(referencia),
+      });
+      if (!tempo) total.temTempoAplicado = false;
+      total.capacidade += quantidade * tempo;
+      for (const registro of registros.values()) {
+        if (registro.quantidade && registro.minutos) total.minutos += registro.minutos;
+      }
     }
   }
-  var refsFunc = refs.filter(function(r) { return r.id_funcionario === funcionarioEmail; });
-  var escolhido2 = escolherRefMaisRecente(refsFunc);
-  if (escolhido2) {
-    var t2 = extrairTempoRef(escolhido2);
-    if (t2 > 0) return { tempo: t2, origem: 'ultimo_registrado' };
+
+  let producaoPonderada = 0;
+  let tempoTrabalhado = 0;
+  for (const { capacidade, minutos, temTempoAplicado } of acumulados.values()) {
+    if (!temTempoAplicado) continue;
+    producaoPonderada += round2(capacidade);
+    tempoTrabalhado += round2(minutos);
   }
-  return { tempo: tempoPadraoEtapa || 0, origem: null };
+
+  return tempoTrabalhado > 0
+    ? round2(calcularEficienciaExata({ producaoPonderada, tempoTrabalhado }))
+    : null;
+}
+
+function resumirTurma(producoes, referenciasPorEtapa, data, isFabrica) {
+  const totaisPorFuncionario = new Map();
+  const linhasPorOp = new Map();
+
+  for (const producao of producoes) {
+    const { id_funcionario, id_da_op, id_da_funcao, hora_registro } = producao;
+    const quantidade = producao.quantidade_pecas || 0;
+    totaisPorFuncionario.set(id_funcionario, (totaisPorFuncionario.get(id_funcionario) || 0) + quantidade);
+    if (!linhasPorOp.has(id_da_op)) linhasPorOp.set(id_da_op, new Map());
+
+    const linhas = linhasPorOp.get(id_da_op);
+    const chave = JSON.stringify([id_funcionario, id_da_funcao]);
+    if (!linhas.has(chave)) linhas.set(chave, { producao, quantidade: 0, registros: new Map() });
+    const linha = linhas.get(chave);
+    const registro = linha.registros.get(hora_registro) || { quantidade: 0, minutos: 0 };
+    registro.quantidade += quantidade;
+    registro.minutos += producao.tempo_produzido || 60;
+    linha.registros.set(hora_registro, registro);
+    linha.quantidade += quantidade;
+  }
+
+  let capacidadeFicha = 0;
+  let capacidadeReferencia = 0;
+  let tempoTrabalhado = 0;
+  let referenciaCompleta = true;
+  for (const linhas of linhasPorOp.values()) {
+    const participantes = [...linhas.values()].filter(linha => linha.quantidade !== 0);
+    const finais = participantes.filter(linha => isEtapaFinal(linha.producao.producao_etapa?.descricao));
+    let selecionados = finais;
+    // Se a OP ainda não chegou à etapa final, usa a etapa com maior produção.
+    if (!finais.length && participantes.length) {
+      const totaisPorEtapa = new Map();
+      for (const { producao, quantidade } of participantes) {
+        const id = producao.id_da_funcao;
+        totaisPorEtapa.set(id, (totaisPorEtapa.get(id) || 0) + quantidade);
+      }
+      const [etapa] = [...totaisPorEtapa].reduce((maior, atual) => atual[1] > maior[1] ? atual : maior);
+      selecionados = participantes.filter(linha => linha.producao.id_da_funcao === etapa);
+    }
+    if (selecionados.reduce((soma, linha) => soma + linha.quantidade, 0) <= 0) continue;
+
+    for (const { producao, registros } of selecionados) {
+      const ficha = producao.producao_etapa?.tempo_padrao || 0;
+      const referencia = resolverReferencia(producao, referenciasPorEtapa, data);
+      for (const { quantidade, minutos } of registros.values()) {
+        if (!quantidade || !minutos) continue;
+        capacidadeFicha += quantidade * ficha;
+        if (referencia == null) referenciaCompleta = false;
+        else capacidadeReferencia += quantidade * tempoDaReferencia(referencia);
+        tempoTrabalhado += minutos;
+      }
+    }
+  }
+
+  return {
+    quantidadePessoas: [...totaisPorFuncionario.values()].filter(quantidade => quantidade > 0).length,
+    tempoTrabalhadoTurma: round2(tempoTrabalhado),
+    eficienciaGeralTurma: calcularEficienciaGeralTurma(linhasPorOp, totaisPorFuncionario, referenciasPorEtapa, data, isFabrica),
+    eficienciaFichaTurma: round2(calcularEficienciaExata({ producaoPonderada: capacidadeFicha, tempoTrabalhado })),
+    eficienciaReferenciaTurma: tempoTrabalhado > 0 && referenciaCompleta
+      ? round2(calcularEficienciaExata({ producaoPonderada: capacidadeReferencia, tempoTrabalhado }))
+      : null,
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -290,11 +318,14 @@ router.get(
     var cnpj = usuario.estabelecimentoCnpj;
 
     // 2. ESTABELECIMENTO (CNPJ como STRING, nunca objeto)
-    var estabelecimento = await prisma.estabelecimento.findUnique({
+    const dadosEstabelecimento = await prisma.estabelecimento.findUnique({
       where: { cnpj: cnpj },
-      select: { tempo_de_producao: true, peca_final: true },
+      select: { nome: true, tipo_de_producao: true },
     });
-    if (!estabelecimento) { return res.status(404).json({ erro: "Estabelecimento nao encontrado" }); }
+    if (!dadosEstabelecimento) { return res.status(404).json({ erro: "Estabelecimento nao encontrado" }); }
+    const estabelecimento = { nome: dadosEstabelecimento.nome };
+    const isFabrica = (dadosEstabelecimento.tipo_de_producao || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes('fabrica');
 
     // 3. DATA/HORA ATUAL NO BRASIL (NAO usar toISOString() - UTC!)
     var now = new Date();
@@ -309,23 +340,11 @@ router.get(
     // 4. MINUTOS DISPONIVEIS (mesma regra de producaoCompartilhada.js)
     var minutosDisponiveisTotal = minutosDisponiveisDia(nowBrasil);
 
-    if (minutosDisponiveisTotal === 0) {
-      return res.json({
-        status: "sucesso", mensagem: "Producao da equipe - Fim de semana",
-        periodo: { data: dataHoje, inicio: "00:00", fim: "00:00" },
-        resumo: { peca: null, total_pecas_produzidas: 0, eficiencia_ficha: 0, eficiencia_referencia: 0, quantidade_de_colaboradores: 0, tempo_disponivel_minutos: 0 },
-        feedback: "Hoje e fim de semana. Nenhuma producao registrada.",
-        insight: "A producao e calculada apenas em dias uteis.",
-        dados_completos: {},
-        mensagem_whatsapp: "PRODUCAO DA EQUIPE - ATE O MOMENTO\n\nData: " + dataHoje + "\n\nFim de semana - sem producao registrada."
-      });
-    }
-
     // 5. BUSCAR DADOS DO BANCO
     var partes = dataHoje.split('-').map(Number);
     var anoNum = partes[0], mesNum = partes[1], diaNum = partes[2];
     var inicioDiaUTC = new Date(Date.UTC(anoNum, mesNum - 1, diaNum, 0, 0, 0));
-    var fimDiaUTC = new Date(Date.UTC(anoNum, mesNum - 1, diaNum, 23, 59, 59));
+    var fimDiaUTC = new Date(Date.UTC(anoNum, mesNum - 1, diaNum, 23, 59, 59, 999));
 
     var results = await Promise.all([
       prisma.producao.findMany({
@@ -337,53 +356,49 @@ router.get(
           producao_etapa: { select: { id_da_funcao: true, descricao: true, tempo_padrao: true } },
           producao_peca: { select: { id_da_op: true, descricao: true, tempo_padrao: true } },
         },
-        orderBy: { hora_registro: 'asc' },
+        orderBy: [{ id_funcionario: 'asc' }, { horaNumero: 'asc' }, { id_da_producao: 'asc' }],
       }),
       prisma.tempoReferencia.findMany({
         where: { estabelecimentoCnpj: cnpj },
         select: { id: true, id_funcionario: true, id_da_funcao: true, tempo_minutos: true, tempo_por_peca: true, criadoEm: true, data_medicao: true, opId: true },
       }),
+      prisma.metaDia.findUnique({
+        where: { estabelecimentoCnpj_data: { estabelecimentoCnpj: cnpj, data: inicioDiaUTC } },
+        select: { funcionarios: { select: { funcionarioId: true } } },
+      }),
     ]);
-    var producoesDia = results[0];
-    var todosTempoRef = results[1];
-
-    var etapasReferenciaMap = new Map();
-    for (var ri = 0; ri < todosTempoRef.length; ri++) {
-      var ref = todosTempoRef[ri];
-      var idFuncao = ref.id_da_funcao;
-      if (!etapasReferenciaMap.has(idFuncao)) { etapasReferenciaMap.set(idFuncao, []); }
-      etapasReferenciaMap.get(idFuncao).push(ref);
-    }
-
-    // 6. FILTRAR: SOMENTE PRODUCOES DE ETAPAS FINAIS ATE O HORARIO ATUAL
-    var producoesFiltradas = producoesDia.filter(function(p) {
-      if (!p.hora_registro) return false;
-      if (horaParaMinutos(p.hora_registro) > minutosAgora) {
-        return false;
-      }
-      var descricaoEtapa = (p.producao_etapa && p.producao_etapa.descricao) || "";
-      return isEtapaFinal(descricaoEtapa);
-    });
-
-    if (producoesFiltradas.length === 0) {
+    const [producoesDia, referencias, metaDia] = results;
+    const etapasReferenciaMap = agruparReferenciasPorEtapa(referencias);
+    const funcionariosMeta = metaDia && new Set(metaDia.funcionarios.map(func => func.funcionarioId));
+    const producoesAteAgora = producoesDia.filter(p =>
+      p.hora_registro && horaParaMinutos(p.hora_registro) <= minutosAgora &&
+      (!funcionariosMeta || funcionariosMeta.has(p.id_funcionario))
+    );
+    if (producoesAteAgora.length === 0) {
       return res.json({
         status: "sucesso", mensagem: "Producao da equipe ate o momento",
+        estabelecimento,
         periodo: { data: dataHoje, inicio: "08:00", fim: horaAtualStr },
-        resumo: { peca: null, total_pecas_produzidas: 0, eficiencia_ficha: 0, eficiencia_referencia: 0, quantidade_de_colaboradores: 0, tempo_disponivel_minutos: 0 },
+        resumo: { peca: null, total_pecas_produzidas: 0, eficiencia_geral: null, eficiencia_ficha: 0, eficiencia_referencia: null, quantidade_de_colaboradores: 0, tempo_disponivel_minutos: 0 },
         feedback: "Nenhuma producao registrada ate o momento.",
         insight: "Verifique se a producao foi iniciada.",
-        dados_completos: {},
-        mensagem_whatsapp: "PRODUCAO DA EQUIPE - ATE O MOMENTO\n\nData: " + dataHoje + "\nPeriodo: 08:00 as " + horaAtualStr + "\n\nProducao: 0 pecas"
+        dados_completos: { producaoPorOP: [] },
+        mensagem_whatsapp: "PRODUCAO DA EQUIPE - ATE O MOMENTO\n\nData: " + dataHoje + "\nPeriodo: 08:00 as " + horaAtualStr + "\n\nProducao: 0 pecas\n\nEficiência Geral (Oficial): indisponível"
       });
     }
 
+    const producoesFiltradas = producoesAteAgora
+      .filter(p => isEtapaFinal(p.producao_etapa?.descricao))
+      .sort((a, b) => horaParaMinutos(a.hora_registro) - horaParaMinutos(b.hora_registro));
+
     // 7. PECA
-    var primeiraPeca = producoesFiltradas[0].producao_peca;
-    var descricaoPeca = (primeiraPeca && primeiraPeca.descricao) || "Peca nao informada";
+    var primeiraPeca = producoesFiltradas[0]?.producao_peca;
+    var descricaoPeca = primeiraPeca?.descricao ?? null;
     var tempoPadraoTotalPeca = (primeiraPeca && primeiraPeca.tempo_padrao) || 0;
 
     // 8. AGRUPAR POR FUNCIONARIO
     var agrupado = {};
+    const producaoPorOP = new Map();
     for (var pi = 0; pi < producoesFiltradas.length; pi++) {
       var p = producoesFiltradas[pi];
       var funcId = p.id_funcionario;
@@ -391,26 +406,28 @@ router.get(
       var foto = (p.producao_funcionario && p.producao_funcionario.foto) || null;
       var quantidade = p.quantidade_pecas || 0;
       var tempoProduzido = p.tempo_produzido || 60;
-      var hora = p.hora_registro;
       var etapaDesc = (p.producao_etapa && p.producao_etapa.descricao) || "Sem Etapa";
-      var etapaId = p.id_da_funcao;
       var idOp = p.id_da_op;
       var tempoPadraoEtapa = (p.producao_etapa && p.producao_etapa.tempo_padrao) || 0;
-      var samRefResultado = resolverSAM(funcId, etapaId, idOp, tempoPadraoEtapa, etapasReferenciaMap);
-      var samReferencia = samRefResultado.tempo;
+      const referencia = resolverReferencia(p, etapasReferenciaMap, dataHoje);
+      const samReferencia = referencia ? tempoDaReferencia(referencia) : 0;
+      const origemRef = !referencia ? null : referencia.opId === idOp ? 'peca' : 'ultimo_registrado';
       var samFicha = tempoPadraoEtapa;
 
+      if (!producaoPorOP.has(idOp)) {
+        producaoPorOP.set(idOp, { id_da_op: idOp, descricao: p.producao_peca?.descricao ?? null, total_pecas: 0 });
+      }
+      producaoPorOP.get(idOp).total_pecas += quantidade;
       if (!agrupado[funcId]) {
-        agrupado[funcId] = { nome: nome, foto: foto, tempoFicha: 0, tempoReferencia: 0, quantidade: 0, tempoRegistrado: 0, entradasParaTempo: [], etapas: {} };
+        agrupado[funcId] = { nome: nome, foto: foto, tempoFicha: 0, tempoReferencia: 0, quantidade: 0, tempoRegistrado: 0, etapas: {} };
       }
       agrupado[funcId].quantidade += quantidade;
       agrupado[funcId].tempoRegistrado += tempoProduzido;
       agrupado[funcId].tempoFicha += quantidade * samFicha;
       agrupado[funcId].tempoReferencia += quantidade * samReferencia;
-      agrupado[funcId].entradasParaTempo.push({ hora: hora, tempoProduzido: tempoProduzido });
 
       if (!agrupado[funcId].etapas[etapaDesc]) {
-        agrupado[funcId].etapas[etapaDesc] = { quantidade: 0, tempoFicha: 0, tempoReferencia: 0, samFicha: samFicha, samReferencia: samReferencia, origemRef: samRefResultado.origem };
+        agrupado[funcId].etapas[etapaDesc] = { quantidade: 0, tempoFicha: 0, tempoReferencia: 0, samFicha: samFicha, samReferencia: referencia ? samReferencia : null, origemRef };
       }
       agrupado[funcId].etapas[etapaDesc].quantidade += quantidade;
       agrupado[funcId].etapas[etapaDesc].tempoFicha += quantidade * samFicha;
@@ -436,29 +453,10 @@ router.get(
     }
 
     // 10. EFICIENCIA DA TURMA
-    var quantidadePessoas = funcionarios.length;
-    var todasEntradas = [];
-    var agrupadoEntries = Object.values(agrupado);
-    for (var ai = 0; ai < agrupadoEntries.length; ai++) {
-      var entradas = agrupadoEntries[ai].entradasParaTempo;
-      for (var ej = 0; ej < entradas.length; ej++) { todasEntradas.push(entradas[ej]); }
-    }
-    var tempoTrabalhadoTurmaRaw = calcularTempoUtilizadoPorIntervalo(todasEntradas, minutosDisponiveisTotal, minutosAgora);
-
-    var capacidadeFichaTotal = 0;
-    var capacidadeReferenciaTotal = 0;
-    for (var ai2 = 0; ai2 < agrupadoEntries.length; ai2++) {
-      capacidadeFichaTotal += agrupadoEntries[ai2].tempoFicha;
-      capacidadeReferenciaTotal += agrupadoEntries[ai2].tempoReferencia;
-    }
-    capacidadeFichaTotal = Math.round(capacidadeFichaTotal * 100) / 100;
-    capacidadeReferenciaTotal = Math.round(capacidadeReferenciaTotal * 100) / 100;
-    var tempoTrabalhadoTurma = Math.round(tempoTrabalhadoTurmaRaw * 100) / 100;
-
-    var eficienciaFichaTurma = calcularEficiencia({ producaoPonderada: capacidadeFichaTotal, funcionarios: 1, tempoTrabalhado: tempoTrabalhadoTurma });
-    var eficienciaReferenciaTurma = capacidadeReferenciaTotal > 0 ? calcularEficiencia({ producaoPonderada: capacidadeReferenciaTotal, funcionarios: 1, tempoTrabalhado: tempoTrabalhadoTurma }) : 0;
-    var totalPecas = 0;
-    for (var ti = 0; ti < funcionarios.length; ti++) { totalPecas += funcionarios[ti].total_pecas; }
+    const { quantidadePessoas, tempoTrabalhadoTurma, eficienciaGeralTurma, eficienciaFichaTurma, eficienciaReferenciaTurma } =
+      resumirTurma(producoesAteAgora, etapasReferenciaMap, dataHoje, isFabrica);
+    const ordens = [...producaoPorOP.values()];
+    const totalPecas = ordens.reduce((soma, op) => soma + op.total_pecas, 0);
 
     // 11. PRODUCAO POR HORA
     var producaoPorHoraMap = {};
@@ -485,12 +483,15 @@ router.get(
 
     // 12. MENSAGEM WHATSAPP
     var inicioExpediente = "08:00";
-    var efFichaFmt = eficienciaFichaTurma.toFixed(1).replace('.', ',');
-    var efRefFmt = eficienciaReferenciaTurma.toFixed(1).replace('.', ',');
+    const formatarEficiencia = valor => valor == null ? "indisponivel" : valor.toFixed(2).replace('.', ',') + "%";
+    const efGeralFmt = eficienciaGeralTurma == null ? "indisponível" : formatarEficiencia(eficienciaGeralTurma);
+    const efFichaFmt = formatarEficiencia(eficienciaFichaTurma);
+    const efRefFmt = formatarEficiencia(eficienciaReferenciaTurma);
+    const feedback = "A equipe produziu " + totalPecas + " pecas ate o momento, com eficiencia de ficha de " + efFichaFmt + " e eficiencia de referencia " + efRefFmt + ".";
     var msgParts = [];
     msgParts.push("PRODUCAO DA EQUIPE - ATE O MOMENTO");
     msgParts.push("");
-    msgParts.push("Peca: " + descricaoPeca);
+    if (descricaoPeca) msgParts.push("Peca: " + descricaoPeca);
     msgParts.push("");
     msgParts.push("Periodo: " + inicioExpediente + " as " + horaAtualStr);
     msgParts.push("");
@@ -498,27 +499,31 @@ router.get(
     msgParts.push("");
     msgParts.push("Colaboradores: " + quantidadePessoas);
     msgParts.push("");
-    msgParts.push("Eficiencia da ficha: " + efFichaFmt + "%");
+    msgParts.push("Eficiência Geral (Oficial): " + efGeralFmt);
     msgParts.push("");
-    msgParts.push("Eficiencia da referencia: " + efRefFmt + "%");
+    msgParts.push("Eficiencia da ficha: " + efFichaFmt);
     msgParts.push("");
-    msgParts.push("Tempo disponivel: " + tempoTrabalhadoTurma + " minutos");
+    msgParts.push("Eficiencia da referencia: " + efRefFmt);
     msgParts.push("");
-    msgParts.push("A equipe produziu " + totalPecas + " pecas ate o momento, alcancando " + efFichaFmt + "% de eficiencia pela ficha e " + efRefFmt + "% pela referencia.");
+    msgParts.push("Tempo registrado: " + tempoTrabalhadoTurma + " minutos");
+    msgParts.push("");
+    msgParts.push(feedback);
     var mensagemWhatsApp = msgParts.join("\n");
 
     // 13. RESPOSTA
     return res.json({
       status: "sucesso", mensagem: "Producao da equipe ate o momento",
+      estabelecimento,
       periodo: { data: dataHoje, inicio: inicioExpediente, fim: horaAtualStr },
       resumo: {
         peca: descricaoPeca, total_pecas_produzidas: totalPecas,
+        eficiencia_geral: eficienciaGeralTurma,
         eficiencia_ficha: eficienciaFichaTurma, eficiencia_referencia: eficienciaReferenciaTurma,
         quantidade_de_colaboradores: quantidadePessoas, tempo_disponivel_minutos: tempoTrabalhadoTurma,
       },
-      feedback: "A equipe produziu " + totalPecas + " pecas ate o momento, com eficiencia de ficha de " + efFichaFmt + "% e eficiencia de referencia de " + efRefFmt + "%.",
+      feedback,
       insight: "Dica: Analise as etapas com menor rendimento para aumentar a producao.",
-      dados_completos: { funcionarios: funcionarios, producaoPorHora: producaoPorHora, tempoPadraoTotalPeca: tempoPadraoTotalPeca, minutosDisponiveisTotal: minutosDisponiveisTotal, minutosAgora: minutosAgora },
+      dados_completos: { funcionarios, producaoPorHora, producaoPorOP: ordens, tempoPadraoTotalPeca, minutosDisponiveisTotal, minutosAgora },
       mensagem_whatsapp: mensagemWhatsApp,
     });
 
