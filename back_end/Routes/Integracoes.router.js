@@ -376,12 +376,12 @@ router.get(
     );
     if (producoesAteAgora.length === 0) {
       return res.json({
-        status: "sucesso", mensagem: "Producao da equipe ate o momento",
+        status: "sucesso", mensagem: "Produção da equipe ate o momento",
         estabelecimento,
         periodo: { data: dataHoje, inicio: "08:00", fim: horaAtualStr },
         resumo: { peca: null, total_pecas_produzidas: 0, eficiencia_geral: null, eficiencia_ficha: 0, eficiencia_referencia: null, quantidade_de_colaboradores: 0, tempo_disponivel_minutos: 0 },
         feedback: "Nenhuma producao registrada ate o momento.",
-        insight: "Verifique se a producao foi iniciada.",
+        insight: "Verifique se a produção foi iniciada.",
         dados_completos: { producaoPorOP: [] },
         mensagem_whatsapp: "PRODUCAO DA EQUIPE - ATE O MOMENTO\n\nData: " + dataHoje + "\nPeriodo: 08:00 as " + horaAtualStr + "\n\nProducao: 0 pecas\n\nEficiência Geral (Oficial): indisponível"
       });
@@ -487,23 +487,23 @@ router.get(
     const efGeralFmt = eficienciaGeralTurma == null ? "indisponível" : formatarEficiencia(eficienciaGeralTurma);
     const efFichaFmt = formatarEficiencia(eficienciaFichaTurma);
     const efRefFmt = formatarEficiencia(eficienciaReferenciaTurma);
-    const feedback = "A equipe produziu " + totalPecas + " pecas ate o momento, com eficiencia de ficha de " + efFichaFmt + " e eficiencia de referencia " + efRefFmt + ".";
+    const feedback = "A equipe produziu " + totalPecas + " peças ate o momento, com eficiencia de ficha de " + efFichaFmt + " e eficiencia de referencia " + efRefFmt + ".";
     var msgParts = [];
-    msgParts.push("PRODUCAO DA EQUIPE - ATE O MOMENTO");
+    msgParts.push("PRODUÇÃO DA EQUIPE - ATE O MOMENTO");
     msgParts.push("");
     if (descricaoPeca) msgParts.push("Peca: " + descricaoPeca);
     msgParts.push("");
     msgParts.push("Periodo: " + inicioExpediente + " as " + horaAtualStr);
     msgParts.push("");
-    msgParts.push("Producao: " + totalPecas + " pecas");
+    msgParts.push("Produção: " + totalPecas + " pecas");
     msgParts.push("");
     msgParts.push("Colaboradores: " + quantidadePessoas);
     msgParts.push("");
     msgParts.push("Eficiência Geral (Oficial): " + efGeralFmt);
     msgParts.push("");
-    msgParts.push("Eficiencia da ficha: " + efFichaFmt);
+    msgParts.push("Eficiência  da ficha: " + efFichaFmt);
     msgParts.push("");
-    msgParts.push("Eficiencia da referencia: " + efRefFmt);
+    msgParts.push("Eficiência  da referencia: " + efRefFmt);
     msgParts.push("");
     msgParts.push("Tempo registrado: " + tempoTrabalhadoTurma + " minutos");
     msgParts.push("");
@@ -512,7 +512,7 @@ router.get(
 
     // 13. RESPOSTA
     return res.json({
-      status: "sucesso", mensagem: "Producao da equipe ate o momento",
+      status: "sucesso", mensagem: "Produção da equipe ate o momento",
       estabelecimento,
       periodo: { data: dataHoje, inicio: inicioExpediente, fim: horaAtualStr },
       resumo: {
@@ -522,7 +522,7 @@ router.get(
         quantidade_de_colaboradores: quantidadePessoas, tempo_disponivel_minutos: tempoTrabalhadoTurma,
       },
       feedback,
-      insight: "Dica: Analise as etapas com menor rendimento para aumentar a producao.",
+      insight: "Dica: Analise as etapas com menor rendimento para aumentar a produção.",
       dados_completos: { funcionarios, producaoPorHora, producaoPorOP: ordens, tempoPadraoTotalPeca, minutosDisponiveisTotal, minutosAgora },
       mensagem_whatsapp: mensagemWhatsApp,
     });
