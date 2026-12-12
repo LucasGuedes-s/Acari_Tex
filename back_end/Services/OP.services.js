@@ -12,60 +12,97 @@ function getData() {
   return brasil;
 }
 
+function prepararEtapa(item) {
+  if (item?.id_da_funcao != null) return { id_da_funcao: item.id_da_funcao };
+
+  const nome = typeof item === "string" ? item : item?.descricao;
+  const descricao = typeof nome === "string" ? nome.trim() : "";
+  const tempo_padrao = item?.tempo_padrao ?? null;
+  if (!descricao) throw new Error("Descrição da etapa inválida");
+  if (tempo_padrao != null && (!Number.isFinite(tempo_padrao) || tempo_padrao < 0)) {
+    throw Object.assign(new Error("Tempo padrão da etapa inválido"), { status: 400 });
+  }
+  return { descricao, tempo_padrao };
+}
+
+// Aproxima a comparação sem distinção de caixa e acentos do utf8mb4_unicode_ci.
+function chaveEtapa(descricao) {
+  return descricao.trimEnd().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+async function resolverEtapas(tx, etapas, cnpj) {
+  const ids = [...new Set(etapas.filter(e => e.id_da_funcao != null).map(e => e.id_da_funcao))];
+  const nomes = [...new Set(etapas.map(e => e.descricao).filter(Boolean))];
+
+  if (nomes.length) {
+    // A primeira leitura deve aguardar o cadastro concorrente antes de consultar as etapas.
+    await tx.$queryRaw`SELECT cnpj FROM Estabelecimento WHERE cnpj = ${cnpj} FOR UPDATE`;
+  }
+  if (ids.length) {
+    const validas = await tx.etapa.findMany({
+      where: { id_da_funcao: { in: ids }, id_Estabelecimento: cnpj },
+      select: { id_da_funcao: true },
+    });
+    if (validas.length !== ids.length) {
+      throw Object.assign(new Error("Etapa não encontrada no estabelecimento"), { status: 400 });
+    }
+  }
+  if (!nomes.length) return new Set(ids);
+
+  const existentes = await tx.etapa.findMany({
+    where: {
+      descricao: { in: nomes },
+      OR: [{ id_Estabelecimento: cnpj }, { id_Estabelecimento: null }],
+    },
+    orderBy: { id_da_funcao: "asc" },
+    select: { id_da_funcao: true, descricao: true, id_Estabelecimento: true },
+  });
+  const locais = new Map();
+  const globais = new Map();
+  for (const etapa of existentes) {
+    const mapa = etapa.id_Estabelecimento == null ? globais : locais;
+    const chave = chaveEtapa(etapa.descricao);
+    if (!mapa.has(chave)) mapa.set(chave, etapa);
+  }
+
+  const novas = [];
+  const selecionadas = etapas.map(item => {
+    if (item.id_da_funcao != null) return item;
+    const chave = chaveEtapa(item.descricao);
+    if (locais.has(chave)) return locais.get(chave);
+    if (item.tempo_padrao == null && globais.has(chave)) return globais.get(chave);
+
+    // Repetições posteriores usam a primeira etapa local, inclusive antes do INSERT.
+    locais.set(chave, item);
+    novas.push(item);
+    return item;
+  });
+
+  if (novas.length) {
+    await tx.etapa.createMany({
+      data: novas.map(item => ({ ...item, id_Estabelecimento: cnpj })),
+    });
+    // No MySQL, createMany retorna apenas a contagem.
+    const criadas = await tx.etapa.findMany({
+      where: { id_Estabelecimento: cnpj, descricao: { in: novas.map(e => e.descricao) } },
+      orderBy: { id_da_funcao: "asc" },
+      select: { id_da_funcao: true, descricao: true },
+    });
+    for (const etapa of criadas) {
+      const local = locais.get(chaveEtapa(etapa.descricao));
+      if (local) local.id_da_funcao ??= etapa.id_da_funcao;
+    }
+    if (novas.some(e => e.id_da_funcao == null)) throw new Error("Falha ao localizar etapas cadastradas");
+  }
+  return new Set(selecionadas.map(e => e.id_da_funcao));
+}
+
 async function postPecaOP({ peca }, user) {
-  const etapas = peca.etapas || [];
+  const etapas = (peca.etapas || []).map(prepararEtapa);
   const cnpj = user.cnpj;
 
   return prisma.$transaction(async (tx) => {
-    // Serializa cadastros por nome para reaproveitar etapas em importações simultâneas.
-    if (etapas.some((etapa) => etapa?.id_da_funcao == null)) {
-      await tx.$queryRaw`SELECT cnpj FROM Estabelecimento WHERE cnpj = ${cnpj} FOR UPDATE`;
-    }
-    const etapasIds = new Set();
-    for (const etapaItem of etapas) {
-      const id = etapaItem?.id_da_funcao;
-      if (id != null) {
-        const etapa = await tx.etapa.findFirst({
-          where: { id_da_funcao: id, id_Estabelecimento: cnpj },
-          select: { id_da_funcao: true },
-        });
-        if (!etapa) throw Object.assign(new Error("Etapa não encontrada no estabelecimento"), { status: 400 });
-        etapasIds.add(etapa.id_da_funcao);
-        continue;
-      }
-
-      const nome = typeof etapaItem === "string" ? etapaItem : etapaItem?.descricao;
-      const descricao = typeof nome === "string" ? nome.trim() : "";
-      const tempoPadrao = etapaItem?.tempo_padrao;
-
-      if (!descricao) throw new Error("Descrição da etapa inválida");
-      if (tempoPadrao != null && (!Number.isFinite(tempoPadrao) || tempoPadrao < 0)) {
-        throw Object.assign(new Error("Tempo padrão da etapa inválido"), { status: 400 });
-      }
-
-      let etapa = await tx.etapa.findFirst({
-        where: { descricao, id_Estabelecimento: cnpj },
-        orderBy: { id_da_funcao: "asc" },
-        select: { id_da_funcao: true },
-      });
-
-      if (!etapa && tempoPadrao == null) {
-        etapa = await tx.etapa.findFirst({
-          where: { descricao, id_Estabelecimento: null },
-          orderBy: { id_da_funcao: "asc" },
-          select: { id_da_funcao: true },
-        });
-      }
-
-      if (!etapa) {
-        etapa = await tx.etapa.create({
-          data: { descricao, id_Estabelecimento: cnpj, tempo_padrao: tempoPadrao ?? null },
-          select: { id_da_funcao: true },
-        });
-      }
-
-      etapasIds.add(etapa.id_da_funcao);
-    }
+    const etapasIds = await resolverEtapas(tx, etapas, cnpj);
 
     return tx.pecasOP.create({
       data: {
@@ -92,7 +129,7 @@ async function postPecaOP({ peca }, user) {
         },
       },
     });
-  });
+  }, { maxWait: 10000, timeout: 30000 });
 }
 async function duplicarOP(opId, dados, user) {
   if (!opId) {
