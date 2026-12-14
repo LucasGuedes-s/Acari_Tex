@@ -1,20 +1,20 @@
 <template>
   <section class="landing-root">
     <!-- Cabeçalho: logo, acesso e onda -->
-    <header class="site-header">
+    <header class="site-header" id="inicio">
       <div class="header-inner">
         <router-link to="/" class="brand">
           <img src="/img/logo-branca.jpeg" alt="Linha Tex" class="brand-logo" />
         </router-link>
+        <nav class="header-nav" aria-label="Navegação da página">
+          <a href="#inicio">Início</a>
+          <a href="#funcionalidades">Funcionalidades</a>
+          <a href="#planos">Planos</a>
+          <a href="#contato">Contato</a>
+        </nav>
         <button class="login-btn" @click="$router.push('/login')">Entre</button>
       </div>
     </header>
-
-    <div class="wave-divider" aria-hidden="true">
-      <svg viewBox="0 0 1440 90" preserveAspectRatio="none">
-        <path fill="#0e3b2a" d="M0,0 H1440 V40 q-72,-30 -144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 t-144,0 Z" />
-      </svg>
-    </div>
 
     <!-- Conteúdo principal -->
     <div class="landing-inner">
@@ -33,35 +33,35 @@
     </div>
 
     <!-- Funcionalidades -->
-    <div class="features">
+    <div class="features" id="funcionalidades" data-reveal="fade">
       <h2>Funcionalidades que fazem diferença</h2>
       <div class="features-grid">
-        <div class="feature-card">
+        <div class="feature-card" data-reveal>
           <span class="icon">📊</span>
           <h3>Relatórios em tempo real</h3>
           <p>Acompanhe indicadores de produção e desempenho da equipe.</p>
         </div>
-        <div class="feature-card">
+        <div class="feature-card" data-reveal>
           <span class="icon">⏱️</span>
           <h3>Controle de etapas</h3>
           <p>Registre e monitore cada fase da produção têxtil.</p>
         </div>
-        <div class="feature-card">
+        <div class="feature-card" data-reveal>
           <span class="icon">👥</span>
           <h3>Gestão de equipes</h3>
           <p>Organize os times e calcule tempos médios de execução.</p>
         </div>
-        <div class="feature-card">
+        <div class="feature-card" data-reveal>
           <span class="icon">🧾</span>
           <h3>Relatórios avançados</h3>
           <p>Dados completos para otimizar processos e reduzir custos.</p>
         </div>
-        <div class="feature-card">
+        <div class="feature-card" data-reveal>
           <span class="icon">🗂️</span>
           <h3>Ordens de produção</h3>
           <p>Cadastre a OP em três etapas, importe por planilha ou PDF e acompanhe o quadro por status.</p>
         </div>
-        <div class="feature-card">
+        <div class="feature-card" data-reveal>
           <span class="icon">📶</span>
           <h3>Registro offline</h3>
           <p>Anote a produção mesmo sem internet. Os dados são reenviados quando a conexão volta.</p>
@@ -70,7 +70,7 @@
     </div>
 
     <!-- Planos -->
-    <div class="plans">
+    <div class="plans" id="planos" data-reveal>
       <h2>Nossos Planos</h2>
       <p class="plans-sub">Compare as características de cada plano.</p>
 
@@ -100,20 +100,14 @@
         </table>
       </div>
 
-      <div class="plans-actions">
-        <span></span>
-        <button
-          v-for="(plano, i) in planos"
-          :key="i"
-          class="btn-comprar"
-          @click="comprarPlano(plano)"
-        >
-          Comprar {{ plano.nome }}
-        </button>
+      <div class="plans-cta-wrap">
+        <a class="plans-cta" :href="linkWhatsapp" target="_blank" rel="noopener">
+          Descubra o melhor plano para você
+        </a>
       </div>
     </div>
 
-    <section class="ai-section">
+    <section class="ai-section" data-reveal="fade">
   <div class="ai-container">
     
     <!-- Texto -->
@@ -139,15 +133,6 @@
 
   </div>
 </section>
-    <section class="seo-text">
-      <h2>LinhaTex – Sistema de Gestão da Produção Têxtil</h2>
-      <p>
-        O LinhaTex é um software especializado em gestão da produção têxtil,
-        desenvolvido para confecções, fábricas e indústrias do setor.
-        Com o LinhaTex, é possível controlar etapas produtivas, equipes,
-        indicadores e relatórios em tempo real.
-      </p>
-    </section>
     <!-- Camada decorativa: agulha, fio e carretel -->
     <div
       v-if="threadHeight"
@@ -157,34 +142,190 @@
     >
       <svg :viewBox="`0 0 80 ${threadHeight}`" width="80" :height="threadHeight">
         <defs>
-          <linearGradient id="needleGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#8f999e" />
-            <stop offset="45%" stop-color="#e3e8ea" />
-            <stop offset="60%" stop-color="#c6cdd0" />
-            <stop offset="100%" stop-color="#7f898e" />
+          <filter id="needleBlur" x="-60%" y="-400%" width="220%" height="900%">
+            <feGaussianBlur stdDeviation="2.2" />
+          </filter>
+          <linearGradient id="needleGrad" gradientUnits="userSpaceOnUse" x1="23" y1="0" x2="33" y2="0">
+            <stop offset="0%" stop-color="#2f3a40" />
+            <stop offset="7%" stop-color="#7d8a90" />
+            <stop offset="17%" stop-color="#eef5f7" />
+            <stop offset="25%" stop-color="#ffffff" />
+            <stop offset="40%" stop-color="#b9c4c9" />
+            <stop offset="55%" stop-color="#8f9ba1" />
+            <stop offset="70%" stop-color="#cfd8db" />
+            <stop offset="83%" stop-color="#f4fafb" />
+            <stop offset="93%" stop-color="#9aa6ac" />
+            <stop offset="100%" stop-color="#39444a" />
           </linearGradient>
-          <mask id="needleEye" maskUnits="userSpaceOnUse" x="0" y="0" width="80" :height="threadHeight">
-            <rect x="0" y="0" width="80" :height="threadHeight" fill="#fff" />
-            <ellipse cx="44" cy="96" rx="3.2" ry="11" fill="#000" />
+          <mask id="needleEye" maskUnits="userSpaceOnUse" x="-20" y="0" width="120" :height="threadHeight">
+            <rect x="-20" y="0" width="120" :height="threadHeight" fill="#fff" />
+            <ellipse cx="28" cy="62" rx="3" ry="22" fill="#000" />
           </mask>
+
+                    <!-- Fio: escurece na saída do furo e clareia devagar -->
+          <linearGradient id="seamFade" gradientUnits="userSpaceOnUse" x1="0" y1="78" x2="0" y2="94">
+            <stop offset="0%" stop-color="#fff" />
+            <stop offset="100%" stop-color="#000" />
+          </linearGradient>
+          <mask id="seamMask" maskUnits="userSpaceOnUse" x="0" y="70" width="60" height="32">
+            <rect x="0" y="70" width="60" height="32" fill="url(#seamFade)" />
+          </mask>
+
+          <!-- Sombra do fio no carretel: clareia na junção para não dar mancha -->
+          <linearGradient id="spoolSeamFade" gradientUnits="userSpaceOnUse" x1="0" y1="5" x2="0" y2="13">
+            <stop offset="0%" stop-color="#000" />
+            <stop offset="100%" stop-color="#fff" />
+          </linearGradient>
+          <mask id="spoolSeamMask" maskUnits="userSpaceOnUse" x="0" y="0" width="60" height="40">
+            <rect x="0" y="0" width="60" height="40" fill="url(#spoolSeamFade)" />
+          </mask>
+
+          <!-- Fio: entra suave no topo da camada -->
+          <linearGradient id="threadFadeGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="34">
+            <stop offset="0%" stop-color="#000" />
+            <stop offset="100%" stop-color="#fff" />
+          </linearGradient>
+          <mask id="threadFade" maskUnits="userSpaceOnUse" x="-30" y="0" width="140" :height="threadHeight">
+            <rect x="-30" y="0" width="140" :height="threadHeight" fill="url(#threadFadeGrad)" />
+          </mask>
+
+          <!-- Carretel: gradientes do fio, do aro e do sombreado -->
+          <linearGradient id="spoolThread" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#c9d2c2" />
+            <stop offset="12%" stop-color="#f4f8ee" />
+            <stop offset="42%" stop-color="#ffffff" />
+            <stop offset="76%" stop-color="#edf3e6" />
+            <stop offset="100%" stop-color="#aeb9a4" />
+          </linearGradient>
+          <linearGradient id="spoolShade" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="rgba(28,38,24,0.32)" />
+            <stop offset="15%" stop-color="rgba(28,38,24,0.05)" />
+            <stop offset="55%" stop-color="rgba(28,38,24,0)" />
+            <stop offset="86%" stop-color="rgba(28,38,24,0.07)" />
+            <stop offset="100%" stop-color="rgba(28,38,24,0.36)" />
+          </linearGradient>
+          <linearGradient id="spoolRim" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f4f8c9" />
+            <stop offset="38%" stop-color="#dfe884" />
+            <stop offset="76%" stop-color="#c2ce55" />
+            <stop offset="100%" stop-color="#97a63a" />
+          </linearGradient>
+
+          <!-- Modelo do carretel em pé (usado também deitado) -->
+          <g id="spoolUnit">
+                        <ellipse cx="32" cy="76" rx="24" ry="7" fill="url(#spoolRim)" stroke="rgba(120,130,50,0.45)" stroke-width="0.5" />
+            <path
+              d="M 12 12 V 76 A 20 7 0 0 0 52 76 V 12 Z"
+              fill="url(#spoolThread)"
+              stroke="rgba(120,132,112,0.4)"
+              stroke-width="0.5"
+            />
+            <g stroke="rgba(146,158,136,0.55)" stroke-width="0.6" fill="none" stroke-linecap="round">
+              <path v-for="wy in spoolWinds" :key="wy" :d="`M 12.2 ${wy} Q 32 ${wy + 5.5} 51.8 ${wy}`" />
+            </g>
+            <path d="M 12 12 V 76 A 20 7 0 0 0 52 76 V 12 Z" fill="url(#spoolShade)" />
+            <!-- aba da base, na frente do corpo -->
+            <path
+              d="M 8 76 A 24 7 0 0 0 56 76"
+              fill="url(#spoolRim)"
+              stroke="rgba(120,130,50,0.5)"
+              stroke-width="0.5"
+            />
+            <ellipse cx="32" cy="12" rx="24" ry="7" fill="url(#spoolRim)" stroke="rgba(120,130,50,0.5)" stroke-width="0.5" />
+            <ellipse cx="32" cy="12" rx="19.5" ry="5" fill="#f8faf1" />
+            <ellipse cx="32" cy="12" rx="15" ry="3.9" fill="#ffffff" stroke="rgba(186,194,176,0.9)" stroke-width="0.6" />
+            <ellipse cx="32" cy="12" rx="6.5" ry="1.7" fill="none" stroke="#2b5aa6" stroke-width="0.9" opacity="0.8" />
+            <ellipse cx="32" cy="12" rx="2.2" ry="0.7" fill="#2b5aa6" opacity="0.85" />
+            <ellipse cx="32" cy="12" rx="11" ry="0.5" fill="#2b5aa6" opacity="0.35" />
+          </g>
         </defs>
 
-        <path class="thread-line" :d="threadPath" />
+        <g transform="translate(12 0)">
+        <!-- fio pelo lado de trás: desce atrás do metal e entra no furo -->
         <path
-          class="needle"
-          d="M38 24 h12 v252 l-6 24 l-6 -24 z"
-          fill="url(#needleGrad)"
-          mask="url(#needleEye)"
+          class="thread-line thread-thin"
+          d="M 24 0 C 34 12 16 26 24 40 L 25.3 56 L 25.5 78"
+          mask="url(#threadFade)"
         />
 
-        <g :transform="`translate(0 ${threadHeight - 54})`">
-          <rect x="24" y="0" width="40" height="8" rx="4" fill="#9aa3a8" />
-          <rect x="30" y="8" width="28" height="38" fill="#56b881" />
-          <rect x="30" y="14" width="28" height="2.5" fill="#3f9a63" />
-          <rect x="30" y="22" width="28" height="2.5" fill="#3f9a63" />
-          <rect x="30" y="30" width="28" height="2.5" fill="#3f9a63" />
-          <rect x="30" y="38" width="28" height="2.5" fill="#3f9a63" />
-          <rect x="24" y="46" width="40" height="8" rx="4" fill="#9aa3a8" />
+        <!-- Agulha em 3D, levemente inclinada -->
+        <g transform="rotate(-6 28 90)">
+          <!-- corpo: parte que fica acima do fundo -->
+          <path
+            class="needle"
+            d="M 23 32 a 5 5 0 0 1 10 0 V 196 L 23 196 Z"
+            fill="url(#needleGrad)"
+            mask="url(#needleEye)"
+          />
+          <!-- brilhos do metal (sem cobrir o furo) -->
+          <g mask="url(#needleEye)">
+            <path d="M 25.3 44 V 190" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="2.2" stroke-linecap="butt" opacity="0.55" />
+            <path d="M 31.3 48 V 192" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.8" stroke-linecap="butt" />
+            <path d="M 27.9 60 V 196" fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="1.6" stroke-linecap="butt" />
+          </g>
+          <!-- contorno para dar acabamento -->
+          <path
+            d="M 23 32 a 5 5 0 0 1 10 0 V 196 L 23 196 Z"
+            fill="none"
+            stroke="rgba(34,42,46,0.45)"
+            stroke-width="0.6"
+          />
+          <!-- sombra onde a agulha entra no fundo -->
+          <ellipse cx="26" cy="198" rx="13" ry="4.5" fill="rgba(0,0,0,0.34)" filter="url(#needleBlur)" />
+          <ellipse cx="27" cy="197" rx="7" ry="2.4" fill="rgba(0,0,0,0.45)" filter="url(#needleBlur)" />
+          <!-- ponta: reaparece do outro lado do fundo -->
+          <ellipse cx="28" cy="217" rx="10" ry="3.2" fill="rgba(0,0,0,0.3)" filter="url(#needleBlur)" />
+          <path d="M 24.8 216 L 28 302 L 31.2 216 Z" fill="url(#needleGrad)" />
+          <path d="M 27.4 221 L 28 296" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1" stroke-linecap="butt" />
+          <path d="M 24.8 216 L 28 302 L 31.2 216 Z" fill="none" stroke="rgba(34,42,46,0.45)" stroke-width="0.5" />
+          <!-- furo da agulha: borda e sombra interna -->
+          <ellipse cx="28" cy="62" rx="3" ry="22" fill="none" stroke="rgba(45,54,58,0.65)" stroke-width="0.9" />
+                      <ellipse cx="28" cy="63" rx="2.3" ry="18" fill="rgba(8,18,14,0.26)" />
+        </g>
+
+        <!-- fio saindo do furo para a frente da agulha -->
+        <path class="thread-line thread-thin" :d="threadPath" />
+        <!-- sombra na saída do furo, para a cor não dar salto -->
+        <path
+          d="M 25.5 78 V 90"
+          fill="none"
+          stroke="rgba(8, 18, 14, 0.28)"
+          stroke-width="1.7"
+          stroke-linecap="butt"
+          mask="url(#seamMask)"
+        />
+
+        <!-- Carretéis no fim da linha, na transição para o rodapé -->
+        <g :transform="`translate(-2 ${threadHeight - 8})`">
+          <!-- sombra do carretel de trás -->
+          <g transform="translate(24 -6) rotate(-2 32 72) scale(0.88)">
+            <ellipse cx="30" cy="84" rx="25" ry="5.5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
+          </g>
+          <!-- carretel de trás -->
+          <use href="#spoolUnit" transform="translate(24 -6) rotate(-2 32 72) scale(0.88)" />
+                    <!-- sombra do carretel da frente -->
+          <ellipse cx="30" cy="84" rx="25" ry="5.5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
+          <!-- carretel da frente, onde o fio termina -->
+          <use href="#spoolUnit" />
+          <!-- fim do fio: uma volta no corpo do carretel -->
+          <path
+            d="M 33 5 C 33 12 30.5 20 24.5 26.5 C 20 31 15.5 33.4 11.6 34.6"
+            fill="none"
+            stroke="rgba(30,40,26,0.18)"
+            stroke-width="3.2"
+            stroke-linecap="round"
+            filter="url(#needleBlur)"
+            mask="url(#spoolSeamMask)"
+          />
+          <path
+            class="thread-line thread-thin"
+            d="M 33 5 C 33 12 30.5 20 24.5 26.5 C 20 31 15.5 33.4 11.6 34.6"
+          />
+                    <!-- sombra do carretel deitado (no chão, não na base) -->
+          <ellipse cx="46" cy="106" rx="30" ry="4.5" fill="rgba(0,0,0,0.28)" filter="url(#needleBlur)" />
+          <!-- carretel deitado, na frente -->
+          <use href="#spoolUnit" transform="translate(48 82) rotate(88) translate(-32 -42)" />
+        </g>
         </g>
       </svg>
     </div>
@@ -230,6 +371,7 @@ export default {
       ],
       threadTop: 0,
       threadHeight: 0,
+      spoolWinds: [16, 19.5, 23, 26.5, 30, 33.5, 37, 40.5, 44, 47.5, 51, 54.5, 58, 61.5, 65, 68.5, 72],
       caracteristicas: [
         { nome: "Controle de produção", valores: ["", "", ""] },
         { nome: "Gestão de equipes", valores: ["", "", ""] },
@@ -242,6 +384,7 @@ export default {
     }
   },
   mounted() {
+    this.setupReveal()
     this.measureThread()
     this.handleResize = () => this.measureThread()
     window.addEventListener("resize", this.handleResize)
@@ -258,37 +401,88 @@ export default {
     window.removeEventListener("resize", this.handleResize)
     window.removeEventListener("load", this.handleResize)
     if (this.resizeObserver) this.resizeObserver.disconnect()
+    if (this.revealObserver) this.revealObserver.disconnect()
   },
   computed: {
+    linkWhatsapp() {
+      const mensagem = encodeURIComponent(
+        "Olá! Quero descobrir o melhor plano do Linha Tex para mim."
+      )
+      return `https://wa.me/5584994280599?text=${mensagem}`
+    },
     threadPath() {
       const H = this.threadHeight
-      if (!H || H < 420) return ""
+      if (!H || H < 460) return ""
 
-      const cx = 44
-      const tip = 300
-      const endY = H - 62
-      const span = endY - tip
-      if (span < 160) return `M ${cx} 0 L ${cx} 96 L ${cx} ${tip} L ${cx} ${endY}`
+      const startY = 78
+      const endY = H + 2
+      const span = endY - startY
+      const waves = Math.max(3, Math.min(7, Math.round(span / 360)))
 
-      const loops = Math.max(1, Math.min(3, Math.round(span / 460)))
-      const segment = span / (loops + 1)
-      let d = `M ${cx} 0 L ${cx} 96 L ${cx} ${tip}`
-      let cursor = tip
+      // amostras da curva: seno com amplitude e fase que variam devagar
+      const pts = [[25.5, startY]]
+      const steps = 90
 
-      for (let i = 1; i <= loops; i++) {
-        const ly = tip + segment * i
-        const s = -1
-        d += ` Q ${cx + 14 * s} ${(cursor + ly) / 2} ${cx} ${ly}`
-        d += ` C ${cx + 38 * s},${ly - 2} ${cx + 38 * s},${ly - 58} ${cx + 8 * s},${ly - 58}`
-        d += ` C ${cx + 34 * s},${ly - 58} ${cx + 34 * s},${ly + 2} ${cx},${ly + 16}`
-        cursor = ly + 16
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps
+        const y = startY + span * t
+        const amp = 10 + 6 * Math.sin(t * 3.1 + 0.4)
+        let x = 23 + amp * Math.sin(t * Math.PI * 2 * waves + 1.6 * Math.sin(t * 4 + 0.8))
+        // o fio sai reto do furo e só depois ganha as ondas
+        const along = (y - startY - 14) / 34
+        const out = Math.min(1, Math.max(0, along))
+        x = 25.5 + (x - 25.5) * out
+        // no trecho final o fio encontra o carretel
+        if (t > 0.93) x += (31 - x) * ((t - 0.93) / 0.07)
+        pts.push([x, y])
       }
 
-      d += ` Q ${cx - 10} ${(cursor + endY) / 2} ${cx} ${endY}`
+      // Catmull-Rom convertido em curvas de Bézier
+      const f = (n) => Number(n.toFixed(1))
+      let d = `M ${f(pts[0][0])} ${f(pts[0][1])}`
+
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i - 1] || pts[i]
+        const p1 = pts[i]
+        const p2 = pts[i + 1]
+        const p3 = pts[i + 2] || p2
+        const c1x = p1[0] + (p2[0] - p0[0]) / 6
+        const c1y = p1[1] + (p2[1] - p0[1]) / 6
+        const c2x = p2[0] - (p3[0] - p1[0]) / 6
+        const c2y = p2[1] - (p3[1] - p1[1]) / 6
+        d += ` C ${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p2[0])} ${f(p2[1])}`
+      }
+
       return d
     }
   },
   methods: {
+    // blocos aparecem conforme entram na tela
+    setupReveal() {
+      const root = this.$el
+      if (!root || !root.querySelectorAll) return
+      if (!("IntersectionObserver" in window)) return
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+
+      const items = Array.from(root.querySelectorAll("[data-reveal]"))
+      if (!items.length) return
+
+      root.classList.add("reveal-root")
+
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return
+            entry.target.classList.add("reveal-in")
+            io.unobserve(entry.target)
+          })
+        },
+        { threshold: 0, rootMargin: "0px 0px -10% 0px" }
+      )
+
+      items.forEach((el) => io.observe(el))
+      this.revealObserver = io
+    },
     measureThread() {
       const root = this.$el
       if (!root || !root.querySelector) return
@@ -314,12 +508,6 @@ export default {
       if (valor === false || valor === "" || valor == null) return "—"
       return valor
     },
-    comprarPlano(plano) {
-      const mensagem = encodeURIComponent(
-        `Olá! Quero contratar o plano ${plano.nome} do Linha Tex.`
-      )
-      window.open(`https://wa.me/5584994280599?text=${mensagem}`, "_blank", "noopener")
-    },
     async Login() {
       try {
         await this.$router.push('/login')
@@ -334,6 +522,7 @@ export default {
 <style scoped>
 .landing-root {
   position: relative;
+  background: #0e3b2a;
   --verde-escuro: #0d3927;
   --verde-claro: #145a32;
   --bg: #f6f7f6;
@@ -342,7 +531,8 @@ export default {
 /* Camada decorativa */
 .thread-layer {
   position: absolute;
-  left: 16px;
+  /* centralizado na margem verde entre a borda da página e os blocos */
+  left: max(0px, calc(25% - 356px));
   width: 80px;
   z-index: 1;
   pointer-events: none;
@@ -355,31 +545,35 @@ export default {
 
 .thread-line {
   fill: none;
-  stroke: #56b881;
-  stroke-width: 3;
+  stroke: #f7faf4;
+  stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+  filter: drop-shadow(0 0.8px 1px rgba(0, 0, 0, 0.5));
+}
+
+.thread-thin {
+  stroke-width: 1.6;
 }
 
 .needle {
-  filter: drop-shadow(2px 3px 5px rgba(0, 0, 0, 0.3));
+  filter: drop-shadow(3px 4px 6px rgba(0, 0, 0, 0.35));
 }
 
-@media (max-width: 1279px) {
+@media (max-width: 1439px) {
   .thread-layer {
     display: none;
   }
 }
 
-.seo-text {
-  max-width: 900px;
-  margin: 40px auto;
-  font-size: 0.95rem;
-  color: #333;
-}
 .ai-section {
-  padding: 80px 20px;
+  width: calc(100% - 48px);
+  max-width: 1240px;
+  margin: 32px auto 56px;
+  padding: 64px 40px;
   background: #f2f5f3;
+  border-radius: 24px;
+  box-shadow: 0 18px 40px rgba(13, 57, 39, 0.14);
 }
 
 .ai-container {
@@ -457,7 +651,7 @@ export default {
 .site-header {
   position: relative;
   background: #0e3b2a;
-  padding: 26px 24px 0;
+  padding: 16px 24px 0;
 }
 
 .header-inner {
@@ -467,6 +661,38 @@ export default {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-left: auto;
+  margin-right: 28px;
+}
+
+.header-nav a {
+  color: #d7e6dc;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+  transition: color 0.2s;
+}
+
+.header-nav a:hover,
+.header-nav a:focus-visible {
+  color: #fff;
+}
+
+:global(html) {
+  scroll-behavior: smooth;
+}
+
+#funcionalidades,
+#planos,
+#contato {
+  scroll-margin-top: 24px;
 }
 
 .brand {
@@ -479,20 +705,16 @@ export default {
   display: block;
 }
 
-.wave-divider {
-  display: block;
-  line-height: 0;
-  background: #fff;
-}
-
-.wave-divider svg {
-  display: block;
-  width: 100%;
-  height: 56px;
-}
 
 /* Mobile */
 @media (max-width: 768px) {
+  .ai-section {
+    width: calc(100% - 32px);
+    margin: 24px auto 40px;
+    padding: 40px 20px;
+    border-radius: 18px;
+  }
+
   .ai-container {
     grid-template-columns: 1fr;
     text-align: center;
@@ -503,16 +725,30 @@ export default {
     display: inline-block;
   }
 
-  .site-header {
+    .site-header {
     padding: 12px 16px 0;
+  }
+
+  .header-inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .header-nav {
+    order: 0;
+    width: auto;
+    flex: 1;
+    justify-content: flex-end;
+    gap: 12px;
+    margin: 0;
+  }
+
+  .header-nav a {
+    font-size: 13px;
   }
 
   .brand-logo {
     width: 84px;
-  }
-
-  .wave-divider svg {
-    height: 50px;
   }
 
   .login-btn {
@@ -524,14 +760,19 @@ export default {
 
 .landing-inner {
   position: relative;
-  margin-top: 0;
+  width: calc(100% - 48px);
+  max-width: 1240px;
+    margin: 12px auto 0;
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
   gap: 40px;
-  padding: 0 20px;
+  padding: 20px 36px;
   flex-wrap: wrap;
+  background: transparent;
+  border-radius: 24px;
+  box-shadow: none;
   z-index: 2;
 }
 
@@ -546,21 +787,21 @@ export default {
   font-size: 2.9rem;
   font-weight: 800;
   line-height: 1.1;
-  color: var(--verde-escuro);
+  color: #fff;
   margin-bottom: 18px;
 }
 
 .lead {
   font-size: 1.4rem;
   line-height: 1.55;
-  color: #444;
+  color: rgba(255, 255, 255, 0.88);
   margin-bottom: 15px;
 }
 
 /* Celular */
 .phone-wrap {
   position: relative;
-  width: 600px;
+  width: 520px;
   max-width: 100%;
   filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.25));
 }
@@ -605,9 +846,14 @@ export default {
 
 /* Funcionalidades */
 .features {
+  width: calc(100% - 48px);
+  max-width: 1240px;
+  margin: 32px auto 0;
   background: var(--verde-claro);
   color: #fff;
-  padding: 60px 20px;
+  padding: 56px 40px;
+  border-radius: 24px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
   text-align: center;
 }
 
@@ -652,9 +898,13 @@ export default {
 /* Planos */
 /* Planos */
 .plans {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 80px 20px;
+  width: calc(100% - 48px);
+  max-width: 1240px;
+  margin: 32px auto 0;
+  padding: 56px 40px;
+  background: #fff;
+  border-radius: 24px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
   text-align: center;
 }
 
@@ -744,72 +994,111 @@ export default {
   border-top: 1px solid #edf1ee;
 }
 
-.plans-actions {
-  display: grid;
-  grid-template-columns: 30% 1fr 1fr 1fr;
-  margin-top: 18px;
+.plans-cta-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 32px;
 }
 
-.plans-actions .btn-comprar {
-  width: calc(100% - 32px);
-  margin: 0 16px;
-}
-
-.btn-comprar {
-  width: 100%;
-  padding: 12px 18px;
+.plans-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 34px;
   background: var(--verde-claro);
   color: #fff;
-  border: none;
-  border-radius: 10px;
-  font-family: inherit;
-  font-size: 0.9rem;
-  line-height: 1.3;
+  border-radius: 999px;
+  font-size: 1rem;
   font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.2s;
+  line-height: 1.3;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(13, 57, 39, 0.2);
+  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
-.btn-comprar:hover {
+.plans-cta:hover {
   background: var(--verde-escuro);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(13, 57, 39, 0.3);
 }
 
-.btn-comprar:active {
+.plans-cta:active {
   transform: scale(0.98);
 }
 
-.btn-comprar:focus-visible {
+.plans-cta:focus-visible {
   outline: 3px solid rgba(20, 90, 50, 0.35);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 @media (max-width: 768px) {
   .plans {
-    padding: 50px 16px;
+    width: calc(100% - 32px);
+    margin-top: 24px;
+    padding: 40px 18px;
+    border-radius: 18px;
   }
 
-  .plans-actions {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .plans-actions > span {
-    display: none;
-  }
-
-  .plans-actions .btn-comprar {
+  .plans-cta {
     width: 100%;
-    margin: 0;
+    max-width: 340px;
+    padding: 14px 20px;
+    font-size: 0.95rem;
+    text-align: center;
   }
 }
 
 /* Mobile ajustes *//* Mobile ajustes */
+/* Blocos que aparecem conforme a rolagem */
+.reveal-root [data-reveal] {
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.reveal-root [data-reveal="fade"] {
+  transform: none;
+}
+
+.reveal-root [data-reveal].reveal-in {
+  opacity: 1;
+  transform: none;
+}
+
+.reveal-root .features-grid .feature-card:nth-child(2),
+.reveal-root .features-grid .feature-card:nth-child(5) {
+  transition-delay: 0.07s;
+}
+
+.reveal-root .features-grid .feature-card:nth-child(3),
+.reveal-root .features-grid .feature-card:nth-child(6) {
+  transition-delay: 0.14s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-root [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
 @media (max-width: 768px) {
   .landing-inner {
+    width: calc(100% - 32px);
     flex-direction: column;
     margin-top: 20px;
+    padding: 28px 18px;
+    border-radius: 18px;
     text-align: center;
     gap: 20px;
+  }
+
+  .features {
+    width: calc(100% - 32px);
+    margin-top: 24px;
+    padding: 40px 18px;
+    border-radius: 18px;
   }
 
   .content {
