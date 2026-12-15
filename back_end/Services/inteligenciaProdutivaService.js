@@ -74,7 +74,7 @@ const PESOS_PRIORIDADE = Object.freeze({
   cobertura: 0.10,
 })
 
-const STATUS_OP_ENCERRADA = ['Concluída', 'Concluida', 'concluída', 'concluida', 'CONCLUIDA']
+const STATUS_OP_EM_ANDAMENTO = 'em_progresso'
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HORAS / JANELA DE TRABALHO
@@ -1460,7 +1460,7 @@ function analisarContexto(contexto, parametros = {}) {
     producoesHistorico = [],
     profissionaisCadastrados = [],
     referencias = [],
-    opsAtivas = [],
+    opsAtivas: ops = [],
     agora = new Date(),
   } = contexto
 
@@ -1529,10 +1529,17 @@ function analisarContexto(contexto, parametros = {}) {
     expediente,
   })
 
+  const opsAtivas = ops.filter(op => op.status === STATUS_OP_EM_ANDAMENTO)
+  const etapasEmAndamento = new Set(
+    opsAtivas.flatMap(op => (op.etapas || []).map(etapa => etapa.id_da_funcao)),
+  )
   const demanda = calcularDemandaPorEtapa({ opsAtivas, producoesBase })
 
   const prioridades = identificarEtapaPrioritaria({
-    estado,
+    estado: {
+      ...estado,
+      todasEtapas: estado.todasEtapas.filter(etapa => etapasEmAndamento.has(etapa.idEtapa)),
+    },
     demanda,
     restanteTurnoMin: janela.foraDoExpediente
       ? janela.limiteExpedienteMin
@@ -1779,7 +1786,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     prisma.pecasOP.findMany({
       where: {
         id_Estabelecimento: cnpj,
-        status: { notIn: STATUS_OP_ENCERRADA },
+        status: STATUS_OP_EM_ANDAMENTO,
       },
       select: {
         id_da_op: true,

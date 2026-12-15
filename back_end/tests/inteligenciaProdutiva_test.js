@@ -182,6 +182,25 @@ function main() {
   const contexto = historicoCompleto()
   contexto.agora = AGORA_14H30
 
+  {
+    const [op] = contexto.opsAtivas
+    const ctx = {
+      ...contexto,
+      opsAtivas: [
+        { ...op, etapas: [op.etapas[0]] },
+        { ...op, id_da_op: 101, status: 'nao_iniciado' },
+        { ...op, id_da_op: 102, status: 'coleta' },
+        { ...op, id_da_op: 103, status: 'finalizado' },
+      ],
+    }
+    const r = service.analisarContexto(ctx)
+    igual('Somente etapas de OP em andamento, mesmo com histórico', r.etapasPrioritarias.map(e => e.idEtapa).join(','), '10')
+    const manual = service.analisarContexto(ctx, { etapaDestinoId: 20 })
+    igual('Seleção manual não inclui etapa fora das OPs em andamento', manual.etapaPrioritaria, null)
+    const vazio = service.analisarContexto({ ...ctx, opsAtivas: [] })
+    igual('Sem OP em andamento a lista fica vazia', vazio.etapasPrioritarias.length, 0)
+  }
+
   // ── 1. Dia inteiro ──
   {
     const r = service.analisarContexto(contexto, { modoTempo: 'dia_inteiro' })

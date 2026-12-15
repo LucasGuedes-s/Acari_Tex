@@ -504,7 +504,6 @@ const resultado = ref(null)
 const historico = ref([])
 const confirmando = ref(false)
 const mostrarDetalhes = ref(false)
-const etapasMap = ref({})
 const graficoCanvas = ref(null)
 
 let grafico = null
@@ -550,7 +549,9 @@ const labelModo = computed(() => {
 })
 
 const etapasOpcoes = computed(() =>
-  Object.values(etapasMap.value).sort((a, b) => a.descricao.localeCompare(b.descricao)),
+  (resultado.value?.etapasPrioritarias || [])
+    .map(etapa => ({ id: etapa.idEtapa, descricao: etapa.descricao }))
+    .sort((a, b) => a.descricao.localeCompare(b.descricao)),
 )
 
 const authHeaders = () => ({ Authorization: store.pegar_token })
@@ -588,7 +589,9 @@ async function analisar() {
       { headers: authHeaders() },
     )
     resultado.value = data
-    registrarEtapas(data.etapasPrioritarias || [])
+    if (!etapasOpcoes.value.some(etapa => etapa.id === form.etapaDestinoId)) {
+      form.etapaDestinoId = ''
+    }
     await nextTick()
     desenharGrafico()
   } catch (e) {
@@ -609,16 +612,6 @@ async function carregarHistorico() {
     // Histórico é secundário: a análise continua funcionando sem ele.
     historico.value = []
   }
-}
-
-function registrarEtapas(lista) {
-  const mapa = { ...etapasMap.value }
-  for (const etapa of lista) {
-    if (etapa?.idEtapa != null && !mapa[etapa.idEtapa]) {
-      mapa[etapa.idEtapa] = { id: etapa.idEtapa, descricao: etapa.descricao }
-    }
-  }
-  etapasMap.value = mapa
 }
 
 async function refazerCom(minutos) {
