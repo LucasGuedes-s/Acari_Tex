@@ -35,37 +35,37 @@
     <!-- Funcionalidades -->
     <div class="features" id="funcionalidades" data-reveal="fade">
       <h2>Funcionalidades que fazem diferença</h2>
-      <div class="features-grid">
-        <div class="feature-card" data-reveal>
-          <span class="icon">📊</span>
-          <h3>Relatórios em tempo real</h3>
-          <p>Acompanhe indicadores de produção e desempenho da equipe.</p>
+      <div
+        class="features-carousel"
+        ref="carousel"
+        @mouseenter="pauseAuto"
+        @mouseleave="resumeAuto"
+        @scroll="onScroll"
+      >
+        <div class="carousel-track">
+          <article
+            v-for="(f, i) in features"
+            :key="i"
+            class="feature-card"
+            data-reveal
+          >
+            <span class="icon">{{ f.icon }}</span>
+            <h3>{{ f.title }}</h3>
+            <p>{{ f.desc }}</p>
+            <div class="feature-more">{{ f.more }}</div>
+          </article>
         </div>
-        <div class="feature-card" data-reveal>
-          <span class="icon">⏱️</span>
-          <h3>Controle de etapas</h3>
-          <p>Registre e monitore cada fase da produção têxtil.</p>
-        </div>
-        <div class="feature-card" data-reveal>
-          <span class="icon">👥</span>
-          <h3>Gestão de equipes</h3>
-          <p>Organize os times e calcule tempos médios de execução.</p>
-        </div>
-        <div class="feature-card" data-reveal>
-          <span class="icon">🧾</span>
-          <h3>Relatórios avançados</h3>
-          <p>Dados completos para otimizar processos e reduzir custos.</p>
-        </div>
-        <div class="feature-card" data-reveal>
-          <span class="icon">🗂️</span>
-          <h3>Ordens de produção</h3>
-          <p>Cadastre a OP em três etapas, importe por planilha ou PDF e acompanhe o quadro por status.</p>
-        </div>
-        <div class="feature-card" data-reveal>
-          <span class="icon">📶</span>
-          <h3>Registro offline</h3>
-          <p>Anote a produção mesmo sem internet. Os dados são reenviados quando a conexão volta.</p>
-        </div>
+      </div>
+      <div class="carousel-dots">
+        <button
+          v-for="(f, i) in features"
+          :key="i"
+          type="button"
+          class="carousel-dot"
+          :class="{ active: i === activeIndex }"
+          :aria-label="`Ir para ${f.title}`"
+          @click="goTo(i)"
+        />
       </div>
     </div>
 
@@ -102,7 +102,7 @@
 
       <div class="plans-cta-wrap">
         <a class="plans-cta" :href="linkWhatsapp" target="_blank" rel="noopener">
-          Descubra o melhor plano para você
+          Descubra o melhor plano para você!
         </a>
       </div>
     </div>
@@ -213,7 +213,15 @@
 
           <!-- Modelo do carretel em pé (usado também deitado) -->
           <g id="spoolUnit">
-                        <ellipse cx="32" cy="76" rx="24" ry="7" fill="url(#spoolRim)" stroke="rgba(120,130,50,0.45)" stroke-width="0.5" />
+            <!-- base: parede lateral (espessura do aro) -->
+            <path
+              d="M 6.5 76 A 25.5 7.5 0 0 0 57.5 76 V 81.5 A 25.5 7.5 0 0 1 6.5 81.5 Z"
+              fill="url(#spoolRim)"
+              stroke="rgba(120,130,50,0.5)"
+              stroke-width="0.5"
+            />
+            <!-- base: face superior -->
+            <ellipse cx="32" cy="76" rx="25.5" ry="7.5" fill="url(#spoolRim)" stroke="rgba(120,130,50,0.45)" stroke-width="0.5" />
             <path
               d="M 12 12 V 76 A 20 7 0 0 0 52 76 V 12 Z"
               fill="url(#spoolThread)"
@@ -224,14 +232,14 @@
               <path v-for="wy in spoolWinds" :key="wy" :d="`M 12.2 ${wy} Q 32 ${wy + 5.5} 51.8 ${wy}`" />
             </g>
             <path d="M 12 12 V 76 A 20 7 0 0 0 52 76 V 12 Z" fill="url(#spoolShade)" />
-            <!-- aba da base, na frente do corpo -->
+            <!-- brilho na borda da base -->
             <path
-              d="M 8 76 A 24 7 0 0 0 56 76"
-              fill="url(#spoolRim)"
-              stroke="rgba(120,130,50,0.5)"
-              stroke-width="0.5"
+              d="M 6.5 76 A 25.5 7.5 0 0 0 57.5 76"
+              fill="none"
+              stroke="rgba(255,255,255,0.35)"
+              stroke-width="0.8"
             />
-            <ellipse cx="32" cy="12" rx="24" ry="7" fill="url(#spoolRim)" stroke="rgba(120,130,50,0.5)" stroke-width="0.5" />
+            <ellipse cx="32" cy="12" rx="25.5" ry="7.5" fill="url(#spoolRim)" stroke="rgba(120,130,50,0.5)" stroke-width="0.5" />
             <ellipse cx="32" cy="12" rx="19.5" ry="5" fill="#f8faf1" />
             <ellipse cx="32" cy="12" rx="15" ry="3.9" fill="#ffffff" stroke="rgba(186,194,176,0.9)" stroke-width="0.6" />
             <ellipse cx="32" cy="12" rx="6.5" ry="1.7" fill="none" stroke="#2b5aa6" stroke-width="0.9" opacity="0.8" />
@@ -299,27 +307,26 @@
         <g :transform="`translate(-2 ${threadHeight - 8})`">
           <!-- sombra do carretel de trás -->
           <g transform="translate(24 -6) rotate(-2 32 72) scale(0.88)">
-            <ellipse cx="30" cy="84" rx="25" ry="5.5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
+            <ellipse cx="30" cy="90" rx="27" ry="5.5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
           </g>
           <!-- carretel de trás -->
           <use href="#spoolUnit" transform="translate(24 -6) rotate(-2 32 72) scale(0.88)" />
                     <!-- sombra do carretel da frente -->
-          <ellipse cx="30" cy="84" rx="25" ry="5.5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
+          <ellipse cx="30" cy="88" rx="27" ry="5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
           <!-- carretel da frente, onde o fio termina -->
           <use href="#spoolUnit" />
-          <!-- fim do fio: uma volta no corpo do carretel -->
+          <!-- fim do fio: uma volta no corpo do carretel (emenda contínua com o fio principal) -->
           <path
-            d="M 33 5 C 33 12 30.5 20 24.5 26.5 C 20 31 15.5 33.4 11.6 34.6"
+            :d="spoolWrapPath"
             fill="none"
             stroke="rgba(30,40,26,0.18)"
             stroke-width="3.2"
             stroke-linecap="round"
             filter="url(#needleBlur)"
-            mask="url(#spoolSeamMask)"
           />
           <path
             class="thread-line thread-thin"
-            d="M 33 5 C 33 12 30.5 20 24.5 26.5 C 20 31 15.5 33.4 11.6 34.6"
+            :d="spoolWrapPath"
           />
                     <!-- sombra do carretel deitado (no chão, não na base) -->
           <ellipse cx="46" cy="106" rx="30" ry="4.5" fill="rgba(0,0,0,0.28)" filter="url(#needleBlur)" />
@@ -364,6 +371,17 @@ export default {
   },
   data() {
     return {
+      features: [
+        { icon: "📊", title: "Relatórios em tempo real", desc: "Acompanhe indicadores de produção e desempenho da equipe.", more: "Visualize gráficos e métricas atualizados em tempo real para tomar decisões rápidas." },
+        { icon: "⏱️", title: "Controle de etapas", desc: "Registre e monitore cada fase da produção têxtil.", more: "Acompanhe o andamento de cada etapa, do corte à expedição, em um só lugar." },
+        { icon: "👥", title: "Gestão de equipes", desc: "Organize os times e calcule tempos médios de execução.", more: "Distribua tarefas e meça a produtividade de cada colaborador." },
+        { icon: "🧾", title: "Relatórios avançados", desc: "Dados completos para otimizar processos e reduzir custos.", more: "Exporte relatórios detalhados e identifique gargalos de produção." },
+        { icon: "🗂️", title: "Ordens de produção", desc: "Cadastre a OP em três etapas, importe por planilha ou PDF e acompanhe o quadro por status.", more: "Centralize o cadastro e o acompanhamento de todas as ordens de produção." },
+        { icon: "📶", title: "Registro offline", desc: "Anote a produção mesmo sem internet. Os dados são reenviados quando a conexão volta.", more: "Trabalhe sem conexão e sincronize automaticamente ao reconectar." }
+      ],
+      activeIndex: 0,
+      autoTimer: null,
+      paused: false,
       planos: [
         { nome: "Essencial", preco: "Sob consulta" },
         { nome: "Profissional", preco: "Sob consulta" },
@@ -396,12 +414,14 @@ export default {
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => this.measureThread())
     }
+    this.$nextTick(() => this.startAuto())
   },
   beforeUnmount() {
     window.removeEventListener("resize", this.handleResize)
     window.removeEventListener("load", this.handleResize)
     if (this.resizeObserver) this.resizeObserver.disconnect()
     if (this.revealObserver) this.revealObserver.disconnect()
+    this.stopAuto()
   },
   computed: {
     linkWhatsapp() {
@@ -410,9 +430,9 @@ export default {
       )
       return `https://wa.me/5584994280599?text=${mensagem}`
     },
-    threadPath() {
+    threadInfo() {
       const H = this.threadHeight
-      if (!H || H < 460) return ""
+      if (!H || H < 460) return { d: "", endX: 0, endY: 0, tanX: 0, tanY: 1 }
 
       const startY = 78
       const endY = H + 2
@@ -453,7 +473,30 @@ export default {
         d += ` C ${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p2[0])} ${f(p2[1])}`
       }
 
-      return d
+      const last = pts[pts.length - 1]
+      const prev = pts[pts.length - 2]
+      return { d, endX: last[0], endY: last[1], tanX: last[0] - prev[0], tanY: last[1] - prev[1] }
+    },
+    threadPath() {
+      return this.threadInfo.d
+    },
+    spoolWrapPath() {
+      const info = this.threadInfo
+      if (!info.d) return ""
+      const H = this.threadHeight
+      // ponto de emenda no espaço do carretel: fim do fio principal convertido
+      const seamX = info.endX + 2
+      const seamY = info.endY - (H - 8)
+      const tanLen = Math.hypot(info.tanX, info.tanY) || 1
+      const ctrlLen = 7
+      const c1x = seamX + (info.tanX / tanLen) * ctrlLen
+      const c1y = seamY + (info.tanY / tanLen) * ctrlLen
+      const f = (n) => Number(n.toFixed(1))
+      return (
+        `M ${f(seamX)} ${f(seamY)} ` +
+        `C ${f(c1x)} ${f(c1y)} ${f(30.5)} ${f(25)} ${f(24.5)} ${f(31.5)} ` +
+        `C ${f(20)} ${f(36)} ${f(15.5)} ${f(38.4)} ${f(11.6)} ${f(39.6)}`
+      )
     }
   },
   methods: {
@@ -502,6 +545,61 @@ export default {
       if (top === this.threadTop && height === this.threadHeight) return
       this.threadTop = top
       this.threadHeight = height
+    },
+    startAuto() {
+      this.stopAuto()
+      this.autoTimer = setInterval(() => {
+        if (this.paused) return
+        this.activeIndex = (this.activeIndex + 1) % this.features.length
+        this.scrollToActive()
+      }, 3500)
+    },
+    stopAuto() {
+      if (this.autoTimer) {
+        clearInterval(this.autoTimer)
+        this.autoTimer = null
+      }
+    },
+    pauseAuto() {
+      this.paused = true
+    },
+    resumeAuto() {
+      this.paused = false
+    },
+    goTo(i) {
+      this.activeIndex = i
+      this.scrollToActive()
+    },
+    scrollToActive() {
+      const c = this.$refs.carousel
+      if (!c) return
+      const cards = c.querySelectorAll('.feature-card')
+      const card = cards[this.activeIndex]
+      if (!card) return
+      const cRect = c.getBoundingClientRect()
+      const cardRect = card.getBoundingClientRect()
+      const target = c.scrollLeft + (cardRect.left - cRect.left)
+      c.scrollTo({ left: target, behavior: 'smooth' })
+    },
+    onScroll() {
+      const c = this.$refs.carousel
+      if (!c) return
+      const cards = Array.from(c.querySelectorAll('.feature-card'))
+      if (!cards.length) return
+      let nearest = 0
+      let min = Infinity
+      cards.forEach((card, i) => {
+        // compare by card center relative to viewport
+        const cardRect = card.getBoundingClientRect()
+        const cRect = c.getBoundingClientRect()
+        const center = cardRect.left + cardRect.width / 2 - cRect.left
+        const dist = Math.abs(center - cRect.width / 2)
+        if (dist < min) {
+          min = dist
+          nearest = i
+        }
+      })
+      this.activeIndex = nearest
     },
     celula(valor) {
       if (valor === true) return "✓"
@@ -862,24 +960,110 @@ export default {
   margin-bottom: 40px;
 }
 
-.features-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 30px;
+.features-carousel {
   max-width: 1100px;
   margin: 0 auto;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-bottom: 8px;
 }
 
-@media (max-width: 900px) {
-  .features-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.features-carousel::-webkit-scrollbar {
+  display: none;
 }
 
-@media (max-width: 600px) {
-  .features-grid {
-    grid-template-columns: 1fr;
-  }
+.carousel-track {
+  display: flex;
+  gap: 24px;
+  padding: 4px 2px 12px;
+}
+
+.feature-card {
+  background: white;
+  color: #0d3927;
+  border-radius: 12px;
+  padding: 20px;
+  flex: 0 0 280px;
+  scroll-snap-align: start;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, flex-basis 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feature-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+  flex-basis: 320px;
+}
+
+.feature-more {
+  font-size: 0.9rem;
+  color: #2d4a3a;
+  line-height: 1.45;
+  padding-top: 6px;
+  border-top: 1px solid #e4ece6;
+  display: none;
+}
+
+.feature-card:hover .feature-more {
+  display: block;
+}
+
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.carousel-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  padding: 0;
+}
+
+.carousel-dot.active {
+  background: #fff;
+}
+
+.feature-toggle {
+  margin-top: auto;
+  align-self: flex-start;
+  background: var(--verde-claro);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.carousel-controls {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.carousel-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: #fff;
+  color: var(--verde-escuro);
+  font-size: 1.4rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .feature-card {
@@ -1099,6 +1283,14 @@ export default {
     margin-top: 24px;
     padding: 40px 18px;
     border-radius: 18px;
+  }
+
+  .feature-card {
+    flex: 0 0 85%;
+  }
+
+  .feature-more {
+    display: block;
   }
 
   .content {
