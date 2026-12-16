@@ -1,6 +1,8 @@
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 
+const duracaoSlotMinutos = (h) => (h === '16:54' ? 84 : 60)
+
 /**
  * Exporta a produção no formato de mapa horizontal:
  *
@@ -93,7 +95,7 @@ export async function exportarMapaProducaoExcel({
         if (!mapa[hora][func.email]) mapa[hora][func.email] = []
 
         // Eficiência por registro (mesma lógica da tela)
-        const tempoProduzido = reg.tempoProduzido || 60
+        const tempoProduzido = reg.tempoProduzido || duracaoSlotMinutos(hora)
         const producaoPonderada = reg.quantidade * sam
         const efic = calcularEficiencia({
           producaoPonderada,
@@ -204,7 +206,7 @@ export async function exportarMapaProducaoExcel({
 
         totalProduzidoPorFunc[func.email] += reg.quantidade
         producaoPonderadaPorFunc[func.email] += reg.quantidade * sam
-        tempoTrabalhadoPorFunc[func.email] += reg.tempoProduzido || 60
+        tempoTrabalhadoPorFunc[func.email] += reg.tempoProduzido || duracaoSlotMinutos(hora)
       }
     }
   }
