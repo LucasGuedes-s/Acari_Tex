@@ -27,7 +27,7 @@
  * Σ(produção ponderada) × 100 ÷ Σ(tempo trabalhado), agregada por totais.
  */
 
-const { PrismaClient } = require('@prisma/client')
+const { PrismaClient, Prisma } = require('@prisma/client')
 
 const {
   dateToSP,
@@ -637,6 +637,8 @@ function calcularEstadoAtual({ producoesBase = [], etapas = [], referenciasPorEt
     if (hora != null && hora >= noDia.ultimaHora) {
       noDia.ultimaHora = hora
       noDia.ultimaEtapaId = etapaId
+      noDia.ultimaOpId = prod.id_da_op
+      noDia.ultimaOpStatus = prod.producao_peca?.status
     }
     porProfissionalDia.set(email, noDia)
   }
@@ -700,14 +702,13 @@ function calcularEstadoAtual({ producoesBase = [], etapas = [], referenciasPorEt
 
 /**
  * Demanda pendente por etapa a partir das OPs em execução.
- * Pendente = Σ(quantidade_meta) − produção já apontada hoje naquela OP/etapa.
+ * Calcula o saldo de cada OP antes de somar, sem compensar excedentes entre OPs.
  */
 function calcularDemandaPorEtapa({ opsAtivas = [], producoesBase = [] } = {}) {
   const produzido = new Map()
   for (const prod of producoesBase) {
-    if (Number(prod.quantidade_pecas) <= 0) continue
     const chave = `${prod.id_da_op}|${prod.id_da_funcao}`
-    produzido.set(chave, (produzido.get(chave) || 0) + Number(prod.quantidade_pecas))
+    produzido.set(chave, (produzido.get(chave) || 0) + (Number(prod.quantidade_pecas) || 0))
   }
 
   const demanda = new Map()
@@ -718,7 +719,7 @@ function calcularDemandaPorEtapa({ opsAtivas = [], producoesBase = [] } = {}) {
       const meta = Number(pecaEtapa.quantidade_meta) || 0
       if (meta <= 0) continue
 
-      const jaFeito = produzido.get(`${op.id_da_op}|${etapaId}`) || 0
+      const jaFeito = Math.max(0, produzido.get(`${op.id_da_op}|${etapaId}`) || 0)
       const pendente = Math.max(0, meta - jaFeito)
 
       const atual = demanda.get(etapaId) || { meta: 0, produzido: 0, pendente: 0, ops: [] }
@@ -735,6 +736,36 @@ function calcularDemandaPorEtapa({ opsAtivas = [], producoesBase = [] } = {}) {
   }
 
   return demanda
+}
+
+function avaliarOrigem({ candidato, demanda, profissionais, deltaOrigemPp }) {
+  const { funcionario, etapaOrigem, ultimaOpId, ultimaOpStatus } = candidato
+  const finalizada = ['finalizado', 'concluida', 'concluída'].includes(ultimaOpStatus?.toLowerCase())
+  const fimOp = finalizada ? `A OP ${ultimaOpId} foi finalizada. ` : ''
+  if (demanda?.pendente === 0) {
+    const motivo = demanda.meta > 0
+      ? `A meta de ${etapaOrigem} foi atingida em todas as OPs em andamento que incluem essa etapa.`
+      : `Não há demanda pendente em ${etapaOrigem} nas OPs em andamento.`
+    return {
+      riscoGargalo: false,
+      alertaOrigem: null,
+      disponibilidadeOrigem: `${fimOp}${motivo} ${funcionario} pode estar disponível para realocação.`,
+    }
+  }
+
+  const unicaPessoa = profissionais <= 1
+  const riscoGargalo = unicaPessoa || deltaOrigemPp < -QUEDA_TOLERADA_ORIGEM_PP ||
+    (finalizada && demanda?.pendente > 0)
+  if (!riscoGargalo) return { riscoGargalo, alertaOrigem: null }
+
+  const saldo = demanda?.pendente
+  const pendencia = saldo > 0
+    ? `${etapaOrigem} ainda tem ${saldo} ${saldo === 1 ? 'peça pendente' : 'peças pendentes'} nas OPs em andamento. `
+    : `Não foi possível confirmar o saldo de ${etapaOrigem}. `
+  const impacto = unicaPessoa
+    ? `${funcionario} é a única pessoa identificada nessa etapa. Sua saída pode interromper a produção.`
+    : 'Avalie se a equipe restante consegue atender à demanda antes de confirmar.'
+  return { riscoGargalo, alertaOrigem: `${fimOp}${pendencia}${impacto}` }
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -1049,7 +1080,9 @@ function profissionalDaEtapa(estado, email) {
 function identificarProfissionaisElegiveis({
   estado,
   perfis,
+  experienciaAnterior,
   destinoId,
+  funcionariosRealocados = new Set(),
   duracaoDisponivelMin,
   jornadaMinutos = JORNADA_PADRAO_MIN,
   profissionaisCadastrados = [],
@@ -1057,6 +1090,12 @@ function identificarProfissionaisElegiveis({
 } = {}) {
   const elegiveis = []
   const descartados = []
+  const equipePorEtapa = new Map()
+  for (const [email, dados] of estado.profissionais) {
+    if (funcionariosRealocados.has(email)) continue
+    const id = dados.ultimaEtapaId ?? dados.etapas.at(-1)?.etapaId
+    equipePorEtapa.set(id, (equipePorEtapa.get(id) || 0) + 1)
+  }
 
   const nomes = new Map()
   for (const prof of profissionaisCadastrados) {
@@ -1072,6 +1111,15 @@ function identificarProfissionaisElegiveis({
     const cadastro = nomes.get(email) || {}
     const dadosDia = profissionalDaEtapa(estado, email)
     const nome = cadastro.nome || dadosDia?.nome || email
+
+    if (funcionariosRealocados.has(email)) {
+      descartados.push({
+        funcionarioEmail: email,
+        funcionario: nome,
+        motivo: 'realocação em andamento',
+      })
+      continue
+    }
 
     if (!dadosDia || dadosDia.etapas.length === 0) {
       descartados.push({
@@ -1097,13 +1145,23 @@ function identificarProfissionaisElegiveis({
 
     const perfilFunc = perfis.porFuncionario.get(email)
     const perfilOrigem = perfilFunc?.porEtapa.get(origemId) || null
-    const perfilDestino = perfilFunc?.porEtapa.get(destinoId) || null
+    const perfilDestino = perfilFunc?.porEtapa.get(destinoId) ??
+      experienciaAnterior?.porFuncionario.get(email)?.porEtapa.get(destinoId)
 
     if (!perfilOrigem) {
       descartados.push({
         funcionarioEmail: email,
         funcionario: nome,
         motivo: 'sem histórico suficiente na etapa de origem para estimar o impacto',
+      })
+      continue
+    }
+
+    if (!perfilDestino?.registros) {
+      descartados.push({
+        funcionarioEmail: email,
+        funcionario: nome,
+        motivo: 'sem produção válida registrada na etapa de destino',
       })
       continue
     }
@@ -1127,37 +1185,37 @@ function identificarProfissionaisElegiveis({
     const etapaOrigem = (estado.todasEtapas || []).find(e => e.idEtapa === origemId)
     const etapaDestino = (estado.todasEtapas || []).find(e => e.idEtapa === destinoId)
 
-    const semHistoricoDestino = !perfilDestino || perfilDestino.registros === 0
-    const confianca = semHistoricoDestino
-      ? 'baixa'
-      : menorConfianca(perfilOrigem.confianca, perfilDestino.confianca)
+    const confianca = menorConfianca(perfilOrigem.confianca, perfilDestino.confianca)
 
     elegiveis.push({
       funcionarioEmail: email,
       funcionario: nome,
       foto: cadastro.foto || null,
       etapaOrigemId: origemId,
+      ultimaOpId: dadosDia.ultimaOpId,
+      ultimaOpStatus: dadosDia.ultimaOpStatus,
+      profissionaisNaOrigem: equipePorEtapa.get(origemId),
       etapaOrigem: etapaOrigem?.descricao || 'Etapa de origem',
       etapaDestinoId: destinoId,
       etapaDestino: etapaDestino?.descricao || 'Etapa de destino',
       eficienciaOrigem: perfilOrigem.eficiencia,
-      eficienciaDestino: semHistoricoDestino ? null : perfilDestino.eficiencia,
+      eficienciaDestino: perfilDestino.eficiencia,
       registrosOrigem: perfilOrigem.registros,
-      registrosDestino: semHistoricoDestino ? 0 : perfilDestino.registros,
+      registrosDestino: perfilDestino.registros,
       diasOrigem: perfilOrigem.dias,
-      diasDestino: semHistoricoDestino ? 0 : perfilDestino.dias,
+      diasDestino: perfilDestino.dias,
       ritmoOrigem: perfilOrigem.ritmo,
-      ritmoDestino: semHistoricoDestino ? null : perfilDestino.ritmo,
+      ritmoDestino: perfilDestino.ritmo,
       tempoDisponivelMin: Math.round(tempoDisponivel),
       duracaoMinutos: Math.round(duracao),
       confianca,
-      semHistoricoDestino,
+      semHistoricoDestino: false,
     })
   }
 
   elegiveis.sort(
     (a, b) =>
-      (b.ritmoDestino ?? -1) - (a.ritmoDestino ?? -1) ||
+      b.ritmoDestino - a.ritmoDestino ||
       a.funcionario.localeCompare(b.funcionario),
   )
 
@@ -1191,21 +1249,18 @@ function simularRealocacao({
   estado,
   perfis,
   candidato,
+  demandaOrigem,
   duracaoMinutos,
   etapaPrioritariaId = null,
 } = {}) {
   const D = Math.max(0, Math.round(Number(duracaoMinutos) || 0))
-  if (D <= 0) return null
+  if (D <= 0 || !candidato?.registrosDestino || !Number.isFinite(candidato.ritmoDestino)) return null
 
   const origem = etapaDoEstado(estado, candidato.etapaOrigemId)
   const destino = etapaDoEstado(estado, candidato.etapaDestinoId)
 
   const ritmoOrigem = Number(candidato.ritmoOrigem) || 0
-  // Sem histórico no destino: assume o ritmo ATUAL da etapa (ganho neutro),
-  // nunca um ganho inventado.
-  const ritmoDestino = candidato.ritmoDestino != null
-    ? Number(candidato.ritmoDestino)
-    : Number(destino?.ritmo) || 0
+  const ritmoDestino = candidato.ritmoDestino
 
   const origemAntes = origem ? origem.eficienciaExata : 0
   const destinoAntes = destino ? destino.eficienciaExata : 0
@@ -1257,8 +1312,12 @@ function simularRealocacao({
     (origem?.capacidade || 0) + capacidadeOrigemDepois -
     (destino?.capacidade || 0) + capacidadeDestinoDepois
 
-  const soUmNaOrigem = (origem?.profissionais || 0) <= 1
-  const riscoGargalo = soUmNaOrigem || deltaOrigemPp < -QUEDA_TOLERADA_ORIGEM_PP
+  const avisoOrigem = avaliarOrigem({
+    candidato,
+    demanda: demandaOrigem,
+    profissionais: candidato.profissionaisNaOrigem ?? origem?.profissionais ?? 0,
+    deltaOrigemPp,
+  })
 
   const penalidadeOrigem = Math.max(0, -deltaOrigemPp - QUEDA_TOLERADA_ORIGEM_PP) * 0.5
   const score = deltaGeralPp - penalidadeOrigem
@@ -1294,10 +1353,7 @@ function simularRealocacao({
     deltaCapacidade: capacidadeDepois - capacidadeAntes,
     pecasAdicionaisDestino: Math.round(pecasAdicionais),
     pecasPerdidasOrigem: Math.round(pecasPerdidasOrigem()),
-    riscoGargalo,
-    alertaOrigem: riscoGargalo
-      ? 'A saída reduz de forma relevante a eficiência da etapa de origem (ou ela tem apenas 1 profissional).'
-      : null,
+    ...avisoOrigem,
     impactoEtapaPrioritaria:
       etapaPrioritariaId != null && String(etapaPrioritariaId) === String(candidato.etapaDestinoId)
         ? Math.round(deltaDestinoPp * 10) / 10
@@ -1341,7 +1397,7 @@ function compararCenarios(simulacao) {
 }
 
 function gerarRecomendacao({ simulacoes = [], etapaPrioritaria = null, janela = null } = {}) {
-  const validas = simulacoes.filter(s => s && s.deltaGeralPp > GANHO_MINIMO_PP)
+  const validas = simulacoes.filter(s => s && !s.semHistoricoDestino && s.deltaGeralPp > GANHO_MINIMO_PP)
 
   if (!validas.length) {
     return {
@@ -1364,17 +1420,10 @@ function gerarRecomendacao({ simulacoes = [], etapaPrioritaria = null, janela = 
     `para a etapa ${melhor.etapaDestino} durante ${melhor.duracaoLabel} (${melhor.duracaoMinutos} min).`,
   ]
 
-  if (melhor.eficienciaDestino != null) {
-    partes.push(
-      `O histórico indica eficiência de ${melhor.eficienciaDestino}% do profissional na etapa de destino ` +
-      `contra ${melhor.eficienciaOrigem}% na etapa de origem.`,
-    )
-  } else {
-    partes.push(
-      'Não há histórico suficiente do profissional na etapa de destino; a estimativa usa o ritmo atual ' +
-      'da etapa e a confiança é BAIXA — trate o número como estimativa, não como garantia.',
-    )
-  }
+  partes.push(
+    `O histórico indica eficiência de ${melhor.eficienciaDestino}% do profissional na etapa de destino ` +
+    `contra ${melhor.eficienciaOrigem}% na etapa de origem.`,
+  )
 
   partes.push(
     `A simulação estima ${melhor.deltaGeralPp >= 0 ? '+' : ''}${melhor.deltaGeralPp} p.p. na eficiência geral ` +
@@ -1454,6 +1503,10 @@ function resolverDiaBase({ producoesHistorico = [], hoje } = {}) {
  * @param {Object} parametros { modoTempo, minutos, etapaDestinoId, intervaloMinutos }
  */
 function analisarContexto(contexto, parametros = {}) {
+  return concluirAnalise(prepararAnalise(contexto, parametros), contexto.producoesAnteriores)
+}
+
+function prepararAnalise(contexto, parametros) {
   const {
     estabelecimento,
     etapas = [],
@@ -1628,22 +1681,42 @@ function analisarContexto(contexto, parametros = {}) {
   if (baseCalculo === 'sem_dados') {
     resultado.mensagem =
       'Não há registros de produção no período analisado. Sem histórico, não é possível estimar realocação.'
-    return resultado
+    return { resultado }
   }
 
   if (!prioridades.prioridade) {
     resultado.mensagem = prioridades.mensagem || MENSAGEM_SEM_DADOS_PRIORIDADE
-    return resultado
+    return { resultado }
   }
 
   const destinoId = etapaDestinoId != null
     ? etapaDestinoId
     : prioridades.prioridade.idEtapa
 
+  return {
+    resultado, contexto, estado, perfis, referenciasPorEtapa, destinoId, janela,
+    jornadaMinutos, profissionaisCadastrados, prioridades, opsAtivas, etapasEmAndamento,
+  }
+}
+
+function concluirAnalise(analise, producoesAnteriores = []) {
+  const {
+    resultado, contexto, estado, perfis, referenciasPorEtapa, destinoId, janela,
+    jornadaMinutos, profissionaisCadastrados, prioridades, opsAtivas, etapasEmAndamento,
+  } = analise
+  if (destinoId == null) return resultado
+
+  // Experiência antiga só complementa o perfil de destino, sem alterar os indicadores atuais.
+  const experienciaAnterior = calcularPerfisHistoricos({
+    producoes: removerProducoesDuplicadas(producoesAnteriores).producoes,
+    referenciasPorEtapa,
+  })
   const { elegiveis, descartados } = identificarProfissionaisElegiveis({
     estado,
     perfis,
+    experienciaAnterior,
     destinoId,
+    funcionariosRealocados: contexto.funcionariosRealocados,
     duracaoDisponivelMin: janela.duracaoDisponivelMin,
     jornadaMinutos,
     profissionaisCadastrados,
@@ -1663,16 +1736,25 @@ function analisarContexto(contexto, parametros = {}) {
   if (!elegiveis.length) {
     resultado.mensagem =
       'Nenhum profissional elegível para a etapa de destino com o período escolhido. ' +
-      'Isso pode ocorrer por falta de histórico na etapa, ausência de tempo disponível ' +
-      'ou porque todos já estão na etapa de destino.'
+      (descartados.some(p => p.motivo === 'realocação em andamento')
+        ? 'Profissionais com realocação em andamento ficam fora das sugestões até o término previsto.'
+        : 'Verifique o histórico na etapa de destino e o tempo disponível dos profissionais.')
     return resultado
   }
 
+  // A cobertura na origem depende do saldo total das OPs, inclusive de dias anteriores.
+  const saldosOrigem = calcularDemandaPorEtapa({
+    opsAtivas,
+    producoesBase: contexto.producaoAcumulada ?? contexto.producoesHistorico,
+  })
   const simulacoes = elegiveis
     .map(candidato => simularRealocacao({
       estado,
       perfis,
       candidato,
+      demandaOrigem: etapasEmAndamento.has(candidato.etapaOrigemId)
+        ? saldosOrigem.get(candidato.etapaOrigemId)
+        : { meta: 0, pendente: 0 },
       duracaoMinutos: Math.min(candidato.duracaoMinutos, janela.duracaoDisponivelMin),
       etapaPrioritariaId: prioridades.prioridade.idEtapa,
     }))
@@ -1713,6 +1795,19 @@ function analisarContexto(contexto, parametros = {}) {
 // CARREGAMENTO DE DADOS (Prisma, sem N+1)
 // ══════════════════════════════════════════════════════════════════════════════
 
+// Uma decisão reserva o profissional desde a confirmação até o fim previsto (exclusivo).
+async function realocacoesEmAndamento(db, cnpj, agora, email) {
+  return db.$queryRaw`
+    SELECT id, funcionarioEmail
+    FROM RealocacaoInteligente
+    WHERE estabelecimentoCnpj = ${cnpj}
+      AND status = 'confirmada'
+      AND criadoEm <= ${agora}
+      AND TIMESTAMPADD(MINUTE, duracaoMinutos, criadoEm) > ${agora}
+      ${email ? Prisma.sql`AND funcionarioEmail = ${email}` : Prisma.empty}
+  `
+}
+
 async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORICO_PADRAO } = {}) {
   if (!cnpj) {
     const err = new Error('Estabelecimento não identificado.')
@@ -1736,6 +1831,8 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     profissionaisCadastrados,
     etapas,
     opsAtivas,
+    emAndamento,
+    acumulados,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
       where: { cnpj },
@@ -1746,6 +1843,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
       where: { id_Estabelecimento: cnpj, data_inicio: { gte, lt } },
       include: {
         producao_funcionario: { select: { email: true, nome: true, foto: true } },
+        producao_peca: { select: { status: true } },
         producao_etapa: {
           select: { id_da_funcao: true, descricao: true, tempo_padrao: true },
         },
@@ -1798,6 +1896,15 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
         },
       },
     }),
+    realocacoesEmAndamento(prisma, cnpj, new Date()),
+    prisma.producao.groupBy({
+      by: ['id_da_op', 'id_da_funcao'],
+      where: {
+        id_Estabelecimento: cnpj,
+        producao_peca: { id_Estabelecimento: cnpj, status: STATUS_OP_EM_ANDAMENTO },
+      },
+      _sum: { quantidade_pecas: true },
+    }),
   ])
 
   if (!estabelecimento) {
@@ -1810,10 +1917,15 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     cnpj,
     estabelecimento,
     producoesHistorico: producoes,
+    inicioConsulta: gte,
+    producaoAcumulada: acumulados.map(({ id_da_op, id_da_funcao, _sum }) => ({
+      id_da_op, id_da_funcao, quantidade_pecas: _sum.quantidade_pecas,
+    })),
     referencias,
     profissionaisCadastrados,
     etapas,
     opsAtivas,
+    funcionariosRealocados: new Set(emAndamento.map(r => r.funcionarioEmail)),
     diasHistorico: dias,
     agora: new Date(),
   }
@@ -1827,7 +1939,26 @@ async function analisar(cnpj, parametros = {}) {
   const contexto = await carregarContextoInteligencia(cnpj, {
     diasHistorico: parametros.diasHistorico,
   })
-  return analisarContexto(contexto, parametros)
+  const analise = prepararAnalise(contexto, parametros)
+  const { destinoId, estado, perfis } = analise
+  if (destinoId == null) return analise.resultado
+
+  const semHistoricoRecente = [...estado.profissionais.keys()].filter(email =>
+    !contexto.funcionariosRealocados.has(email) &&
+    !perfis.porFuncionario.get(email)?.porEtapa.has(destinoId),
+  )
+  const anteriores = semHistoricoRecente.length ? await prisma.producao.findMany({
+    where: {
+      id_Estabelecimento: cnpj,
+      id_da_funcao: destinoId,
+      id_funcionario: { in: semHistoricoRecente },
+      data_inicio: { lt: contexto.inicioConsulta },
+      quantidade_pecas: { gt: 0 },
+    },
+    include: { producao_etapa: { select: { tempo_padrao: true } } },
+    orderBy: [{ data_inicio: 'asc' }, { horaNumero: 'asc' }],
+  }) : []
+  return concluirAnalise(analise, anteriores)
 }
 
 async function obterResumo(cnpj, parametros = {}) {
@@ -1890,7 +2021,7 @@ async function confirmarRealocacao(cnpj, usuarioEmail, dados = {}) {
   const etapaDestinoId = Number(dados.etapaDestinoId)
   const duracaoMinutos = Number(dados.duracaoMinutos)
 
-  if (!funcionarioEmail) {
+  if (typeof funcionarioEmail !== 'string' || !funcionarioEmail) {
     const err = new Error('funcionarioEmail é obrigatório.')
     err.statusCode = 400
     throw err
@@ -1900,47 +2031,52 @@ async function confirmarRealocacao(cnpj, usuarioEmail, dados = {}) {
     err.statusCode = 400
     throw err
   }
-  if (!Number.isFinite(duracaoMinutos) || duracaoMinutos <= 0) {
+  if (!Number.isInteger(duracaoMinutos) || duracaoMinutos <= 0) {
     const err = new Error('duracaoMinutos deve ser maior que zero.')
     err.statusCode = 400
     throw err
   }
 
   // Multi-tenancy: funcionário e etapas precisam ser do MESMO estabelecimento.
-  const [funcionario, etapas] = await Promise.all([
-    prisma.usuarios.findFirst({
-      where: { email: funcionarioEmail, estabelecimentoCnpj: cnpj },
-      select: { email: true, nome: true },
-    }),
-    prisma.etapa.findMany({
-      where: {
-        id_Estabelecimento: cnpj,
-        id_da_funcao: { in: [etapaOrigemId, etapaDestinoId] },
-      },
-      select: { id_da_funcao: true, descricao: true },
-    }),
-  ])
-
-  if (!funcionario) {
-    const err = new Error('Profissional não pertence a este estabelecimento.')
-    err.statusCode = 403
-    throw err
-  }
-  if (etapas.length !== 2) {
+  const etapas = await prisma.etapa.count({
+    where: {
+      id_Estabelecimento: cnpj,
+      id_da_funcao: { in: [etapaOrigemId, etapaDestinoId] },
+    },
+  })
+  if (etapas !== 2) {
     const err = new Error('As etapas informadas não pertencem a este estabelecimento.')
     err.statusCode = 403
     throw err
   }
 
-  const registro = await prisma.realocacaoInteligente.create({
-    data: {
+  const registro = await prisma.$transaction(async tx => {
+    // Serializa confirmações do mesmo profissional, inclusive em abas diferentes.
+    const [funcionario] = await tx.$queryRaw`
+      SELECT email, nome FROM Usuarios
+      WHERE estabelecimentoCnpj = ${cnpj} AND email = ${funcionarioEmail}
+      FOR UPDATE
+    `
+    if (!funcionario) {
+      throw Object.assign(new Error('Profissional não pertence a este estabelecimento.'), { statusCode: 403 })
+    }
+    const criadoEm = new Date()
+    const ativas = await realocacoesEmAndamento(tx, cnpj, criadoEm, funcionario.email)
+    if (ativas.length) {
+      throw Object.assign(new Error('Este profissional já possui uma realocação em andamento.'), {
+        statusCode: 409,
+      })
+    }
+
+    const data = {
+      criadoEm,
       estabelecimentoCnpj: cnpj,
       criadoPor: usuarioEmail || null,
-      funcionarioEmail,
+      funcionarioEmail: funcionario.email,
       funcionarioNome: funcionario.nome || null,
       etapaOrigemId,
       etapaDestinoId,
-      duracaoMinutos: Math.round(duracaoMinutos),
+      duracaoMinutos,
       modoTempo: dados.modoTempo || MODOS_TEMPO.PERSONALIZADO,
       confianca: dados.confianca || 'baixa',
       eficienciaGeralAntes: numeroOuNulo(dados.eficienciaGeralAntes),
@@ -1953,8 +2089,9 @@ async function confirmarRealocacao(cnpj, usuarioEmail, dados = {}) {
       capacidadeDepois: numeroInteiroOuNulo(dados.capacidadeDepois),
       justificativa: dados.justificativa || null,
       status: 'confirmada',
-      simuladoEm: dados.geradoEm ? new Date(dados.geradoEm) : new Date(),
-    },
+      simuladoEm: dados.geradoEm ? new Date(dados.geradoEm) : criadoEm,
+    }
+    return tx.realocacaoInteligente.create({ data })
   })
 
   return {
@@ -1983,11 +2120,26 @@ function numeroInteiroOuNulo(valor) {
 async function obterHistorico(cnpj, { limite = 20, diasHistorico = DIAS_HISTORICO_PADRAO } = {}) {
   const take = Math.min(100, Math.max(1, Number(limite) || 20))
 
-  const registros = await prisma.realocacaoInteligente.findMany({
-    where: { estabelecimentoCnpj: cnpj },
-    orderBy: { criadoEm: 'desc' },
-    take,
-  })
+  const agora = new Date()
+  const [recentes, ativas] = await Promise.all([
+    prisma.realocacaoInteligente.findMany({
+      where: { estabelecimentoCnpj: cnpj },
+      orderBy: [{ criadoEm: 'desc' }, { id: 'desc' }],
+      take,
+    }),
+    realocacoesEmAndamento(prisma, cnpj, agora),
+  ])
+  // Mantém visíveis as decisões ainda vigentes mesmo depois de outras confirmações.
+  const idsRecentes = new Set(recentes.map(r => r.id))
+  const extras = ativas.map(r => r.id).filter(id => !idsRecentes.has(id))
+  const registros = recentes
+  if (extras.length) {
+    const anteriores = await prisma.realocacaoInteligente.findMany({
+      where: { estabelecimentoCnpj: cnpj, id: { in: extras } },
+      orderBy: { criadoEm: 'desc' },
+    })
+    registros.push(...anteriores)
+  }
 
   if (!registros.length) return { registros: [], observacao: 'Nenhuma realocação confirmada.' }
 
@@ -1998,7 +2150,7 @@ async function obterHistorico(cnpj, { limite = 20, diasHistorico = DIAS_HISTORIC
   const dataInicio = diaAnterior(hoje, Math.max(1, Number(diasHistorico) || DIAS_HISTORICO_PADRAO) - 1)
   const { gte, lt } = rangeConsultaAmpliada(dataInicio, hoje)
 
-  const [producoes, referencias] = await Promise.all([
+  const [producoes, referencias, etapas] = await Promise.all([
     prisma.producao.findMany({
       where: {
         id_Estabelecimento: cnpj,
@@ -2023,8 +2175,16 @@ async function obterHistorico(cnpj, { limite = 20, diasHistorico = DIAS_HISTORIC
         opId: true,
       },
     }),
+    prisma.etapa.findMany({
+      where: {
+        id_Estabelecimento: cnpj,
+        id_da_funcao: { in: [...new Set(registros.flatMap(r => [r.etapaOrigemId, r.etapaDestinoId]))] },
+      },
+      select: { id_da_funcao: true, descricao: true },
+    }),
   ])
 
+  const nomesEtapas = new Map(etapas.map(e => [e.id_da_funcao, e.descricao]))
   const referenciasPorEtapa = agruparReferenciasPorEtapa(referencias)
 
   const avaliados = registros.map(registro => {
@@ -2065,6 +2225,9 @@ async function obterHistorico(cnpj, { limite = 20, diasHistorico = DIAS_HISTORIC
     return {
       id: registro.id,
       criadoEm: registro.criadoEm,
+      terminoPrevisto: new Date(registro.criadoEm.getTime() + registro.duracaoMinutos * 60000),
+      etapaOrigem: nomesEtapas.get(registro.etapaOrigemId),
+      etapaDestino: nomesEtapas.get(registro.etapaDestinoId),
       funcionario: registro.funcionarioNome || registro.funcionarioEmail,
       funcionarioEmail: registro.funcionarioEmail,
       etapaOrigemId: registro.etapaOrigemId,
@@ -2092,6 +2255,7 @@ async function obterHistorico(cnpj, { limite = 20, diasHistorico = DIAS_HISTORIC
 
   return {
     registros: avaliados,
+    agora,
     observacao:
       'Previsão é estimativa. A coluna realizada usa somente produção posterior à confirmação na etapa de destino.',
   }

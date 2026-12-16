@@ -86,7 +86,7 @@
               </option>
             </select>
 
-            <button type="button" class="btn-acao btn-analisar" :disabled="carregando" @click="analisar">
+            <button type="button" class="btn-acao btn-analisar" :disabled="carregando || confirmando" @click="analisar">
               <i class="bi bi-stars"></i>
               {{ carregando ? 'Analisando...' : 'Analisar realocação' }}
             </button>
@@ -227,13 +227,17 @@
 
             <p class="justificativa">{{ recomendacao.justificativa }}</p>
 
-            <div v-if="recomendacao.alertaOrigem" class="alerta">
+            <div v-if="recomendacao.disponibilidadeOrigem" class="alerta disponibilidade">
+              <i class="bi bi-info-circle"></i>
+              <span><strong>Possível disponibilidade.</strong> {{ recomendacao.disponibilidadeOrigem }}</span>
+            </div>
+            <div v-else-if="recomendacao.alertaOrigem" class="alerta">
               <i class="bi bi-exclamation-octagon"></i>
-              {{ recomendacao.alertaOrigem }}
+              <span><strong>Risco de gargalo.</strong> {{ recomendacao.alertaOrigem }}</span>
             </div>
 
             <div class="recomendacao-acoes">
-              <button type="button" class="btn-acao" :disabled="confirmando" @click="confirmar">
+              <button type="button" class="btn-acao" :disabled="confirmando || carregando" @click="confirmar">
                 <i class="bi bi-check2-circle"></i>
                 {{ confirmando ? 'Registrando...' : 'Confirmar realocação' }}
               </button>
@@ -242,7 +246,7 @@
                 {{ mostrarDetalhes ? 'Ocultar detalhes' : 'Ver detalhes' }}
               </button>
               <span v-for="min in [30, 60, 120]" :key="`quick-${min}`" class="acoes-rapidas">
-                <button type="button" class="btn-min" @click="refazerCom(min)">
+                <button type="button" class="btn-min" :disabled="confirmando || carregando" @click="refazerCom(min)">
                   {{ fmtDuracao(min) }}
                 </button>
               </span>
@@ -257,7 +261,7 @@
               <h3 class="titulo-secao"><i class="bi bi-clipboard-data"></i> Detalhes da simulação</h3>
               <ul class="lista-detalhes">
                 <li><span>Eficiência na etapa de origem (histórico)</span><strong>{{ fmtPct(recomendacao.eficienciaOrigem) }}</strong></li>
-                <li><span>Eficiência na etapa de destino (histórico)</span><strong>{{ recomendacao.eficienciaDestino == null ? 'Sem histórico' : fmtPct(recomendacao.eficienciaDestino) }}</strong></li>
+                <li><span>Eficiência na etapa de destino (histórico)</span><strong>{{ fmtPct(recomendacao.eficienciaDestino) }}</strong></li>
                 <li><span>Impacto na etapa de origem</span><strong>{{ fmtPp(recomendacao.deltaOrigemPp) }}</strong></li>
                 <li><span>Impacto na etapa de destino</span><strong>{{ fmtPp(recomendacao.deltaDestinoPp) }}</strong></li>
                 <li><span>Peças adicionais estimadas no destino</span><strong>+{{ recomendacao.pecasAdicionaisDestino }}</strong></li>
@@ -356,7 +360,7 @@
             <h2 class="titulo-secao"><i class="bi bi-people"></i> Profissionais elegíveis para {{ resultado.etapaPrioritaria?.descricao }}</h2>
 
             <div v-if="!resultado.profissionaisElegiveis.length" class="vazio">
-              Nenhum profissional elegível com o período escolhido.
+              Nenhum profissional elegível no período escolhido. É necessário ter produção registrada na etapa de destino.
             </div>
 
             <div v-else class="tabela-scroll">
@@ -377,7 +381,7 @@
                     <td>{{ prof.etapaOrigem }}</td>
                     <td class="num">{{ fmtPct(prof.eficienciaOrigem) }}</td>
                     <td class="num">
-                      {{ prof.semHistoricoDestino ? 'Sem histórico' : fmtPct(prof.eficienciaDestino) }}
+                      {{ fmtPct(prof.eficienciaDestino) }}
                     </td>
                     <td class="num">{{ fmtDuracao(prof.tempoDisponivelMin) }}</td>
                     <td>
@@ -424,16 +428,21 @@
           <section class="card-padrao">
             <h2 class="titulo-secao"><i class="bi bi-clock-history"></i> Últimas decisões registradas</h2>
 
-            <div v-if="!historico.length" class="vazio">Nenhuma realocação confirmada até agora.</div>
+            <div v-if="erroHistorico" class="vazio">Não foi possível atualizar as decisões.
+              <button type="button" class="btn-secundario" @click="carregarHistorico">Tentar novamente</button>
+            </div>
+            <div v-else-if="!historico.length" class="vazio">Nenhuma realocação confirmada até agora.</div>
 
             <div v-else class="tabela-scroll">
               <table class="tabela">
                 <thead>
                   <tr>
-                    <th>Quando</th>
+                    <th>Início</th>
                     <th>Profissional</th>
                     <th>Trajeto</th>
+                    <th>Situação</th>
                     <th class="num">Duração</th>
+                    <th>Término previsto</th>
                     <th class="num">Previsto (geral)</th>
                     <th class="num">Realizado (destino)</th>
                   </tr>
@@ -442,8 +451,14 @@
                   <tr v-for="item in historico" :key="item.id">
                     <td>{{ fmtData(item.criadoEm) }}</td>
                     <td>{{ item.funcionario }}</td>
-                    <td>{{ item.etapaOrigemId }} → {{ item.etapaDestinoId }}</td>
+                    <td>{{ item.etapaOrigem || item.etapaOrigemId }} → {{ item.etapaDestino || item.etapaDestinoId }}</td>
+                    <td>
+                      <span :class="['badge-confianca', { alta: emAndamento(item) }]">
+                        {{ emAndamento(item) ? 'Em andamento' : 'Período encerrado' }}
+                      </span>
+                    </td>
                     <td class="num">{{ fmtDuracao(item.duracaoMinutos) }}</td>
+                    <td>{{ fmtData(item.terminoPrevisto) }}</td>
                     <td class="num">
                       {{ item.previsao.eficienciaGeralAntes == null
                         ? '—'
@@ -502,6 +517,13 @@ const carregando = ref(false)
 const erro = ref('')
 const resultado = ref(null)
 const historico = ref([])
+const erroHistorico = ref(false)
+const agoraHistorico = ref(Date.now())
+let atualizarPeriodo
+
+function emAndamento(item) {
+  return item.status === 'confirmada' && agoraHistorico.value < Date.parse(item.terminoPrevisto)
+}
 const confirmando = ref(false)
 const mostrarDetalhes = ref(false)
 const graficoCanvas = ref(null)
@@ -574,6 +596,7 @@ function paramsAnalise() {
 }
 
 async function analisar() {
+  if (carregando.value) return
   erro.value = ''
 
   if (form.modoTempo === 'personalizado' && (!form.minutos || Number(form.minutos) <= 0)) {
@@ -582,6 +605,7 @@ async function analisar() {
   }
 
   carregando.value = true
+  const atualizarHistorico = carregarHistorico()
   try {
     const { data } = await api.post(
       '/inteligencia-produtiva/simular-realocacao',
@@ -592,11 +616,10 @@ async function analisar() {
     if (!etapasOpcoes.value.some(etapa => etapa.id === form.etapaDestinoId)) {
       form.etapaDestinoId = ''
     }
-    await nextTick()
-    desenharGrafico()
   } catch (e) {
     erro.value = e?.response?.data?.message || 'Não foi possível concluir a análise.'
   } finally {
+    await atualizarHistorico
     carregando.value = false
   }
 }
@@ -608,9 +631,18 @@ async function carregarHistorico() {
       params: { limite: 5 },
     })
     historico.value = data.registros || []
+    erroHistorico.value = false
+    clearInterval(atualizarPeriodo)
+    const diferenca = data.agora ? Date.parse(data.agora) - Date.now() : 0
+    agoraHistorico.value = Date.now() + diferenca
+    if (historico.value.some(emAndamento)) {
+      atualizarPeriodo = setInterval(() => {
+        agoraHistorico.value = Date.now() + diferenca
+        if (!historico.value.some(emAndamento)) clearInterval(atualizarPeriodo)
+      }, 1000)
+    }
   } catch (e) {
-    // Histórico é secundário: a análise continua funcionando sem ele.
-    historico.value = []
+    erroHistorico.value = true
   }
 }
 
@@ -621,7 +653,7 @@ async function refazerCom(minutos) {
 }
 
 async function confirmar() {
-  if (!recomendacao.value) return
+  if (!recomendacao.value || confirmando.value || carregando.value) return
 
   const r = recomendacao.value
   const confirmacao = await Swal.fire({
@@ -629,8 +661,8 @@ async function confirmar() {
     html:
       `<strong>${r.funcionario}</strong> de <strong>${r.etapaOrigem}</strong> ` +
       `para <strong>${r.etapaDestino}</strong> por <strong>${r.duracaoLabel}</strong>.<br><br>` +
-      '<small>Esta ação apenas registra a decisão. Nenhuma etapa do funcionário é alterada ' +
-      'e nenhuma produção é lançada automaticamente.</small>',
+      '<small>O período começa na confirmação. Durante esse tempo, o profissional ficará fora das novas recomendações. ' +
+      'A produção e a etapa cadastrada permanecem inalteradas.</small>',
     icon: 'question',
     showCancelButton: true,
     confirmButtonText: 'Confirmar',
@@ -638,7 +670,7 @@ async function confirmar() {
     confirmButtonColor: '#059669',
   })
 
-  if (!confirmacao.isConfirmed) return
+  if (!confirmacao.isConfirmed || confirmando.value || carregando.value || r !== recomendacao.value) return
 
   confirmando.value = true
   try {
@@ -668,34 +700,42 @@ async function confirmar() {
     Swal.fire({
       icon: 'success',
       title: 'Decisão registrada',
-      text: 'A realocação foi registrada. Nenhuma etapa foi alterada automaticamente.',
+      text: 'Acompanhe o período da realocação em Últimas decisões registradas.',
       confirmButtonColor: '#059669',
     })
-
-    await carregarHistorico()
   } catch (e) {
-    Swal.fire({
-      icon: 'error',
-      title: 'Não foi possível registrar',
-      text: e?.response?.data?.message || 'Tente novamente.',
-      confirmButtonColor: '#059669',
-    })
+    // O interceptor já avisa quando outra aba confirmou a realocação.
+    if (e.response?.status !== 409) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Não foi possível registrar',
+        text: e?.response?.data?.message || 'Tente novamente.',
+        confirmButtonColor: '#059669',
+      })
+      return
+    }
   } finally {
     confirmando.value = false
   }
+
+  resultado.value = null
+  mostrarDetalhes.value = false
+  await analisar()
 }
 
 /* ── Gráfico ── */
 
 function desenharGrafico() {
+  if (grafico) {
+    grafico.destroy()
+    grafico = null
+  }
   if (!graficoCanvas.value || !resultado.value?.comparativo) return
 
   const linhas = resultado.value.comparativo
   const labels = linhas.map(l => l.indicador)
   const atual = linhas.map(l => parseFloat(String(l.atual)) || 0)
   const simulado = linhas.map(l => parseFloat(String(l.simulado)) || 0)
-
-  if (grafico) grafico.destroy()
 
   grafico = new Chart(graficoCanvas.value.getContext('2d'), {
     type: 'bar',
@@ -779,6 +819,7 @@ function fmtDataCurta(iso) {
 function fmtData(valor) {
   if (!valor) return '—'
   return new Date(valor).toLocaleString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: '2-digit',
     hour: '2-digit',
@@ -786,12 +827,10 @@ function fmtData(valor) {
   })
 }
 
-onMounted(async () => {
-  await analisar()
-  await carregarHistorico()
-})
+onMounted(analisar)
 
 onBeforeUnmount(() => {
+  clearInterval(atualizarPeriodo)
   if (grafico) grafico.destroy()
 })
 </script>
@@ -1231,6 +1270,12 @@ onBeforeUnmount(() => {
   padding: 10px 12px;
   font-size: 0.86rem;
   margin-bottom: 14px;
+}
+
+.alerta.disponibilidade {
+  background: var(--verde-100);
+  border-color: #a7f3d0;
+  color: var(--verde-800);
 }
 
 .recomendacao-acoes {

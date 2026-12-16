@@ -181,6 +181,10 @@ function main() {
 
   const contexto = historicoCompleto()
   contexto.agora = AGORA_14H30
+  // Maria já trabalhou em Fechar Lateral em outra OP, antes do dia-base.
+  contexto.producoesHistorico.push(producao({
+    email: 'maria@x.com', etapa: 20, quantidade: 40, tempo: 20, dia: DIAS[0], hora: '10:00', op: 99,
+  }))
 
   {
     const [op] = contexto.opsAtivas
@@ -278,6 +282,64 @@ function main() {
       r.recomendacao?.etapaDestinoId,
       r.etapaPrioritaria?.idEtapa,
     )
+    igual('5: experiência de Maria em outra OP permite recomendação automática',
+      r.recomendacao?.funcionarioEmail, 'maria@x.com')
+  }
+
+  // Uma confirmação bloqueia o profissional em qualquer destino até o fim do período.
+  {
+    const funcionariosRealocados = new Set(['maria@x.com', 'joao@x.com'])
+    for (const etapaDestinoId of [null, 30]) {
+      const r = service.analisarContexto({ ...contexto, funcionariosRealocados }, { etapaDestinoId })
+      igual('5b: não repete recomendação em andamento', r.recomendacao, null)
+      igual('5b: realocados não aparecem nas alternativas', r.outrasOportunidades.length, 0)
+      verificar('5b: realocados não são elegíveis',
+        r.profissionaisElegiveis.every(p => !funcionariosRealocados.has(p.funcionarioEmail)))
+      verificar('5b: explica que há uma realocação em andamento', /em andamento/.test(r.mensagem))
+    }
+    const liberado = service.analisarContexto({ ...contexto, funcionariosRealocados: new Set() })
+    igual('5b: após o período, Maria pode voltar a ser recomendada', liberado.recomendacao?.funcionarioEmail, 'maria@x.com')
+  }
+
+  // Maria termina o dia em Revisão. João passou por lá, mas já mudou de etapa.
+  {
+    const [op] = contexto.opsAtivas
+    const destino = { ...op, etapas: op.etapas.filter(e => e.id_da_funcao !== 30) }
+    const origem = id => ({
+      id_da_op: id, status: 'em_progresso', etapas: [{ id_da_funcao: 30, quantidade_meta: 400 }],
+    })
+    const saldo = (id, quantidade) => ({ id_da_op: id, id_da_funcao: 30, quantidade_pecas: quantidade })
+    function recomendar(status, ordens, acumulados) {
+      const ctx = {
+        ...contexto,
+        opsAtivas: [destino, ...ordens],
+        producaoAcumulada: acumulados,
+        producoesHistorico: contexto.producoesHistorico.map(p => p.id_funcionario === 'maria@x.com' && p.id_da_funcao === 30
+          ? { ...p, id_da_op: 101, producao_peca: { status } }
+          : p),
+      }
+      return service.analisarContexto(ctx, { etapaDestinoId: 20 }).recomendacao
+    }
+
+    const finalizada = recomendar('finalizado', [], [])
+    igual('5c: OP finalizada sem saldo não gera risco', finalizada?.riscoGargalo, false)
+    verificar('5c: explica possível disponibilidade', /OP 101 foi finalizada/.test(finalizada?.disponibilidadeOrigem))
+    verificar('5c: justificativa não contradiz aviso', !/gargalo/i.test(finalizada?.justificativa))
+
+    const unica = recomendar('em_progresso', [origem(101)], [saldo(101, 350)])
+    verificar('5c: alerta para única pessoa na etapa', /única pessoa/.test(unica?.alertaOrigem))
+    verificar('5c: saldo acumulado da etapa', /50 peças pendentes/.test(unica?.alertaOrigem))
+
+    const outras = recomendar('finalizado', [origem(102), origem(103)], [saldo(102, 410), saldo(103, 390)])
+    verificar('5c: outra OP exige cobertura mesmo após encerramento da última', /finalizada.*10 peças pendentes/.test(outras?.alertaOrigem))
+    igual('5c: mantém risco na justificativa', outras?.riscoGargalo, true)
+
+    const concluida = recomendar('em_progresso', [origem(101)], [saldo(101, 400)])
+    igual('5c: meta atingida sem alerta de gargalo', concluida?.alertaOrigem, null)
+    verificar('5c: informa meta atingida', /meta.*atingida/.test(concluida?.disponibilidadeOrigem))
+
+    const estorno = recomendar('em_progresso', [origem(101)], [saldo(101, 400), saldo(101, -1)])
+    verificar('5c: estorno reabre saldo', /1 peça pendente/.test(estorno?.alertaOrigem))
   }
 
   console.log('\n=== 6–9: RESTRIÇÕES E HORÁRIOS ===')
@@ -307,13 +369,50 @@ function main() {
       modoTempo: 'restante',
       etapaDestinoId: 30,
     })
-    const ana = r.profissionaisElegiveis.find(p => p.funcionarioEmail === 'ana@x.com')
-    verificar('7: Ana é elegível para a Revisão', !!ana)
-    igual('7: Ana sinalizada sem histórico no destino', ana?.semHistoricoDestino, true)
-    igual('7: confiança de Ana = baixa', ana?.confianca, 'baixa')
+    const ana = r.profissionaisDescartados.find(p => p.funcionarioEmail === 'ana@x.com')
+    verificar('7: Ana descartada por falta de experiência em Revisão', /etapa de destino/.test(ana?.motivo))
+    igual('7: apenas João é elegível', r.profissionaisElegiveis.length, 1)
+    igual('7: seleção manual recomenda João', r.recomendacao?.funcionarioEmail, 'joao@x.com')
+    igual('7: ninguém sem histórico aparece nas alternativas', r.outrasOportunidades.length, 0)
     const joao = r.profissionaisElegiveis.find(p => p.funcionarioEmail === 'joao@x.com')
     igual('7: João tem histórico no destino', joao?.semHistoricoDestino, false)
     verificar('7: confiança do João não é baixa', joao?.confianca !== 'baixa')
+  }
+
+  {
+    const ctx = historicoCompleto()
+    ctx.agora = AGORA_14H30
+    ctx.producoesHistorico.push(producao({
+      email: 'maria@x.com', etapa: 20, quantidade: 0, tempo: 60, dia: DIAS[0], hora: '10:00',
+    }))
+    for (const etapaDestinoId of [null, 20]) {
+      const r = service.analisarContexto(ctx, { etapaDestinoId })
+      igual('7b: destino é Fechar Lateral', r.etapaPrioritaria?.idEtapa, 20)
+      igual('7b: apontamento zerado não comprova experiência', r.profissionaisElegiveis.length, 0)
+      igual('7b: sem experiência não há recomendação', r.recomendacao, null)
+      igual('7b: sem experiência não há alternativas', r.outrasOportunidades.length, 0)
+    }
+  }
+
+  {
+    const ctx = historicoCompleto()
+    ctx.agora = AGORA_14H30
+    const antigo = producao({
+      email: 'maria@x.com', etapa: 20, quantidade: 60, tempo: 60,
+      dia: '2026-09-22', hora: '10:00', op: 99,
+    })
+    ctx.producoesAnteriores = [antigo]
+    for (const etapaDestinoId of [null, 20]) {
+      const r = service.analisarContexto(ctx, { etapaDestinoId })
+      igual('7c: experiência de 60 dias permite recomendar Maria', r.recomendacao?.funcionarioEmail, 'maria@x.com')
+      igual('7c: usa o histórico individual', r.profissionaisElegiveis[0]?.registrosDestino, 1)
+      igual('7c: mantém eficiência atual', r.resumo.eficienciaGeralAtual,
+        service.analisarContexto(contexto, { etapaDestinoId }).resumo.eficienciaGeralAtual)
+    }
+    const recente = service.analisarContexto({ ...contexto, producoesAnteriores: [antigo] }, { etapaDestinoId: 20 })
+    igual('7c: histórico recente tem preferência', recente.profissionaisElegiveis[0]?.registrosDestino, 1)
+    ctx.producoesAnteriores = [{ ...antigo, quantidade_pecas: 0 }]
+    igual('7c: produção antiga zerada não habilita', service.analisarContexto(ctx, { etapaDestinoId: 20 }).recomendacao, null)
   }
 
   // ── 8. Horário de intervalo ──
@@ -638,6 +737,7 @@ function main() {
         eficienciaDestino: 20,
         ritmoOrigem: 1,
         ritmoDestino: 0.2,
+        registrosDestino: 1,
         semHistoricoDestino: false,
       },
       duracaoMinutos: 60,
@@ -701,6 +801,7 @@ function main() {
         eficienciaDestino: 50,
         ritmoOrigem: 0.5,
         ritmoDestino: 0.5,
+        registrosDestino: 1,
         semHistoricoDestino: false,
       },
       duracaoMinutos: 60,
