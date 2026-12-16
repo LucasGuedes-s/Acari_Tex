@@ -6,7 +6,7 @@
         <h3>Links Rápidos</h3>
         <ul>
           <li><a href="#inicio">Início</a></li>
-          <li><a href="#funcionalidades">Funcionalidades</a></li>
+          <li><a href="#funcionalidades">Recursos</a></li>
           <li><a href="#planos">Planos</a></li>
           <li><a href="#inteligencia">Inteligência Artificial</a></li>
           <li><a href="#faq">Perguntas frequentes</a></li>

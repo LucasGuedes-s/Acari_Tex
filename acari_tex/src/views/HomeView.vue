@@ -8,7 +8,7 @@
         </router-link>
         <nav class="header-nav" aria-label="Navegação da página">
           <a href="#inicio">Início</a>
-          <a href="#funcionalidades">Funcionalidades</a>
+          <a href="#funcionalidades">Recursos</a>
           <a href="#planos">Planos</a>
           <a href="#contato">Contato</a>
         </nav>
@@ -26,18 +26,20 @@
         </p>
       </div>
 
-      <!-- Notebook -->
-      <div class="laptop-wrap fade-in-right">
+      <!-- Tela do dashboard alinhada ao topo do texto, sem animação de entrada -->
+      <div class="dashboard-peek">
         <img
-          src="@/assets/notebook-linhatex.png"
-          alt="Notebook com o painel de acompanhamento de produção do LinhaTex"
-          class="laptop-mockup"
+          src="@/assets/dashboard-linhatex.png"
+          alt="Tela do dashboard do LinhaTex com indicadores de produção"
+          class="dashboard-shot"
         />
       </div>
+
     </div>
 
     <!-- Funcionalidades -->
     <div class="features" id="funcionalidades" data-reveal="fade">
+
       <div class="features-head">
         <span class="features-brand">LinhaTex</span>
         <h2>
@@ -116,6 +118,94 @@
         </article>
       </div>
     </div>
+
+    <!-- Comparativo: sem LinhaTex x com LinhaTex -->
+    <section class="compare" id="comparativo" data-reveal="fade" aria-labelledby="compare-title">
+      <div class="compare-grid">
+        <!-- Sem LinhaTex -->
+        <div class="compare-side compare-before">
+          <span class="compare-tag"><i class="bi bi-x-lg" aria-hidden="true"></i> Sem LinhaTex</span>
+          <div class="paper-stack" aria-hidden="true">
+            <div class="paper paper-a">
+              <span class="paper-line" style="width: 62%"></span>
+              <span class="paper-line" style="width: 84%"></span>
+              <span class="paper-line" style="width: 48%"></span>
+              <span class="paper-line" style="width: 72%"></span>
+              <span class="paper-line" style="width: 36%"></span>
+            </div>
+            <div class="paper paper-b">
+              <span class="paper-line" style="width: 54%"></span>
+              <span class="paper-line" style="width: 76%"></span>
+              <span class="paper-line" style="width: 88%"></span>
+              <span class="paper-line" style="width: 40%"></span>
+              <span class="paper-line" style="width: 60%"></span>
+            </div>
+            <div class="paper paper-c">
+              <span class="paper-line" style="width: 70%"></span>
+              <span class="paper-line" style="width: 44%"></span>
+              <span class="paper-line" style="width: 80%"></span>
+              <span class="paper-line" style="width: 58%"></span>
+              <span class="paper-line" style="width: 32%"></span>
+            </div>
+          </div>
+          <p class="compare-text">
+            Planilhas espalhadas, anotações no papel e números que nunca fecham.
+          </p>
+        </div>
+
+        <div class="compare-divider" aria-hidden="true">
+          <i class="bi bi-arrow-right"></i>
+        </div>
+
+        <!-- Com LinhaTex -->
+        <div class="compare-side compare-after">
+          <span class="compare-tag"><i class="bi bi-check2" aria-hidden="true"></i> Com LinhaTex</span>
+          <div class="dash-stack" aria-hidden="true">
+            <div class="mini-dash mini-bars">
+              <span class="mini-dash-title">Produção por etapa</span>
+              <div class="bars">
+                <span style="--h: 58%"></span>
+                <span style="--h: 82%"></span>
+                <span style="--h: 46%"></span>
+                <span style="--h: 94%"></span>
+                <span style="--h: 68%"></span>
+                <span style="--h: 76%"></span>
+              </div>
+            </div>
+            <div class="mini-dash mini-line">
+              <span class="mini-dash-title">Eficiência</span>
+              <svg viewBox="0 0 180 64" preserveAspectRatio="none">
+                <polyline
+                  class="line-path"
+                  points="2,54 30,42 58,48 88,26 118,32 148,12 178,18"
+                />
+              </svg>
+            </div>
+            <div class="mini-dash mini-kpi">
+              <span class="mini-dash-title">Eficiência geral</span>
+              <strong>64,77%</strong>
+              <svg class="donut" viewBox="0 0 42 42">
+                <circle class="donut-bg" cx="21" cy="21" r="16" />
+                <circle class="donut-fg" cx="21" cy="21" r="16" />
+              </svg>
+            </div>
+            <div class="mini-dash mini-sheet">
+              <span class="mini-dash-title">Apontamentos</span>
+              <span class="sheet-row"><i style="--w: 78%"></i></span>
+              <span class="sheet-row"><i style="--w: 54%"></i></span>
+              <span class="sheet-row"><i style="--w: 90%"></i></span>
+            </div>
+          </div>
+          <p class="compare-text">
+            Indicadores em tempo real, gráficos e relatórios prontos para decidir.
+          </p>
+        </div>
+      </div>
+
+      <p class="compare-foot" id="compare-title">
+        O <span class="hl">futuro</span> da sua fábrica têxtil está aqui.
+      </p>
+    </section>
 
     <!-- Planos -->
     <div class="plans" id="planos" data-reveal>
@@ -1168,17 +1258,19 @@ export default {
 .site-header {
   position: relative;
   background: #0e3b2a;
-  padding: 16px 24px 0;
+  padding: 16px 0 0;
 }
 
 .header-inner {
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
+  padding: 0 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  box-sizing: border-box;
 }
 
 .header-nav {
@@ -1257,6 +1349,7 @@ export default {
   .header-inner {
     flex-wrap: nowrap;
     gap: 8px;
+    padding: 0 16px;
   }
 
   .header-nav {
@@ -1282,17 +1375,17 @@ export default {
 
 .landing-inner {
   position: relative;
-  width: calc(100% - 48px);
-  max-width: 1240px;
-  min-height: calc(100vh - 140px);
+  width: 100%;
+  max-width: 1400px;
+  min-height: calc(100vh - 330px);
   box-sizing: border-box;
-  margin: 12px auto 0;
+  margin: 128px auto 0;
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 40px;
-  padding: 20px 36px;
+  justify-content: flex-start;
+  gap: 32px;
+  padding: 20px 56px 0;
   flex-wrap: wrap;
   border-radius: 24px;
   z-index: 2;
@@ -1301,9 +1394,9 @@ export default {
 /* Texto */
 .content {
   position: relative;
-  top: -36px;
-  max-width: 540px;
-  flex-shrink: 0;
+  top: -64px;
+  max-width: 620px;
+  flex: 0 1 620px;
   text-align: left;
 }
 
@@ -1322,19 +1415,56 @@ export default {
   margin-bottom: 15px;
 }
 
-/* Notebook */
-.laptop-wrap {
-  position: relative;
-  width: 620px;
-  max-width: 100%;
-  flex: 0 1 620px;
+/* Tela do dashboard saindo de cima do bloco de funcionalidades */
+.dashboard-peek {
+  position: absolute;
+  top: calc(50% - 166px);
+  right: 56px;
+  width: min(620px, 50%);
+  padding: 11px 11px 0;
+  background: #0b0b0b;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.4);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 1;
+  overflow: hidden;
 }
 
-.laptop-mockup {
+.dashboard-peek::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #2f2f2f;
+  transform: translateX(-50%);
+}
+
+.dashboard-peek::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 25px;
+  pointer-events: none;
+  /* esmaece para a cor do fundo da página */
+  background: linear-gradient(to bottom, rgba(14, 59, 42, 0), #0e3b2a 92%);
+  /* blur que cresce em direção à borda de baixo */
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 65%);
+  mask-image: linear-gradient(to bottom, transparent, #000 65%);
+}
+
+.dashboard-shot {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.35));
+  border-radius: 7px 7px 0 0;
 }
 
 /* Animações */
@@ -1372,15 +1502,18 @@ export default {
 
 /* Funcionalidades */
 .features {
+  position: relative;
   width: calc(100% - 48px);
   max-width: 1240px;
-  margin: 32px auto 0;
-  padding: 48px 0 0;
+  margin: 0 auto;
+  padding: 24px 0 0;
   color: #fff;
   text-align: left;
 }
 
 .features-head {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: 110px 1fr;
   gap: 24px;
@@ -1406,10 +1539,10 @@ export default {
 }
 
 .features-head h2 {
-  max-width: 820px;
+  max-width: 900px;
   margin: 0;
   font-size: clamp(1.6rem, 2.6vw, 2.35rem);
-  line-height: 1.2;
+  line-height: 1.4;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -1424,6 +1557,8 @@ export default {
 }
 
 .bento-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-areas:
@@ -2180,6 +2315,471 @@ export default {
   }
 }
 
+/* Comparativo: sem LinhaTex x com LinhaTex */
+.compare {
+  width: calc(100% - 48px);
+  max-width: 1240px;
+  margin: 40px auto 0;
+  padding: 44px 40px 48px;
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: #f2f5f3;
+  color: #0d3927;
+  box-shadow: 0 18px 40px rgba(13, 57, 39, 0.14);
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 44px 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.compare-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  border-radius: 20px;
+  box-sizing: border-box;
+}
+
+.compare-before {
+  background: #e7ebe6;
+  border: 1px dashed #b9c4bb;
+}
+
+.compare-after {
+  background: #0d3927;
+  color: #f7faf4;
+}
+
+.compare-divider {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #0d3927;
+  color: #d9f58a;
+  font-size: 1.2rem;
+  box-shadow: 0 8px 18px rgba(13, 57, 39, 0.25);
+}
+
+.compare-tag {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.compare-before .compare-tag {
+  background: #fff;
+  color: #66736a;
+  border: 1px solid #cfd8d1;
+}
+
+.compare-after .compare-tag {
+  background: #d9f58a;
+  color: #0d3927;
+}
+
+.compare-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #4a554d;
+}
+
+.compare-after .compare-text {
+  color: #cfe2d5;
+}
+
+/* Páginas quadriculadas */
+.paper-stack {
+  position: relative;
+  flex: 1;
+  min-height: 250px;
+  perspective: 1100px;
+}
+
+.paper {
+  position: absolute;
+  inset: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 20px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid #d8d5c4;
+  background-color: #fbfaf4;
+  background-image:
+    linear-gradient(rgba(20, 90, 50, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 90, 50, 0.13) 1px, transparent 1px);
+  background-size: 18px 18px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+  transform-origin: left center;
+  backface-visibility: hidden;
+  animation: paperFlip 10s ease-in-out infinite;
+}
+
+.paper-a {
+  transform: rotate(-5deg) translate(4px, 6px);
+  z-index: 1;
+}
+
+.paper-b {
+  transform: rotate(3deg) translate(-4px, -2px);
+  z-index: 2;
+  animation-delay: 0.6s;
+}
+
+.paper-c {
+  transform: rotate(-1deg) translate(0, 2px);
+  z-index: 3;
+  animation-delay: 1.2s;
+}
+
+.paper-line {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #8b948b 0 14px, transparent 14px 20px);
+  opacity: 0.65;
+}
+
+@keyframes paperFlip {
+  0%,
+  10% {
+    transform: rotateY(0deg) translateX(0);
+    opacity: 1;
+  }
+
+  22%,
+  80% {
+    transform: rotateY(-150deg) translateX(-16%);
+    opacity: 0;
+  }
+
+  92%,
+  100% {
+    transform: rotateY(0deg) translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Mini gráficos do dashboard */
+.dash-stack {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 12px;
+  perspective: 900px;
+}
+
+.mini-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
+  transform-origin: center;
+  animation: tileFlip 10s ease-in-out infinite;
+}
+
+.mini-bars {
+  animation-delay: 0.8s;
+}
+
+.mini-line {
+  animation-delay: 1.05s;
+}
+
+.mini-kpi {
+  position: relative;
+  animation-delay: 1.3s;
+}
+
+.mini-sheet {
+  animation-delay: 1.55s;
+}
+
+.mini-dash-title {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9fc4aa;
+}
+
+@keyframes tileFlip {
+  0%,
+  10% {
+    opacity: 0;
+    transform: rotateY(90deg) scale(0.9);
+  }
+
+  24%,
+  84% {
+    opacity: 1;
+    transform: rotateY(0deg) scale(1);
+  }
+
+  94%,
+  100% {
+    opacity: 0;
+    transform: rotateY(-90deg) scale(0.9);
+  }
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 64px;
+}
+
+.bars span {
+  flex: 1;
+  height: var(--h);
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #d9f58a, #5fbf7e);
+  transform-origin: bottom;
+  animation: barGrow 10s ease-in-out infinite;
+}
+
+.bars span:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.bars span:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.bars span:nth-child(4) {
+  animation-delay: 0.36s;
+}
+
+.bars span:nth-child(5) {
+  animation-delay: 0.48s;
+}
+
+.bars span:nth-child(6) {
+  animation-delay: 0.6s;
+}
+
+@keyframes barGrow {
+  0%,
+  16% {
+    transform: scaleY(0);
+  }
+
+  32%,
+  86% {
+    transform: scaleY(1);
+  }
+
+  98%,
+  100% {
+    transform: scaleY(0);
+  }
+}
+
+.mini-line svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+
+.line-path {
+  fill: none;
+  stroke: #d9f58a;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 260;
+  animation: lineDraw 10s ease-in-out infinite;
+}
+
+@keyframes lineDraw {
+  0%,
+  20% {
+    stroke-dashoffset: 260;
+  }
+
+  44%,
+  86% {
+    stroke-dashoffset: 0;
+  }
+
+  98%,
+  100% {
+    stroke-dashoffset: 260;
+  }
+}
+
+.mini-kpi strong {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #d9f58a;
+}
+
+.donut {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 46px;
+  height: 46px;
+  transform: rotate(-90deg);
+}
+
+.donut-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.15);
+  stroke-width: 4;
+}
+
+.donut-fg {
+  fill: none;
+  stroke: #d9f58a;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 100.5;
+  stroke-dashoffset: 35.4;
+  animation: donutFill 10s ease-in-out infinite;
+}
+
+@keyframes donutFill {
+  0%,
+  20% {
+    stroke-dashoffset: 100.5;
+  }
+
+  42%,
+  86% {
+    stroke-dashoffset: 35.4;
+  }
+
+  98%,
+  100% {
+    stroke-dashoffset: 100.5;
+  }
+}
+
+.sheet-row {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.sheet-row i {
+  display: block;
+  height: 100%;
+  width: var(--w);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5fbf7e, #d9f58a);
+  animation: sheetFill 10s ease-in-out infinite;
+}
+
+@keyframes sheetFill {
+  0%,
+  24% {
+    width: 0;
+  }
+
+  40%,
+  86% {
+    width: var(--w);
+  }
+
+  98%,
+  100% {
+    width: 0;
+  }
+}
+
+.compare-foot {
+  margin: 34px 0 0;
+  text-align: center;
+  font-size: clamp(1.5rem, 3vw, 2.3rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #0d3927;
+}
+
+@media (max-width: 900px) {
+  .compare {
+    margin-top: 32px;
+    padding: 28px 20px 34px;
+    border-radius: 18px;
+  }
+
+  .compare-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .compare-divider {
+    margin: 0 auto;
+    transform: rotate(90deg);
+  }
+
+  .compare-side {
+    padding: 20px;
+  }
+
+  .paper-stack {
+    min-height: 220px;
+  }
+
+  .compare-foot {
+    margin-top: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper,
+  .mini-dash,
+  .bars span,
+  .line-path,
+  .donut-fg,
+  .sheet-row i,
+  .compare-side {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .compare-divider {
+    display: none;
+  }
+
+  .line-path {
+    stroke-dashoffset: 0;
+  }
+
+  .sheet-row i {
+    width: var(--w);
+  }
+}
+
 /* Blocos que aparecem conforme a rolagem */
 .reveal-root [data-reveal] {
   opacity: 0;
@@ -2206,19 +2806,19 @@ export default {
 
 @media (max-width: 768px) {
   .landing-inner {
-    width: calc(100% - 32px);
-    min-height: calc(100vh - 120px);
+    width: 100%;
+    min-height: 0;
     flex-direction: column;
     margin-top: 20px;
-    padding: 28px 18px;
+    padding: 28px 32px;
     border-radius: 18px;
     text-align: center;
     gap: 20px;
   }
 
   .features {
-    margin-top: 24px;
-    padding: 36px 0 0;
+    margin-top: 0;
+    padding: 20px 0 0;
   }
 
   .content {
@@ -2233,12 +2833,18 @@ export default {
   .lead {
     font-size: 1.15rem;
   }
+}
 
-  .laptop-wrap {
+@media (max-width: 1023px) {
+  .dashboard-peek {
+    position: relative;
     width: 100%;
-    max-width: 390px;
-    flex: 0 1 auto;
-    margin: 0 auto;
+    max-width: 560px;
+    margin: 0 0 24px auto;
+  }
+
+  .features-head h2 {
+    max-width: 820px;
   }
 }
 </style>
