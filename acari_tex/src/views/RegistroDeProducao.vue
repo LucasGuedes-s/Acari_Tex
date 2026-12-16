@@ -369,9 +369,9 @@
 
                             <div class="hora-meta">
                                 <!-- Minutos -->
-                                <label class="tempo-wrap" title="Minutos desta etapa nesta hora (a soma das etapas não pode passar de 60)">
+                                <label class="tempo-wrap" :title="`Minutos desta etapa nesta hora (a soma das etapas não pode passar de ${duracaoSlotMinutos(hora)})`">
                                   <input v-model.number="linha.registros[hora].tempoProduzido" type="number" min="1"
-                                    max="60" class="min-input" @input="onDigitarMinutos(funcionario, linha, hora)" />
+                                    :max="duracaoSlotMinutos(hora)" class="min-input" @input="onDigitarMinutos(funcionario, linha, hora)" />
                                   <span class="min-label">min</span>
                                 </label>
                                
@@ -662,16 +662,21 @@ import { exportarMapaProducaoExcel } from '@/utils/functions/ExportarExcelMapaPr
 import { useMonitorProdutividade } from '@/composables/useMonitorProdutividade'
 import { calcularEficiencia, calcularCapacidade, resolverSam } from '@/utils/calculosProducao'
 import { escolherReferenciaPorData, tempoDaReferencia } from '@/utils/tempoReferencia'
-const MINUTOS_MAX_HORA = 60
 //const socket = io('https://acari-tex.onrender.com', { transports: ['websocket'] })
 const socket = io('https://linhatex.cloud', { transports: ['websocket'] })
 
 const LOCAL_STORAGE_KEY = 'apontamento-horarios-turno'
 const LS_HORAS_OCULTAS = 'apontamento-horas-ocultas'
 
+const HORARIOS_TARDE_NOVOS = ['13:30', '14:30', '15:30', '16:54']
+
 const CONFIG_PADRAO = {
   manha: { inicio: '08:00', fim: '11:30' },
-  tarde: { inicio: '13:30', fim: '17:00' },
+  tarde: { inicio: '13:30', fim: '16:54' },
+}
+
+function duracaoSlotMinutos(hora) {
+  return hora === '16:54' ? 84 : 60
 }
 
 // Limiar usado pelo monitor de produtividade (alertas). NÃO é usado para as
@@ -1109,7 +1114,7 @@ export default {
 
           for (const [hora, reg] of Object.entries(linha.registros || {})) {
             const qtd = Number(reg?.quantidade || 0)
-            const min = Number(reg?.tempoProduzido || 60)
+            const min = Number(reg?.tempoProduzido || this.duracaoSlotMinutos(hora))
             const cap = samUtilizado
               ? calcularCapacidade({ funcionarios: 1, tempoTrabalhado: min, sam: samUtilizado })
               : 0
@@ -1199,7 +1204,7 @@ export default {
               const qtd = Number(reg?.quantidade || 0)
               if (!qtd || this.horaBloqueadaPorAusencia(f, hora)) continue
 
-              const min = Number(reg?.tempoProduzido || 60)
+              const min = Number(reg?.tempoProduzido || this.duracaoSlotMinutos(hora))
               total += qtd
               minutos += min
               pondUtilizado += qtd * samUtilizado
@@ -1234,7 +1239,7 @@ export default {
               const qtd = Number(reg?.quantidade || 0)
               if (!qtd || this.horaBloqueadaPorAusencia(f, hora)) continue
 
-              const min = Number(reg?.tempoProduzido || 60)
+              const min = Number(reg?.tempoProduzido || this.duracaoSlotMinutos(hora))
               total += qtd
               minutos += min
               pondUtilizado += qtd * samUtilizado
@@ -1519,7 +1524,7 @@ export default {
 
         if (quantidade > 0) {
           producaoPonderada += quantidade * sam
-          tempoTrabalhado += Number(reg.tempoProduzido || 60)
+          tempoTrabalhado += Number(reg.tempoProduzido || this.duracaoSlotMinutos(hora))
         }
       }
 
@@ -1853,6 +1858,10 @@ export default {
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
     },
 
+    duracaoSlotMinutos(hora) {
+      return duracaoSlotMinutos(hora)
+    },
+
     gerarOpcoesHorario(horaInicial, horaFinal) {
       const opcoes = []
       for (let h = horaInicial; h <= horaFinal; h++) {
@@ -1865,10 +1874,18 @@ export default {
     opcoesHoraFimDe(turno) {
       const cfg = this.configHorarios[turno]
       const inicioMin = this.horaParaMinutos(cfg.inicio)
-      return this.gerarOpcoesHorario(6, 23).filter(h => this.horaParaMinutos(h) > inicioMin)
+      const opcoes = this.gerarOpcoesHorario(6, 23)
+      if (!opcoes.includes('16:54')) opcoes.push('16:54')
+      return opcoes
+        .filter(h => this.horaParaMinutos(h) > inicioMin)
+        .sort((a, b) => this.horaParaMinutos(a) - this.horaParaMinutos(b))
     },
 
     gerarSequenciaHoras(inicio, fim) {
+      if (inicio === '13:30' && fim === '16:54') {
+        return [...HORARIOS_TARDE_NOVOS]
+      }
+
       const inicioMin = this.horaParaMinutos(inicio)
       const fimMin = this.horaParaMinutos(fim)
 
@@ -1894,7 +1911,7 @@ export default {
         if (!salvo) return JSON.parse(JSON.stringify(CONFIG_PADRAO))
 
         const parsed = JSON.parse(salvo)
-        return {
+        const config = {
           manha: {
             inicio: parsed?.manha?.inicio || CONFIG_PADRAO.manha.inicio,
             fim: parsed?.manha?.fim || CONFIG_PADRAO.manha.fim,
@@ -1904,6 +1921,12 @@ export default {
             fim: parsed?.tarde?.fim || CONFIG_PADRAO.tarde.fim,
           },
         }
+        // Migra o horário salvo antigo (13:30–17:00) para a nova jornada (13:30–16:54).
+        if (config.tarde.inicio === '13:30' && config.tarde.fim === '17:00') {
+          config.tarde.fim = CONFIG_PADRAO.tarde.fim
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(config))
+        }
+        return config
       } catch (err) {
         console.warn('Erro ao carregar horários salvos, usando padrão.', err)
         return JSON.parse(JSON.stringify(CONFIG_PADRAO))
@@ -1937,7 +1960,7 @@ export default {
             if (!linha.registros[hora]) {
               linha.registros[hora] = {
                 quantidade: null,
-                tempoProduzido: 60,
+                tempoProduzido: this.duracaoSlotMinutos(hora),
               }
             }
           }
@@ -2185,7 +2208,7 @@ export default {
       for (const hora of horas) {
         registros[hora] = {
           quantidade: null,
-          tempoProduzido: 60,
+          tempoProduzido: this.duracaoSlotMinutos(hora),
         }
       }
       return registros
@@ -2387,7 +2410,9 @@ export default {
     minutosDisponiveisDia() {
       const horasManha = this.gerarSequenciaHoras(this.configHorarios.manha.inicio, this.configHorarios.manha.fim)
       const horasTarde = this.gerarSequenciaHoras(this.configHorarios.tarde.inicio, this.configHorarios.tarde.fim)
-      return (horasManha.length + horasTarde.length) * 60
+      const totalManha = horasManha.length * 60
+      const totalTarde = horasTarde.reduce((s, h) => s + this.duracaoSlotMinutos(h), 0)
+      return totalManha + totalTarde
     },
 
     // ── AUSÊNCIA ──────────────────────────────────────────
@@ -2397,9 +2422,11 @@ export default {
       if (ausencia.tipo === 'dia_inteiro') return this.minutosDisponiveisDia()
 
       if (ausencia.tipo === 'parcial' && Array.isArray(ausencia.periodos)) {
-        const janelas = [
-          [this.horaParaMinutos(this.configHorarios.manha.inicio), this.horaParaMinutos(this.configHorarios.manha.fim)],
-          [this.horaParaMinutos(this.configHorarios.tarde.inicio), this.horaParaMinutos(this.configHorarios.tarde.fim)],
+        const faixas = [
+          ...this.gerarSequenciaHoras(this.configHorarios.manha.inicio, this.configHorarios.manha.fim)
+            .map(h => [this.horaParaMinutos(h), this.horaParaMinutos(h) + 60]),
+          ...this.gerarSequenciaHoras(this.configHorarios.tarde.inicio, this.configHorarios.tarde.fim)
+            .map(h => [this.horaParaMinutos(h), this.horaParaMinutos(h) + this.duracaoSlotMinutos(h)]),
         ]
 
         let total = 0
@@ -2408,13 +2435,13 @@ export default {
           const pIni = this.horaParaMinutos(periodo.inicio)
           const pFim = this.horaParaMinutos(periodo.fim)
 
-          for (const [jIni, jFim] of janelas) {
-            const ini = Math.max(pIni, jIni)
-            const fim = Math.min(pFim, jFim)
+          for (const [slotIni, slotFim] of faixas) {
+            const ini = Math.max(pIni, slotIni)
+            const fim = Math.min(pFim, slotFim)
             if (fim > ini) total += (fim - ini)
           }
         }
-        return total
+        return Math.min(total, this.minutosDisponiveisDia())
       }
 
       return 0
@@ -2439,7 +2466,7 @@ export default {
       if (ausencia.tipo !== 'parcial' || !Array.isArray(ausencia.periodos)) return false
 
       const slotIni = this.horaParaMinutos(hora)
-      const slotFim = slotIni + 60
+      const slotFim = slotIni + this.duracaoSlotMinutos(hora)
 
       return ausencia.periodos.some(p => {
         if (!p?.inicio || !p?.fim) return false
@@ -2817,7 +2844,7 @@ export default {
       if (!linha?.registros) return 0
       return Object.entries(linha.registros).reduce((soma, [hora, reg]) => {
         if (funcionario && this.horaBloqueadaPorAusencia(funcionario, hora)) return soma
-        if (reg && reg.quantidade > 0) return soma + (reg.tempoProduzido || 60)
+        if (reg && reg.quantidade > 0) return soma + (reg.tempoProduzido || this.duracaoSlotMinutos(hora))
         return soma
       }, 0)
     },
@@ -2830,7 +2857,7 @@ export default {
         if (funcionario && this.horaBloqueadaPorAusencia(funcionario, hora)) continue
         if (reg && reg.quantidade > 0) {
           producaoPonderada += reg.quantidade * sam
-          tempoTrabalhado += reg.tempoProduzido || 60
+          tempoTrabalhado += reg.tempoProduzido || this.duracaoSlotMinutos(hora)
         }
       }
       return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado })
@@ -2844,7 +2871,7 @@ export default {
         if (this.horaBloqueadaPorAusencia(funcionario, hora)) continue
         if (reg && reg.quantidade > 0) {
           producaoPonderada += reg.quantidade * sam
-          tempoTrabalhado += reg.tempoProduzido || 60
+          tempoTrabalhado += reg.tempoProduzido || this.duracaoSlotMinutos(hora)
         }
       }
       return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado })
@@ -2945,7 +2972,7 @@ export default {
           for (const [hora, reg] of Object.entries(linha.registros || {})) {
             if (this.horaBloqueadaPorAusencia(func, hora)) continue
             if (reg && reg.quantidade > 0) {
-              const minutos = reg.tempoProduzido || 60
+              const minutos = reg.tempoProduzido || this.duracaoSlotMinutos(hora)
               capacidade += calcularCapacidade({ funcionarios: 1, tempoTrabalhado: minutos, sam })
               tempoRegistrado += minutos
             }
@@ -3038,7 +3065,7 @@ export default {
           for (const [hora, reg] of Object.entries(linha.registros || {})) {
             if (this.horaBloqueadaPorAusencia(func, hora)) continue
             if (reg && reg.quantidade > 0) {
-              const minutos = reg.tempoProduzido || 60
+              const minutos = reg.tempoProduzido || this.duracaoSlotMinutos(hora)
               capacidade += calcularCapacidade({ funcionarios: 1, tempoTrabalhado: minutos, sam })
               tempoRegistrado += minutos
             }
@@ -3154,7 +3181,7 @@ linhasAtivasNaHora(real, hora) {
 minutosUsadosNaHora(real, hora, exceto = null) {
   return this.linhasAtivasNaHora(real, hora)
     .filter(l => l !== exceto)
-    .reduce((s, l) => s + (Number(l.registros[hora].tempoProduzido) || 60), 0)
+    .reduce((s, l) => s + (Number(l.registros[hora].tempoProduzido) || this.duracaoSlotMinutos(hora)), 0)
 },
 
 /** Divide `total` minutos entre `linhas` (resto distribuído de 1 em 1 nas primeiras). */
@@ -3175,7 +3202,7 @@ distribuirMinutos(linhas, total, hora) {
  * Retorna as linhas cujo tempo mudou.
  */
 ajustarMinutosHora(real, hora, { forcarIgual = false } = {}) {
-  const MAX = MINUTOS_MAX_HORA
+  const MAX = this.duracaoSlotMinutos(hora)
   const todas = (real?.linhas || []).filter(l => l.registros?.[hora])
   const ativas = this.linhasAtivasNaHora(real, hora)
   const inativas = todas.filter(l => !ativas.includes(l))
@@ -3246,7 +3273,7 @@ onDigitarMinutos(funcionario, linha, hora) {
     return
   }
 
-  const MAX = MINUTOS_MAX_HORA
+  const MAX = this.duracaoSlotMinutos(hora)
   const temProducao = Number(reg.quantidade) > 0
   const outros = temProducao ? this.minutosUsadosNaHora(real, hora, linha) : 0
   const teto = MAX - outros
@@ -3255,10 +3282,10 @@ onDigitarMinutos(funcionario, linha, hora) {
     const nome = real.nome || real.email
     Swal.fire({
       icon: 'warning',
-      title: 'Limite de 60 minutos por hora',
+      title: `Limite de ${MAX} minutos por horário`,
       text: outros > 0
-        ? `${nome} já tem ${outros} min lançados em outras etapas às ${hora}. A soma das etapas não pode passar de 60 min.`
-        : `Uma hora tem no máximo 60 minutos (${nome}, ${hora}).`,
+        ? `${nome} já tem ${outros} min lançados em outras etapas às ${hora}. A soma das etapas não pode passar de ${MAX} min.`
+        : `Este horário tem no máximo ${MAX} minutos (${nome}, ${hora}).`,
       confirmButtonText: 'Entendi',
     })
 
@@ -3293,7 +3320,7 @@ onDigitarMinutos(funcionario, linha, hora) {
       )
       salvarPendenteLocalStorage(chaveLS, {
         quantidade: registro.quantidade || 0,
-        tempoProduzido: registro.tempoProduzido || 60,
+        tempoProduzido: registro.tempoProduzido || this.duracaoSlotMinutos(hora),
         tipoLinha: linha.tipo,
       })
 
@@ -3378,7 +3405,7 @@ if (ehRegistroTarde && ehMomentoManha) {
         data: this.dataSelecionada,
         estabelecimento: this.store.pegar_usuario.cnpj,
         tipoRegistro: linha.tipo,
-        tempoProduzido: registro.tempoProduzido || 60,
+        tempoProduzido: registro.tempoProduzido || this.duracaoSlotMinutos(hora),
       }
 
       try {
@@ -3712,7 +3739,7 @@ if (ehRegistroTarde && ehMomentoManha) {
 
               linha.registros[hora] = {
                 quantidade: producao.quantidade_pecas || 0,
-                tempoProduzido: producao.tempo_produzido || 60,
+                tempoProduzido: producao.tempo_produzido || this.duracaoSlotMinutos(hora),
               }
             }
 

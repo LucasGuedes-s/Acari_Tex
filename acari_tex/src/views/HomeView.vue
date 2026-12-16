@@ -1,6 +1,6 @@
 <template>
   <section class="landing-root">
-    <!-- Cabeçalho: logo, acesso e onda -->
+    <!-- Cabeçalho: logo, links e acesso -->
     <header class="site-header" id="inicio">
       <div class="header-inner">
         <router-link to="/" class="brand">
@@ -26,46 +26,94 @@
         </p>
       </div>
 
-      <!-- Celular -->
-      <div class="phone-wrap fade-in-right">
-        <img src="@/assets/celular3.png" alt="App preview no celular" />
+      <!-- Notebook -->
+      <div class="laptop-wrap fade-in-right">
+        <img
+          src="/img/notebook-linhatex.png"
+          alt="Notebook com o painel de acompanhamento de produção do LinhaTex"
+          class="laptop-mockup"
+        />
       </div>
     </div>
 
     <!-- Funcionalidades -->
     <div class="features" id="funcionalidades" data-reveal="fade">
-      <h2>Funcionalidades que fazem diferença</h2>
-      <div
-        class="features-carousel"
-        ref="carousel"
-        @mouseenter="pauseAuto"
-        @mouseleave="resumeAuto"
-        @scroll="onScroll"
-      >
-        <div class="carousel-track">
-          <article
-            v-for="(f, i) in features"
-            :key="i"
-            class="feature-card"
-            data-reveal
-          >
-            <span class="icon">{{ f.icon }}</span>
-            <h3>{{ f.title }}</h3>
-            <p>{{ f.desc }}</p>
-            <div class="feature-more">{{ f.more }}</div>
+      <div class="features-head">
+        <span class="features-brand">LinhaTex</span>
+        <h2>
+          O LinhaTex cuida da <span class="hl">produção inteira</span> — do apontamento ao
+          relatório, <span class="hl">em tempo real</span>.
+        </h2>
+      </div>
+
+      <div class="bento-grid">
+        <article class="bento-card bento-live" data-reveal>
+          <span class="bento-badge"><i class="bi bi-broadcast" aria-hidden="true"></i> Ao vivo</span>
+          <strong class="bento-big">Tempo real</strong>
+          <div class="bento-copy">
+            <h3>Acompanhamento de produção</h3>
+            <p>
+              Veja a eficiência, as peças produzidas e o andamento de cada OP por etapa e por
+              profissional, atualizado a cada apontamento.
+            </p>
+          </div>
+        </article>
+
+        <div class="bento-col">
+          <article class="bento-card bento-offline" data-reveal>
+            <div class="bento-copy">
+              <h3>Registro offline</h3>
+              <p>
+                Sem internet? O apontamento continua. Os lançamentos ficam na fila e são
+                reenviados sozinhos quando a conexão volta.
+              </p>
+            </div>
+            <div class="bento-chips">
+              <span class="bento-chip-icon"><i class="bi bi-wifi-off" aria-hidden="true"></i></span>
+              <span>Offline</span>
+              <span>Fila</span>
+              <span>Reenvio automático</span>
+            </div>
+          </article>
+
+          <article class="bento-card bento-zero" data-reveal>
+            <strong class="bento-big">0</strong>
+            <div class="bento-copy">
+              <h3>lançamentos perdidos</h3>
+              <p>A fila entra sozinha quando a conexão volta.</p>
+            </div>
           </article>
         </div>
-      </div>
-      <div class="carousel-dots">
-        <button
-          v-for="(f, i) in features"
-          :key="i"
-          type="button"
-          class="carousel-dot"
-          :class="{ active: i === activeIndex }"
-          :aria-label="`Ir para ${f.title}`"
-          @click="goTo(i)"
-        />
+
+        <article class="bento-card bento-report" data-reveal>
+          <span class="bento-badge"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</span>
+          <strong class="bento-big">14</strong>
+          <div class="bento-copy">
+            <h3>partes no relatório completo</h3>
+            <p>
+              Gere PDFs de qualquer período — diário, semanal, mensal ou personalizado — por
+              etapa, por profissional e por OP. O apontamento do dia também sai em PDF e Excel.
+            </p>
+          </div>
+        </article>
+
+        <article class="bento-card bento-flow" data-reveal>
+          <div class="bento-copy">
+            <h3>Do cadastro da OP à expedição, em um só lugar</h3>
+            <p>
+              Cadastre a OP em três passos ou importe por planilha Excel ou PDF (até 8 MB).
+              Acompanhe o quadro em visão Quadro ou Lista, com filtro por status, e dê a cada
+              profissional o seu próprio acesso.
+            </p>
+          </div>
+          <div class="bento-tags">
+            <span><i class="bi bi-upload" aria-hidden="true"></i> Importa planilha e PDF</span>
+            <span><i class="bi bi-kanban" aria-hidden="true"></i> Quadro ou Lista</span>
+            <span><i class="bi bi-people" aria-hidden="true"></i> Acessos individuais</span>
+            <span><i class="bi bi-stars" aria-hidden="true"></i> Inteligência Prod.</span>
+            <span><i class="bi bi-window" aria-hidden="true"></i> Funciona no navegador</span>
+          </div>
+        </article>
       </div>
     </div>
 
@@ -78,7 +126,7 @@
         <table class="plans-table">
           <colgroup>
             <col style="width: 30%" />
-            <col /><col /><col />
+            <col /><col />
           </colgroup>
           <thead>
             <tr>
@@ -92,8 +140,8 @@
           <tbody>
             <tr v-for="(caracteristica, i) in caracteristicas" :key="i">
               <th scope="row">{{ caracteristica.nome }}</th>
-              <td v-for="(valor, j) in caracteristica.valores" :key="j">
-                {{ celula(valor) }}
+              <td v-for="(plano, j) in planos" :key="j">
+                {{ celula(caracteristica.valores[j]) }}
               </td>
             </tr>
           </tbody>
@@ -101,38 +149,160 @@
       </div>
 
       <div class="plans-cta-wrap">
-        <a class="plans-cta" :href="linkWhatsapp" target="_blank" rel="noopener">
-          Descubra o melhor plano para você!
+        <a class="plans-cta" href="#agendar">Testar grátis por 30 dias</a>
+        <a class="plans-cta-whats" :href="linkWhatsapp" target="_blank" rel="noopener">
+          Falar no WhatsApp
         </a>
       </div>
     </div>
 
-    <section class="ai-section" data-reveal="fade">
-  <div class="ai-container">
-    
-    <!-- Texto -->
-    <div class="ai-content">
-      <h2>Inteligência Artificial aplicada à produção têxtil</h2>
-      <p class="ai-lead">
-        O LinhaTex utiliza inteligência artificial para analisar dados produtivos,
-        identificar gargalos, prever atrasos e sugerir melhorias nos processos.
-      </p>
+    <section class="ai-section" id="inteligencia" data-reveal="fade">
+      <div class="ai-container">
+        <!-- Texto -->
+        <div class="ai-content">
+          <span class="ai-eyebrow">Tela Inteligência Prod. · menu lateral</span>
+          <h2>Inteligência Artificial que mostra quem mover, para qual etapa e por quê</h2>
+          <p class="ai-lead">
+            O LinhaTex cruza a eficiência de cada profissional com a produção e a meta de cada etapa.
+            O resultado aparece na tela <strong>Inteligência Prod.</strong>: uma recomendação de
+            realocação com nível de confiança, impacto estimado e simulação de antes × depois.
+          </p>
 
-      <ul class="ai-list">
-        <li>✔️ Análise inteligente de desempenho produtivo</li>
-        <li>✔️ Previsão de atrasos e gargalos</li>
-        <li>✔️ Otimização automática de processos</li>
-        <li>✔️ Decisões baseadas em dados reais</li>
-      </ul>
-    </div>
+          <ol class="ai-steps">
+            <li>
+              <strong>Escolha o período e a etapa de destino</strong> — ou deixe “Automática”, para o
+              sistema priorizar a etapa com maior necessidade de intervenção — e clique em
+              “Analisar realocação”.
+            </li>
+            <li>
+              <strong>Veja a etapa prioritária:</strong> eficiência atual, lacuna em pontos percentuais,
+              peças pendentes e a classificação de cada etapa analisada.
+            </li>
+            <li>
+              <strong>Receba a recomendação:</strong> profissional de origem → etapa de destino, duração,
+              nível de confiança e ganho estimado em pontos percentuais na eficiência geral.
+            </li>
+            <li>
+              <strong>Compare o antes × depois</strong> na tabela e no gráfico e clique em
+              “Confirmar realocação” para registrar a decisão.
+            </li>
+          </ol>
 
-    <!-- Imagem -->
-    <div class="ai-image">
-      <img src="@/assets/imagem1.png" alt="Inteligência artificial aplicada à produção têxtil no LinhaTex">
-    </div>
+          <p class="ai-note">
+            <strong>Exemplo de previsão:</strong> fora do horário de expediente, a análise considera o
+            próximo período de funcionamento (dia, abertura e fechamento, com o intervalo já descontado)
+            e avisa que nenhuma produção é presumida fora dos horários da fábrica.
+          </p>
+        </div>
 
-  </div>
-</section>
+        <!-- Exemplo da saída da tela -->
+        <div class="ai-demo">
+          <div class="ai-demo-top">
+            <span class="ai-demo-tag">Exemplo · tela Inteligência Prod.</span>
+            <span class="ai-demo-dot">Resultado da análise</span>
+          </div>
+          <div class="ai-demo-metrics">
+            <div>
+              <small>Eficiência geral atual</small>
+              <strong>64,77%</strong>
+            </div>
+            <div>
+              <small>Eficiência estimada</small>
+              <strong class="up">71,20%</strong>
+            </div>
+            <div>
+              <small>Diferença estimada</small>
+              <strong class="up">+6,4 p.p.</strong>
+            </div>
+          </div>
+          <div class="ai-demo-rec">
+            <span class="ai-demo-selo">Recomendação</span>
+            <p class="ai-demo-move">
+              <strong>Ana Souza</strong><span class="ai-demo-arrow">→</span><strong>Acabamento</strong>
+            </p>
+            <p class="ai-demo-sub">Saindo de Costura · por 60 min</p>
+            <div class="ai-demo-badges">
+              <span>Confiança alta</span>
+              <span class="pos">+6,4 p.p. na eficiência geral</span>
+            </div>
+            <p class="ai-demo-why">
+              Justificativa: eficiência histórica do profissional na etapa de destino e meta pendente
+              nessa etapa.
+            </p>
+          </div>
+          <p class="ai-demo-foot">Valores ilustrativos, no formato exibido pela tela real.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Depoimentos: adicionar quando houver depoimentos reais -->
+
+    <!-- FAQ -->
+    <section class="faq" id="faq" data-reveal="fade">
+      <h2>Perguntas frequentes</h2>
+      <p class="section-sub">O que as confecções mais perguntam antes de começar.</p>
+      <div class="faq-list">
+        <details v-for="(item, i) in faqs" :key="i" class="faq-item">
+          <summary>{{ item.q }}</summary>
+          <p>{{ item.a }}</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- CTA e captura de leads -->
+    <section class="lead-section" id="agendar" data-reveal="fade">
+      <div class="lead-grid">
+        <div class="lead-copy">
+          <span class="lead-eyebrow">Teste grátis por 30 dias</span>
+          <h2>Teste o LinhaTex grátis por 30 dias com onboarding guiado</h2>
+          <p>
+            Preencha os dados ao lado e fale com o suporte pelo WhatsApp para ativar o teste.
+            Você recebe onboarding guiado, passo a passo, e um relatório inicial da sua produção de graça.
+          </p>
+          <ul class="lead-list">
+            <li><i class="bi bi-check-lg" aria-hidden="true"></i>30 dias grátis para testar com a sua equipe</li>
+            <li><i class="bi bi-check-lg" aria-hidden="true"></i>Onboarding guiado, do primeiro cadastro ao primeiro painel</li>
+            <li><i class="bi bi-check-lg" aria-hidden="true"></i>Relatório inicial da sua produção de graça</li>
+            <li><i class="bi bi-check-lg" aria-hidden="true"></i>Sem instalar nada e sem compromisso</li>
+          </ul>
+        </div>
+
+        <form class="lead-form" novalidate @submit.prevent="enviarLead">
+          <h3>Começar teste grátis</h3>
+          <div class="lead-field">
+            <label for="lead-nome">Nome</label>
+            <input id="lead-nome" v-model="lead.nome" type="text" name="nome" autocomplete="name" placeholder="Seu nome" required />
+          </div>
+          <div class="lead-field">
+            <label for="lead-email">E-mail</label>
+            <input id="lead-email" v-model="lead.email" type="email" name="email" autocomplete="email" placeholder="voce@suaconfeccao.com.br" required />
+          </div>
+          <div class="lead-row">
+            <div class="lead-field">
+              <label for="lead-whats">WhatsApp</label>
+              <input id="lead-whats" v-model="lead.whatsapp" type="tel" name="whatsapp" autocomplete="tel" placeholder="(84) 99999-0000" required />
+            </div>
+            <div class="lead-field">
+              <label for="lead-equipe">Tamanho da equipe</label>
+              <select id="lead-equipe" v-model="lead.equipe" name="equipe" required>
+                <option value="" disabled>Selecione</option>
+                <option v-for="op in equipeOpcoes" :key="op" :value="op">{{ op }}</option>
+              </select>
+            </div>
+          </div>
+          <p v-if="leadErro" class="lead-erro" role="alert">{{ leadErro }}</p>
+          <p v-if="leadEnviado" class="lead-ok" role="status">
+            Abrimos o WhatsApp com os seus dados preenchidos. Se a janela não abrir, use o botão abaixo.
+          </p>
+          <button type="submit" class="lead-submit">Começar teste grátis de 30 dias</button>
+          <a class="lead-whats" :href="linkWhatsappTeste" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
+            Prefiro falar agora no WhatsApp
+          </a>
+          <p class="lead-privacy">Usamos seus dados apenas para entrar em contato sobre o teste grátis.</p>
+        </form>
+      </div>
+    </section>
     <!-- Camada decorativa: agulha, fio e carretel -->
     <div
       v-if="threadHeight"
@@ -371,33 +541,61 @@ export default {
   },
   data() {
     return {
-      features: [
-        { icon: "📊", title: "Relatórios em tempo real", desc: "Acompanhe indicadores de produção e desempenho da equipe.", more: "Visualize gráficos e métricas atualizados em tempo real para tomar decisões rápidas." },
-        { icon: "⏱️", title: "Controle de etapas", desc: "Registre e monitore cada fase da produção têxtil.", more: "Acompanhe o andamento de cada etapa, do corte à expedição, em um só lugar." },
-        { icon: "👥", title: "Gestão de equipes", desc: "Organize os times e calcule tempos médios de execução.", more: "Distribua tarefas e meça a produtividade de cada colaborador." },
-        { icon: "🧾", title: "Relatórios avançados", desc: "Dados completos para otimizar processos e reduzir custos.", more: "Exporte relatórios detalhados e identifique gargalos de produção." },
-        { icon: "🗂️", title: "Ordens de produção", desc: "Cadastre a OP em três etapas, importe por planilha ou PDF e acompanhe o quadro por status.", more: "Centralize o cadastro e o acompanhamento de todas as ordens de produção." },
-        { icon: "📶", title: "Registro offline", desc: "Anote a produção mesmo sem internet. Os dados são reenviados quando a conexão volta.", more: "Trabalhe sem conexão e sincronize automaticamente ao reconectar." }
-      ],
-      activeIndex: 0,
-      autoTimer: null,
-      paused: false,
       planos: [
-        { nome: "Essencial", preco: "Sob consulta" },
-        { nome: "Profissional", preco: "Sob consulta" },
-        { nome: "Sob demanda", preco: "Sob consulta" }
+        { nome: "Essencial", preco: "R$ 349,90/mês" },
+        { nome: "Profissional", preco: "R$ 377,00/mês" }
       ],
+      faqs: [
+        {
+          q: "Integra com planilha?",
+          a: "Sim. Dá para cadastrar a OP importando uma planilha Excel (.xlsx) ou o PDF do pedido (arquivo de texto de até 8 MB), e também importar etapas e tempos de referência por planilha. A OP, as etapas e os tempos são criados de uma vez — confira a planilha antes de enviar, pois a importação não abre tela de conferência."
+        },
+        {
+          q: "Funciona offline?",
+          a: "Sim, no registro de produção. Sem conexão, o apontamento continua com o indicador Offline e mostra os campos pendentes; os lançamentos ficam guardados no próprio dispositivo e são reenviados quando a internet volta."
+        },
+        {
+          q: "Quantos usuários posso ter?",
+          a: "Cada profissional pode ter o próprio acesso para registrar a produção, e os recursos disponíveis dependem do plano contratado. Como os planos são definidos sob consulta, fale com o suporte pelo WhatsApp para dimensionar a quantidade de usuários da sua equipe."
+        },
+        {
+          q: "Preciso instalar algum programa?",
+          a: "Não. O LinhaTex funciona no navegador, em computador, tablet e celular. Em celulares Android e no Chrome do computador também é possível instalar como atalho (PWA), sem passar por loja de aplicativos."
+        },
+        {
+          q: "Como funcionam os relatórios?",
+          a: "Os relatórios são gerados na página Relatórios, em PDF, e podem incluir qualquer período: diário, semanal, quinzenal, mensal ou um intervalo personalizado. Você gera PDFs separados por parte — resumo executivo, comparação das eficiências, evolução diária, desempenho dos profissionais, análise por etapa e das OPs — ou o relatório completo com as 14 partes. O apontamento do dia também sai em PDF e Excel."
+        },
+        {
+          q: "A inteligência artificial decide pela minha fábrica?",
+          a: "Não. A tela Inteligência Prod. analisa a produção e o histórico de eficiência, aponta a etapa prioritária e recomenda uma realocação com nível de confiança e impacto estimado. A decisão é sua: nada é alterado sem você clicar em “Confirmar realocação”."
+        },
+        {
+          q: "Como funciona o teste grátis de 30 dias?",
+          a: "São 30 dias grátis com onboarding guiado e um relatório inicial da sua produção sem custo. Preencha o formulário de contato e fale com o suporte pelo WhatsApp para ativar o teste."
+        }
+      ],
+      equipeOpcoes: [
+        "1 a 5 pessoas",
+        "6 a 15 pessoas",
+        "16 a 30 pessoas",
+        "31 a 60 pessoas",
+        "Mais de 60 pessoas"
+      ],
+      lead: { nome: "", email: "", whatsapp: "", equipe: "" },
+      leadErro: "",
+      leadEnviado: false,
       threadTop: 0,
       threadHeight: 0,
       spoolWinds: [16, 19.5, 23, 26.5, 30, 33.5, 37, 40.5, 44, 47.5, 51, 54.5, 58, 61.5, 65, 68.5, 72],
       caracteristicas: [
-        { nome: "Controle de produção", valores: ["", "", ""] },
-        { nome: "Gestão de equipes", valores: ["", "", ""] },
-        { nome: "Relatórios em tempo real", valores: ["", "", ""] },
-        { nome: "Inteligência artificial", valores: ["", "", ""] },
-        { nome: "Suporte", valores: ["", "", ""] },
-        { nome: "Treinamento da equipe", valores: ["", "", ""] },
-        { nome: "Personalização", valores: ["", "", ""] }
+        { nome: "Controle de produção", valores: [true, true] },
+        { nome: "Gestão de equipes", valores: [true, true] },
+        { nome: "Relatórios em tempo real", valores: [true, true] },
+        { nome: "Suporte", valores: [true, true] },
+        { nome: "Treinamento da equipe", valores: [true, true] },
+        { nome: "Inteligência artificial", valores: [false, true] },
+        { nome: "Personalização", valores: [false, true] }
       ]
     }
   },
@@ -414,21 +612,19 @@ export default {
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => this.measureThread())
     }
-    this.$nextTick(() => this.startAuto())
   },
   beforeUnmount() {
     window.removeEventListener("resize", this.handleResize)
     window.removeEventListener("load", this.handleResize)
     if (this.resizeObserver) this.resizeObserver.disconnect()
     if (this.revealObserver) this.revealObserver.disconnect()
-    this.stopAuto()
   },
   computed: {
     linkWhatsapp() {
-      const mensagem = encodeURIComponent(
-        "Olá! Quero descobrir o melhor plano do Linha Tex para mim."
-      )
-      return `https://wa.me/5584994280599?text=${mensagem}`
+      return this.whatsappUrl("Olá! Quero saber mais sobre os planos do LinhaTex.")
+    },
+    linkWhatsappTeste() {
+      return this.whatsappUrl("Olá! Quero começar o teste grátis de 30 dias do LinhaTex.")
     },
     threadInfo() {
       const H = this.threadHeight
@@ -546,72 +742,40 @@ export default {
       this.threadTop = top
       this.threadHeight = height
     },
-    startAuto() {
-      this.stopAuto()
-      this.autoTimer = setInterval(() => {
-        if (this.paused) return
-        this.activeIndex = (this.activeIndex + 1) % this.features.length
-        this.scrollToActive()
-      }, 3500)
-    },
-    stopAuto() {
-      if (this.autoTimer) {
-        clearInterval(this.autoTimer)
-        this.autoTimer = null
+    enviarLead() {
+      this.leadErro = "";
+      const nome = this.lead.nome.trim();
+      const email = this.lead.email.trim();
+      const whatsapp = this.lead.whatsapp.trim();
+      if (!nome || !email || !whatsapp || !this.lead.equipe) {
+        this.leadErro = "Preencha nome, e-mail, WhatsApp e o tamanho da equipe.";
+        return;
       }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        this.leadErro = "Informe um e-mail válido.";
+        return;
+      }
+      if (whatsapp.replace(/\D/g, "").length < 10) {
+        this.leadErro = "Informe um WhatsApp com DDD.";
+        return;
+      }
+      const texto =
+        "Olá! Quero começar o teste grátis de 30 dias do LinhaTex.\n" +
+        `Nome: ${nome}\n` +
+        `E-mail: ${email}\n` +
+        `WhatsApp: ${whatsapp}\n` +
+        `Tamanho da equipe: ${this.lead.equipe}`;
+      const url = this.whatsappUrl(texto);
+      window.open(url, "_blank", "noopener");
+      this.leadEnviado = true;
     },
-    pauseAuto() {
-      this.paused = true
-    },
-    resumeAuto() {
-      this.paused = false
-    },
-    goTo(i) {
-      this.activeIndex = i
-      this.scrollToActive()
-    },
-    scrollToActive() {
-      const c = this.$refs.carousel
-      if (!c) return
-      const cards = c.querySelectorAll('.feature-card')
-      const card = cards[this.activeIndex]
-      if (!card) return
-      const cRect = c.getBoundingClientRect()
-      const cardRect = card.getBoundingClientRect()
-      const target = c.scrollLeft + (cardRect.left - cRect.left)
-      c.scrollTo({ left: target, behavior: 'smooth' })
-    },
-    onScroll() {
-      const c = this.$refs.carousel
-      if (!c) return
-      const cards = Array.from(c.querySelectorAll('.feature-card'))
-      if (!cards.length) return
-      let nearest = 0
-      let min = Infinity
-      cards.forEach((card, i) => {
-        // compare by card center relative to viewport
-        const cardRect = card.getBoundingClientRect()
-        const cRect = c.getBoundingClientRect()
-        const center = cardRect.left + cardRect.width / 2 - cRect.left
-        const dist = Math.abs(center - cRect.width / 2)
-        if (dist < min) {
-          min = dist
-          nearest = i
-        }
-      })
-      this.activeIndex = nearest
+    whatsappUrl(texto) {
+      return `https://wa.me/5584994280599?text=${encodeURIComponent(texto)}`;
     },
     celula(valor) {
       if (valor === true) return "✓"
       if (valor === false || valor === "" || valor == null) return "—"
       return valor
-    },
-    async Login() {
-      try {
-        await this.$router.push('/login')
-      } catch (err) {
-        console.error(err)
-      }
     }
   }
 }
@@ -623,8 +787,6 @@ export default {
   background: #0e3b2a;
   --verde-escuro: #0d3927;
   --verde-claro: #145a32;
-  --bg: #f6f7f6;
-  --card: #ffffff;
 }
 /* Camada decorativa */
 .thread-layer {
@@ -664,51 +826,258 @@ export default {
   }
 }
 
-.ai-section {
+.ai-section,
+.lead-section {
   width: calc(100% - 48px);
   max-width: 1240px;
-  margin: 32px auto 56px;
-  padding: 64px 40px;
+  padding: 56px 40px;
   background: #f2f5f3;
   border-radius: 24px;
   box-shadow: 0 18px 40px rgba(13, 57, 39, 0.14);
+}
+
+.ai-section {
+  margin: 32px auto 56px;
 }
 
 .ai-container {
   max-width: 1200px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
+  grid-template-columns: 1fr 0.95fr;
   align-items: center;
-  gap: 50px;
+  gap: 48px;
+}
+
+.ai-content {
+  text-align: left;
+}
+
+.ai-eyebrow,
+.lead-eyebrow {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #145a32;
+  background: #dcebe1;
+  border-radius: 999px;
+  padding: 6px 14px;
+  margin-bottom: 14px;
 }
 
 .ai-content h2 {
-  font-size: 2.2rem;
+  font-size: 2.05rem;
+  line-height: 1.2;
   color: var(--verde-escuro);
   margin-bottom: 15px;
+  text-align: left;
 }
 
 .ai-lead {
-  font-size: 1.1rem;
-  color: #444;
-  margin-bottom: 20px;
-}
-
-.ai-list {
-  list-style: none;
-  padding: 0;
   font-size: 1rem;
-  color: #333;
+  line-height: 1.6;
+  color: #3c463f;
+  margin-bottom: 20px;
+  text-align: left;
 }
 
-.ai-list li {
+.ai-steps {
+  list-style: none;
+  counter-reset: ai-step;
+  padding: 0;
+  margin: 0 0 18px;
+}
+
+.ai-steps li {
+  counter-increment: ai-step;
+  position: relative;
+  padding-left: 38px;
+  margin-bottom: 10px;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: #2f3b34;
+  text-align: left;
+}
+
+.ai-steps li::before {
+  content: counter(ai-step);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: #145a32;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ai-note {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: #33423a;
+  background: #e3ede7;
+  border-left: 4px solid #145a32;
+  border-radius: 0 10px 10px 0;
+  padding: 12px 14px;
+  margin: 0;
+  text-align: left;
+}
+
+.ai-demo {
+  background: #fff;
+  border: 1px solid #e0e9e3;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 14px 34px rgba(13, 57, 39, 0.14);
+  text-align: left;
+}
+
+.ai-demo-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.ai-demo-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6a7a70;
+}
+
+.ai-demo-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #145a32;
+}
+
+.ai-demo-dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1f9d55;
+}
+
+.ai-demo-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ai-demo-metrics div {
+  background: #f4f7f5;
+  border-radius: 9px;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.ai-demo-metrics small {
+  display: block;
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: #6a7a70;
+  margin-bottom: 4px;
+}
+
+.ai-demo-metrics strong {
+  font-size: 1.05rem;
+  color: #0d3927;
+}
+
+.ai-demo-metrics .up {
+  color: #1b7a43;
+}
+
+.ai-demo-rec {
+  background: #f8fbf9;
+  border: 1px solid #dbe7df;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.ai-demo-selo {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #145a32;
+  border-radius: 999px;
+  padding: 3px 10px;
+  margin-bottom: 8px;
+}
+
+.ai-demo-move {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 1.02rem;
+  color: #0d3927;
+  margin: 0 0 2px;
+}
+
+.ai-demo-arrow {
+  color: #145a32;
+  font-weight: 700;
+}
+
+.ai-demo-sub {
+  font-size: 0.82rem;
+  color: #5d6e64;
+  margin: 0 0 10px;
+}
+
+.ai-demo-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 10px;
 }
 
-.ai-image img {
-  width: 100%;
-  display: block;
+.ai-demo-badges span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 4px 9px;
+  background: #e6f0ea;
+  color: #145a32;
+}
+
+.ai-demo-badges .pos {
+  background: #e4f5ea;
+  color: #1b7a43;
+}
+
+.ai-demo-why {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #3f4d45;
+  margin: 0;
+}
+
+.ai-demo-foot {
+  font-size: 0.68rem;
+  color: #8a988f;
+  text-align: center;
+  margin: 10px 0 0;
 }
 .login-btn {
   background: #fff;
@@ -737,14 +1106,6 @@ export default {
   outline-offset: 3px;
 }
 
-@media (max-width: 768px) {
-  .login-btn {
-    width: 100%;
-    max-width: 170px;
-    padding: 11px 22px;
-    font-size: 14px;
-  }
-}
 /* Cabeçalho */
 .site-header {
   position: relative;
@@ -789,6 +1150,9 @@ export default {
 
 #funcionalidades,
 #planos,
+#inteligencia,
+#faq,
+#agendar,
 #contato {
   scroll-margin-top: 24px;
 }
@@ -807,23 +1171,28 @@ export default {
 /* Mobile */
 @media (max-width: 768px) {
   .ai-section {
-    width: calc(100% - 32px);
     margin: 24px auto 40px;
     padding: 40px 20px;
-    border-radius: 18px;
   }
 
   .ai-container {
     grid-template-columns: 1fr;
-    text-align: center;
+    gap: 28px;
   }
 
-  .ai-list {
-    text-align: left;
-    display: inline-block;
+  .ai-content h2 {
+    font-size: 1.6rem;
   }
 
-    .site-header {
+  .ai-demo {
+    padding: 14px;
+  }
+
+  .ai-demo-metrics {
+    gap: 6px;
+  }
+
+  .site-header {
     padding: 12px 16px 0;
   }
 
@@ -833,8 +1202,6 @@ export default {
   }
 
   .header-nav {
-    order: 0;
-    width: auto;
     flex: 1;
     justify-content: flex-end;
     gap: 12px;
@@ -850,9 +1217,8 @@ export default {
   }
 
   .login-btn {
-    width: auto;
-    max-width: none;
     padding: 10px 22px;
+    font-size: 14px;
   }
 }
 
@@ -860,7 +1226,9 @@ export default {
   position: relative;
   width: calc(100% - 48px);
   max-width: 1240px;
-    margin: 12px auto 0;
+  min-height: calc(100vh - 140px);
+  box-sizing: border-box;
+  margin: 12px auto 0;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -868,14 +1236,14 @@ export default {
   gap: 40px;
   padding: 20px 36px;
   flex-wrap: wrap;
-  background: transparent;
   border-radius: 24px;
-  box-shadow: none;
   z-index: 2;
 }
 
 /* Texto */
 .content {
+  position: relative;
+  top: -36px;
   max-width: 540px;
   flex-shrink: 0;
   text-align: left;
@@ -896,17 +1264,19 @@ export default {
   margin-bottom: 15px;
 }
 
-/* Celular */
-.phone-wrap {
+/* Notebook */
+.laptop-wrap {
   position: relative;
-  width: 520px;
+  width: 560px;
   max-width: 100%;
-  filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.25));
+  flex: 0 1 560px;
 }
 
-.phone-wrap img {
-  width: 100%;
+.laptop-mockup {
   display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.35));
 }
 
 /* Animações */
@@ -947,139 +1317,275 @@ export default {
   width: calc(100% - 48px);
   max-width: 1240px;
   margin: 32px auto 0;
-  background: var(--verde-claro);
+  padding: 48px 0 0;
   color: #fff;
-  padding: 56px 40px;
-  border-radius: 24px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
-  text-align: center;
+  text-align: left;
 }
 
-.features h2 {
-  font-size: 2rem;
-  margin-bottom: 40px;
-}
-
-.features-carousel {
-  max-width: 1100px;
-  margin: 0 auto;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  padding-bottom: 8px;
-}
-
-.features-carousel::-webkit-scrollbar {
-  display: none;
-}
-
-.carousel-track {
-  display: flex;
+.features-head {
+  display: grid;
+  grid-template-columns: 110px 1fr;
   gap: 24px;
-  padding: 4px 2px 12px;
+  align-items: start;
+  margin-bottom: 28px;
 }
 
-.feature-card {
-  background: white;
+.features-brand {
+  padding-top: 6px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.features-brand::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #145a32;
+  vertical-align: middle;
+}
+
+.features-head h2 {
+  max-width: 820px;
+  margin: 0;
+  font-size: clamp(1.6rem, 2.6vw, 2.35rem);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.hl {
+  display: inline-block;
+  padding: 0 0.25em;
+  border-radius: 8px;
+  background: #d9f58a;
   color: #0d3927;
-  border-radius: 12px;
-  padding: 20px;
-  flex: 0 0 280px;
-  scroll-snap-align: start;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, flex-basis 0.2s ease;
+  line-height: 1.2;
+}
+
+.bento-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-areas:
+    "live col report"
+    "flow flow flow";
+  gap: 16px;
+}
+
+.bento-col {
+  grid-area: col;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
 }
 
-.feature-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
-  flex-basis: 320px;
-}
-
-.feature-more {
-  font-size: 0.9rem;
-  color: #2d4a3a;
-  line-height: 1.45;
-  padding-top: 6px;
-  border-top: 1px solid #e4ece6;
-  display: none;
-}
-
-.feature-card:hover .feature-more {
-  display: block;
-}
-
-.carousel-dots {
+.bento-card {
   display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.carousel-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.4);
-  cursor: pointer;
-  padding: 0;
-}
-
-.carousel-dot.active {
-  background: #fff;
-}
-
-.feature-toggle {
-  margin-top: auto;
-  align-self: flex-start;
-  background: var(--verde-claro);
-  color: #fff;
-  border: none;
-  border-radius: 999px;
-  padding: 6px 14px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.carousel-controls {
-  display: flex;
-  justify-content: center;
+  flex-direction: column;
+  justify-content: space-between;
   gap: 12px;
-  margin-top: 16px;
-}
-
-.carousel-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: none;
-  background: #fff;
-  color: var(--verde-escuro);
-  font-size: 1.4rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.feature-card {
-  background: white;
-  color: #0d3927;
-  border-radius: 12px;
   padding: 20px;
+  border-radius: 20px;
+  color: #0d3927;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
 }
 
-.icon {
-  font-size: 2rem;
-  display: block;
-  margin-bottom: 10px;
+.bento-live {
+  grid-area: live;
+  min-height: 300px;
+  background: #e5defc;
 }
 
-/* Planos */
+.bento-report {
+  grid-area: report;
+  min-height: 300px;
+  background: #f3efe6;
+}
+
+.bento-offline {
+  background: #fff;
+}
+
+.bento-zero {
+  background: #dcf58c;
+}
+
+.bento-flow {
+  grid-area: flow;
+  flex-direction: row;
+  align-items: center;
+  gap: 28px;
+  min-height: 170px;
+  padding: 26px 28px;
+  background: #1c5a3a;
+  color: #f7faf4;
+}
+
+.bento-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(13, 57, 39, 0.08);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.bento-big {
+  font-size: clamp(2.2rem, 3.6vw, 3.2rem);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.bento-live .bento-big {
+  font-size: clamp(2rem, 3vw, 2.7rem);
+}
+
+.bento-copy h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.bento-copy p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #3c463f;
+}
+
+.bento-flow .bento-copy {
+  max-width: 620px;
+}
+
+.bento-flow h3 {
+  font-size: 1.2rem;
+}
+
+.bento-flow p {
+  color: #d6e6dc;
+}
+
+.bento-chips,
+.bento-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bento-chips span,
+.bento-tags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bento-chips span {
+  border: 1px solid #dbe7df;
+  background: #eef5f0;
+  color: #274234;
+}
+
+.bento-chips .bento-chip-icon {
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: #e4f5ea;
+  color: #145a32;
+}
+
+.bento-tags {
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 420px;
+}
+
+.bento-tags span {
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f7faf4;
+  font-size: 0.76rem;
+}
+
+.bento-tags i {
+  color: #d9f58a;
+}
+
+@media (max-width: 900px) {
+  .features-head {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .bento-grid {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "live report"
+      "col col"
+      "flow flow";
+  }
+
+  .bento-col {
+    flex-direction: row;
+  }
+
+  .bento-col .bento-card {
+    flex: 1;
+  }
+
+  .bento-flow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .bento-tags {
+    justify-content: flex-start;
+    max-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .bento-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "live"
+      "col"
+      "report"
+      "flow";
+  }
+
+  .bento-col {
+    flex-direction: column;
+  }
+
+  .bento-live,
+  .bento-report {
+    min-height: 0;
+  }
+
+  .bento-big {
+    font-size: 2.4rem;
+  }
+
+  .bento-tags span {
+    white-space: normal;
+  }
+}
+
 /* Planos */
 .plans {
   width: calc(100% - 48px);
@@ -1181,7 +1687,34 @@ export default {
 .plans-cta-wrap {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-top: 32px;
+}
+
+.plans-cta-whats {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 28px;
+  border: 2px solid var(--verde-claro);
+  border-radius: 999px;
+  color: var(--verde-claro);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s;
+}
+
+.plans-cta-whats:hover {
+  background: var(--verde-claro);
+  color: #fff;
+}
+
+.plans-cta-whats:focus-visible {
+  outline: 3px solid rgba(20, 90, 50, 0.35);
+  outline-offset: 3px;
 }
 
 .plans-cta {
@@ -1223,7 +1756,8 @@ export default {
     border-radius: 18px;
   }
 
-  .plans-cta {
+  .plans-cta,
+  .plans-cta-whats {
     width: 100%;
     max-width: 340px;
     padding: 14px 20px;
@@ -1232,7 +1766,314 @@ export default {
   }
 }
 
-/* Mobile ajustes *//* Mobile ajustes */
+/* FAQ */
+.faq h2 {
+  font-size: 2rem;
+  color: #fff;
+  margin-bottom: 8px;
+}
+
+.section-sub {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 1rem;
+  margin-bottom: 28px;
+}
+
+.faq {
+  width: calc(100% - 48px);
+  max-width: 1000px;
+  margin: 44px auto 0;
+  text-align: center;
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.faq-item {
+  overflow: hidden;
+  background: #fff;
+  color: #0d3927;
+  border-radius: 14px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  list-style: none;
+  cursor: pointer;
+  padding: 18px 22px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: '+';
+  flex-shrink: 0;
+  font-size: 1.4rem;
+  font-weight: 500;
+  line-height: 1;
+  color: #145a32;
+}
+
+.faq-item[open] summary {
+  color: #145a32;
+}
+
+.faq-item[open] summary::after {
+  content: '−';
+}
+
+.faq-item p {
+  margin: 0;
+  padding: 0 22px 20px;
+  font-size: 0.93rem;
+  line-height: 1.6;
+  color: #3f4d45;
+}
+
+/* CTA e captura de leads */
+.lead-section {
+  margin: 44px auto 56px;
+}
+
+.lead-grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 44px;
+  align-items: center;
+}
+
+.lead-copy {
+  text-align: left;
+}
+
+.lead-copy h2 {
+  font-size: 1.9rem;
+  line-height: 1.2;
+  color: var(--verde-escuro);
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.lead-copy p {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #3c463f;
+  margin-bottom: 16px;
+}
+
+.lead-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.93rem;
+  color: #2f3b34;
+}
+
+.lead-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lead-list i {
+  flex-shrink: 0;
+  color: var(--verde-claro);
+  font-size: 1.05em;
+  line-height: 1.5;
+}
+
+.lead-form {
+  background: #fff;
+  border: 1px solid #e0e9e3;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 14px 34px rgba(13, 57, 39, 0.14);
+  text-align: left;
+}
+
+.lead-form h3 {
+  font-size: 1.15rem;
+  color: var(--verde-escuro);
+  margin-bottom: 14px;
+}
+
+.lead-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.lead-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #3f4d45;
+}
+
+.lead-field input,
+.lead-field select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #cfdcd4;
+  border-radius: 10px;
+  padding: 11px 12px;
+  font-family: inherit;
+  font-size: 0.93rem;
+  color: #0d3927;
+  background: #fbfdfc;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.lead-field input:focus,
+.lead-field select:focus {
+  border-color: #145a32;
+  box-shadow: 0 0 0 3px rgba(20, 90, 50, 0.14);
+}
+
+.lead-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.lead-erro {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  color: #b42318;
+}
+
+.lead-ok {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #e4f5ea;
+  color: #1b7a43;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.lead-submit {
+  width: 100%;
+  border: none;
+  border-radius: 999px;
+  padding: 14px 22px;
+  background: #145a32;
+  color: #fff;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(13, 57, 39, 0.22);
+  transition: background 0.2s, transform 0.2s;
+}
+
+.lead-submit:hover {
+  background: #0d3927;
+  transform: translateY(-2px);
+}
+
+.lead-whats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 10px;
+  padding: 11px 20px;
+  border: 2px solid #145a32;
+  border-radius: 999px;
+  color: #145a32;
+  font-size: 0.93rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s;
+}
+
+.lead-whats:hover {
+  background: #145a32;
+  color: #fff;
+}
+
+.lead-whats svg {
+  flex-shrink: 0;
+}
+
+.lead-privacy {
+  margin: 12px 0 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: #6a7a70;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .lead-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+
+@media (max-width: 768px) {
+  .faq {
+    width: calc(100% - 32px);
+  }
+
+  .faq h2 {
+    font-size: 1.6rem;
+  }
+
+  .ai-section,
+  .lead-section {
+    width: calc(100% - 32px);
+    padding: 36px 18px;
+    border-radius: 18px;
+  }
+
+  .features {
+    width: calc(100% - 32px);
+    padding: 40px 0 0;
+  }
+
+  .ai-section {
+    padding: 40px 20px;
+  }
+
+  .lead-section {
+    margin: 32px auto 40px;
+  }
+
+  .lead-copy h2 {
+    font-size: 1.5rem;
+  }
+
+  .lead-form {
+    padding: 18px;
+  }
+
+  .lead-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
 /* Blocos que aparecem conforme a rolagem */
 .reveal-root [data-reveal] {
   opacity: 0;
@@ -1249,16 +2090,6 @@ export default {
   transform: none;
 }
 
-.reveal-root .features-grid .feature-card:nth-child(2),
-.reveal-root .features-grid .feature-card:nth-child(5) {
-  transition-delay: 0.07s;
-}
-
-.reveal-root .features-grid .feature-card:nth-child(3),
-.reveal-root .features-grid .feature-card:nth-child(6) {
-  transition-delay: 0.14s;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .reveal-root [data-reveal] {
     opacity: 1;
@@ -1270,6 +2101,7 @@ export default {
 @media (max-width: 768px) {
   .landing-inner {
     width: calc(100% - 32px);
+    min-height: calc(100vh - 120px);
     flex-direction: column;
     margin-top: 20px;
     padding: 28px 18px;
@@ -1279,21 +2111,12 @@ export default {
   }
 
   .features {
-    width: calc(100% - 32px);
     margin-top: 24px;
-    padding: 40px 18px;
-    border-radius: 18px;
-  }
-
-  .feature-card {
-    flex: 0 0 85%;
-  }
-
-  .feature-more {
-    display: block;
+    padding: 36px 0 0;
   }
 
   .content {
+    top: -12px;
     text-align: left;
   }
 
@@ -1305,8 +2128,10 @@ export default {
     font-size: 1.15rem;
   }
 
-  .phone-wrap {
-    width: 300px;
+  .laptop-wrap {
+    width: 100%;
+    max-width: 360px;
+    flex: 0 1 auto;
     margin: 0 auto;
   }
 }
