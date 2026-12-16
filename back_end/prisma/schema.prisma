@@ -522,6 +522,8 @@ model Leads {
   contatoTelefone String?  @map("contato_telefone") @db.VarChar(30)
   contatoIdade    Int?
   senhaAdministradorHash String?
+  tamanhoEquipe   String?  @map("tamanho_equipe") @db.VarChar(60)
+  origem          String?  @db.VarChar(40)
   status          String   @default("não contatado") @db.VarChar(40)
 
   createdAt       DateTime @default(now()) @map("created_at")

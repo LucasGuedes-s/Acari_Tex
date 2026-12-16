@@ -5,6 +5,12 @@ const jwtMiddleware = require('../middlewares/auth');
 const validarComercialOuSuperAdmin = require('../middlewares/comercialOuSuperAdmin');
 const ComercialController = require('../Controllers/ComercialController');
 
+// Cadastro público de lead pelo formulário de teste grátis do site
+router.post(
+  '/site/leads',
+  ComercialController.criarLeadSite
+);
+
 // Todas as rotas comerciais exigem autenticação e permissão de comercial ou superAdmin.
 router.use(
   '/comercial',

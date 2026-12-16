@@ -242,10 +242,28 @@
       <h2>Perguntas frequentes</h2>
       <p class="section-sub">O que as confecções mais perguntam antes de começar.</p>
       <div class="faq-list">
-        <details v-for="(item, i) in faqs" :key="i" class="faq-item">
-          <summary>{{ item.q }}</summary>
-          <p>{{ item.a }}</p>
-        </details>
+        <div
+          v-for="(item, i) in faqs"
+          :key="i"
+          class="faq-item"
+          :class="{ open: faqAberta === i }"
+        >
+          <button
+            type="button"
+            class="faq-question"
+            :aria-expanded="faqAberta === i"
+            :aria-controls="`faq-resposta-${i}`"
+            @click="toggleFaq(i)"
+          >
+            <span>{{ item.q }}</span>
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          </button>
+          <div :id="`faq-resposta-${i}`" class="faq-answer" role="region">
+            <div class="faq-answer-inner">
+              <p>{{ item.a }}</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -294,7 +312,9 @@
           <p v-if="leadEnviado" class="lead-ok" role="status">
             Abrimos o WhatsApp com os seus dados preenchidos. Se a janela não abrir, use o botão abaixo.
           </p>
-          <button type="submit" class="lead-submit">Começar teste grátis de 30 dias</button>
+          <button type="submit" class="lead-submit" :disabled="leadEnviando">
+            {{ leadEnviando ? "Salvando..." : "Começar teste grátis de 30 dias" }}
+          </button>
           <a class="lead-whats" :href="linkWhatsappTeste" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
             Prefiro falar agora no WhatsApp
@@ -303,7 +323,7 @@
         </form>
       </div>
     </section>
-    <!-- Camada decorativa: agulha, fio e carretel -->
+    <!-- Camada decorativa: agulha, fio e carretel (comentado por enquanto)
     <div
       v-if="threadHeight"
       class="thread-layer"
@@ -332,7 +352,7 @@
             <ellipse cx="28" cy="62" rx="3" ry="22" fill="#000" />
           </mask>
 
-                    <!-- Fio: escurece na saída do furo e clareia devagar -->
+                    Fio: escurece na saída do furo e clareia devagar
           <linearGradient id="seamFade" gradientUnits="userSpaceOnUse" x1="0" y1="78" x2="0" y2="94">
             <stop offset="0%" stop-color="#fff" />
             <stop offset="100%" stop-color="#000" />
@@ -341,7 +361,7 @@
             <rect x="0" y="70" width="60" height="32" fill="url(#seamFade)" />
           </mask>
 
-          <!-- Sombra do fio no carretel: clareia na junção para não dar mancha -->
+          Sombra do fio no carretel: clareia na junção para não dar mancha
           <linearGradient id="spoolSeamFade" gradientUnits="userSpaceOnUse" x1="0" y1="5" x2="0" y2="13">
             <stop offset="0%" stop-color="#000" />
             <stop offset="100%" stop-color="#fff" />
@@ -350,7 +370,7 @@
             <rect x="0" y="0" width="60" height="40" fill="url(#spoolSeamFade)" />
           </mask>
 
-          <!-- Fio: entra suave no topo da camada -->
+          Fio: entra suave no topo da camada
           <linearGradient id="threadFadeGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="34">
             <stop offset="0%" stop-color="#000" />
             <stop offset="100%" stop-color="#fff" />
@@ -359,7 +379,7 @@
             <rect x="-30" y="0" width="140" :height="threadHeight" fill="url(#threadFadeGrad)" />
           </mask>
 
-          <!-- Carretel: gradientes do fio, do aro e do sombreado -->
+          Carretel: gradientes do fio, do aro e do sombreado
           <linearGradient id="spoolThread" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stop-color="#c9d2c2" />
             <stop offset="12%" stop-color="#f4f8ee" />
@@ -381,16 +401,16 @@
             <stop offset="100%" stop-color="#97a63a" />
           </linearGradient>
 
-          <!-- Modelo do carretel em pé (usado também deitado) -->
+          Modelo do carretel em pé (usado também deitado)
           <g id="spoolUnit">
-            <!-- base: parede lateral (espessura do aro) -->
+            base: parede lateral (espessura do aro)
             <path
               d="M 6.5 76 A 25.5 7.5 0 0 0 57.5 76 V 81.5 A 25.5 7.5 0 0 1 6.5 81.5 Z"
               fill="url(#spoolRim)"
               stroke="rgba(120,130,50,0.5)"
               stroke-width="0.5"
             />
-            <!-- base: face superior -->
+            base: face superior
             <ellipse cx="32" cy="76" rx="25.5" ry="7.5" fill="url(#spoolRim)" stroke="rgba(120,130,50,0.45)" stroke-width="0.5" />
             <path
               d="M 12 12 V 76 A 20 7 0 0 0 52 76 V 12 Z"
@@ -402,7 +422,7 @@
               <path v-for="wy in spoolWinds" :key="wy" :d="`M 12.2 ${wy} Q 32 ${wy + 5.5} 51.8 ${wy}`" />
             </g>
             <path d="M 12 12 V 76 A 20 7 0 0 0 52 76 V 12 Z" fill="url(#spoolShade)" />
-            <!-- brilho na borda da base -->
+            brilho na borda da base
             <path
               d="M 6.5 76 A 25.5 7.5 0 0 0 57.5 76"
               fill="none"
@@ -419,51 +439,51 @@
         </defs>
 
         <g transform="translate(12 0)">
-        <!-- fio pelo lado de trás: desce atrás do metal e entra no furo -->
+        fio pelo lado de trás: desce atrás do metal e entra no furo
         <path
           class="thread-line thread-thin"
           d="M 24 0 C 34 12 16 26 24 40 L 25.3 56 L 25.5 78"
           mask="url(#threadFade)"
         />
 
-        <!-- Agulha em 3D, levemente inclinada -->
+        Agulha em 3D, levemente inclinada
         <g transform="rotate(-6 28 90)">
-          <!-- corpo: parte que fica acima do fundo -->
+          corpo: parte que fica acima do fundo
           <path
             class="needle"
             d="M 23 32 a 5 5 0 0 1 10 0 V 196 L 23 196 Z"
             fill="url(#needleGrad)"
             mask="url(#needleEye)"
           />
-          <!-- brilhos do metal (sem cobrir o furo) -->
+          brilhos do metal (sem cobrir o furo)
           <g mask="url(#needleEye)">
             <path d="M 25.3 44 V 190" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="2.2" stroke-linecap="butt" opacity="0.55" />
             <path d="M 31.3 48 V 192" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.8" stroke-linecap="butt" />
             <path d="M 27.9 60 V 196" fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="1.6" stroke-linecap="butt" />
           </g>
-          <!-- contorno para dar acabamento -->
+          contorno para dar acabamento
           <path
             d="M 23 32 a 5 5 0 0 1 10 0 V 196 L 23 196 Z"
             fill="none"
             stroke="rgba(34,42,46,0.45)"
             stroke-width="0.6"
           />
-          <!-- sombra onde a agulha entra no fundo -->
+          sombra onde a agulha entra no fundo
           <ellipse cx="26" cy="198" rx="13" ry="4.5" fill="rgba(0,0,0,0.34)" filter="url(#needleBlur)" />
           <ellipse cx="27" cy="197" rx="7" ry="2.4" fill="rgba(0,0,0,0.45)" filter="url(#needleBlur)" />
-          <!-- ponta: reaparece do outro lado do fundo -->
+          ponta: reaparece do outro lado do fundo
           <ellipse cx="28" cy="217" rx="10" ry="3.2" fill="rgba(0,0,0,0.3)" filter="url(#needleBlur)" />
           <path d="M 24.8 216 L 28 302 L 31.2 216 Z" fill="url(#needleGrad)" />
           <path d="M 27.4 221 L 28 296" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1" stroke-linecap="butt" />
           <path d="M 24.8 216 L 28 302 L 31.2 216 Z" fill="none" stroke="rgba(34,42,46,0.45)" stroke-width="0.5" />
-          <!-- furo da agulha: borda e sombra interna -->
+          furo da agulha: borda e sombra interna
           <ellipse cx="28" cy="62" rx="3" ry="22" fill="none" stroke="rgba(45,54,58,0.65)" stroke-width="0.9" />
                       <ellipse cx="28" cy="63" rx="2.3" ry="18" fill="rgba(8,18,14,0.26)" />
         </g>
 
-        <!-- fio saindo do furo para a frente da agulha -->
+        fio saindo do furo para a frente da agulha
         <path class="thread-line thread-thin" :d="threadPath" />
-        <!-- sombra na saída do furo, para a cor não dar salto -->
+        sombra na saída do furo, para a cor não dar salto
         <path
           d="M 25.5 78 V 90"
           fill="none"
@@ -473,19 +493,19 @@
           mask="url(#seamMask)"
         />
 
-        <!-- Carretéis no fim da linha, na transição para o rodapé -->
+        Carretéis no fim da linha, na transição para o rodapé
         <g :transform="`translate(-2 ${threadHeight - 8})`">
-          <!-- sombra do carretel de trás -->
+          sombra do carretel de trás
           <g transform="translate(24 -6) rotate(-2 32 72) scale(0.88)">
             <ellipse cx="30" cy="90" rx="27" ry="5.5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
           </g>
-          <!-- carretel de trás -->
+          carretel de trás
           <use href="#spoolUnit" transform="translate(24 -6) rotate(-2 32 72) scale(0.88)" />
-                    <!-- sombra do carretel da frente -->
+                    sombra do carretel da frente
           <ellipse cx="30" cy="88" rx="27" ry="5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
-          <!-- carretel da frente, onde o fio termina -->
+          carretel da frente, onde o fio termina
           <use href="#spoolUnit" />
-          <!-- fim do fio: uma volta no corpo do carretel (emenda contínua com o fio principal) -->
+          fim do fio: uma volta no corpo do carretel (emenda contínua com o fio principal)
           <path
             :d="spoolWrapPath"
             fill="none"
@@ -498,14 +518,15 @@
             class="thread-line thread-thin"
             :d="spoolWrapPath"
           />
-                    <!-- sombra do carretel deitado (no chão, não na base) -->
+                    sombra do carretel deitado (no chão, não na base)
           <ellipse cx="46" cy="106" rx="30" ry="4.5" fill="rgba(0,0,0,0.28)" filter="url(#needleBlur)" />
-          <!-- carretel deitado, na frente -->
+          carretel deitado, na frente
           <use href="#spoolUnit" transform="translate(48 82) rotate(88) translate(-32 -42)" />
         </g>
         </g>
       </svg>
     </div>
+    -->
 
     <AddFooter />
   </section>
@@ -513,6 +534,7 @@
 
 <script>
 import { useHead } from '@vueuse/head'
+import api from '@/Axios'
 import AddFooter from '@/components/Footer.vue'
 
 export default {
@@ -585,9 +607,13 @@ export default {
       lead: { nome: "", email: "", whatsapp: "", equipe: "" },
       leadErro: "",
       leadEnviado: false,
+      leadEnviando: false,
+      faqAberta: null,
+      /* Código da agulha, fio e carretéis comentado por enquanto
       threadTop: 0,
       threadHeight: 0,
       spoolWinds: [16, 19.5, 23, 26.5, 30, 33.5, 37, 40.5, 44, 47.5, 51, 54.5, 58, 61.5, 65, 68.5, 72],
+      */
       caracteristicas: [
         { nome: "Controle de produção", valores: [true, true] },
         { nome: "Gestão de equipes", valores: [true, true] },
@@ -601,6 +627,7 @@ export default {
   },
   mounted() {
     this.setupReveal()
+    /* Código da agulha, fio e carretéis comentado por enquanto
     this.measureThread()
     this.handleResize = () => this.measureThread()
     window.addEventListener("resize", this.handleResize)
@@ -612,11 +639,14 @@ export default {
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => this.measureThread())
     }
+    */
   },
   beforeUnmount() {
+    /* Código da agulha, fio e carretéis comentado por enquanto
     window.removeEventListener("resize", this.handleResize)
     window.removeEventListener("load", this.handleResize)
     if (this.resizeObserver) this.resizeObserver.disconnect()
+    */
     if (this.revealObserver) this.revealObserver.disconnect()
   },
   computed: {
@@ -626,6 +656,7 @@ export default {
     linkWhatsappTeste() {
       return this.whatsappUrl("Olá! Quero começar o teste grátis de 30 dias do LinhaTex.")
     },
+    /* Código da agulha, fio e carretéis comentado por enquanto
     threadInfo() {
       const H = this.threadHeight
       if (!H || H < 460) return { d: "", endX: 0, endY: 0, tanX: 0, tanY: 1 }
@@ -694,6 +725,7 @@ export default {
         `C ${f(20)} ${f(36)} ${f(15.5)} ${f(38.4)} ${f(11.6)} ${f(39.6)}`
       )
     }
+    */
   },
   methods: {
     // blocos aparecem conforme entram na tela
@@ -722,6 +754,7 @@ export default {
       items.forEach((el) => io.observe(el))
       this.revealObserver = io
     },
+    /* Código da agulha, fio e carretéis comentado por enquanto
     measureThread() {
       const root = this.$el
       if (!root || !root.querySelector) return
@@ -742,8 +775,11 @@ export default {
       this.threadTop = top
       this.threadHeight = height
     },
-    enviarLead() {
+    */
+    async enviarLead() {
+      if (this.leadEnviando) return;
       this.leadErro = "";
+      this.leadEnviado = false;
       const nome = this.lead.nome.trim();
       const email = this.lead.email.trim();
       const whatsapp = this.lead.whatsapp.trim();
@@ -759,6 +795,25 @@ export default {
         this.leadErro = "Informe um WhatsApp com DDD.";
         return;
       }
+
+      this.leadEnviando = true;
+      try {
+        await api.post("/site/leads", {
+          nome,
+          email,
+          whatsapp,
+          equipe: this.lead.equipe
+        });
+      } catch (error) {
+        this.leadErro =
+          error?.response?.data?.erro ||
+          error?.response?.data?.message ||
+          "Não foi possível salvar seus dados. Tente novamente.";
+        this.leadEnviando = false;
+        return;
+      }
+      this.leadEnviando = false;
+
       const texto =
         "Olá! Quero começar o teste grátis de 30 dias do LinhaTex.\n" +
         `Nome: ${nome}\n` +
@@ -771,6 +826,9 @@ export default {
     },
     whatsappUrl(texto) {
       return `https://wa.me/5584994280599?text=${encodeURIComponent(texto)}`;
+    },
+    toggleFaq(i) {
+      this.faqAberta = this.faqAberta === i ? null : i
     },
     celula(valor) {
       if (valor === true) return "✓"
@@ -788,10 +846,9 @@ export default {
   --verde-escuro: #0d3927;
   --verde-claro: #145a32;
 }
-/* Camada decorativa */
+/* Camada decorativa: agulha, fio e carretéis (comentado por enquanto)
 .thread-layer {
   position: absolute;
-  /* centralizado na margem verde entre a borda da página e os blocos */
   left: max(0px, calc(25% - 356px));
   width: 80px;
   z-index: 1;
@@ -825,6 +882,7 @@ export default {
     display: none;
   }
 }
+*/
 
 .ai-section,
 .lead-section {
@@ -1267,9 +1325,9 @@ export default {
 /* Notebook */
 .laptop-wrap {
   position: relative;
-  width: 560px;
+  width: 620px;
   max-width: 100%;
-  flex: 0 1 560px;
+  flex: 0 1 620px;
 }
 
 .laptop-mockup {
@@ -1799,47 +1857,89 @@ export default {
   color: #0d3927;
   border-radius: 14px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+  transition: box-shadow 0.35s ease;
 }
 
-.faq-item summary {
+.faq-item.open {
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2);
+}
+
+.faq-question {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  list-style: none;
-  cursor: pointer;
+  width: 100%;
   padding: 18px 22px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 1rem;
   font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.3s ease;
 }
 
-.faq-item summary::-webkit-details-marker {
-  display: none;
+.faq-question:focus-visible {
+  outline: 2px solid #145a32;
+  outline-offset: -2px;
 }
 
-.faq-item summary::after {
-  content: '+';
+.faq-question i {
   flex-shrink: 0;
-  font-size: 1.4rem;
-  font-weight: 500;
+  font-size: 1.1rem;
   line-height: 1;
   color: #145a32;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.faq-item[open] summary {
+.faq-item.open .faq-question {
   color: #145a32;
 }
 
-.faq-item[open] summary::after {
-  content: '−';
+.faq-item.open .faq-question i {
+  transform: rotate(45deg);
 }
 
-.faq-item p {
+.faq-answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.faq-item.open .faq-answer {
+  grid-template-rows: 1fr;
+}
+
+.faq-answer-inner {
+  overflow: hidden;
+}
+
+.faq-answer p {
   margin: 0;
-  padding: 0 22px 20px;
+  padding: 0 22px;
   font-size: 0.93rem;
   line-height: 1.6;
   color: #3f4d45;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.3s ease, transform 0.4s ease, padding 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.faq-item.open .faq-answer p {
+  padding-bottom: 20px;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-answer,
+  .faq-question i,
+  .faq-answer p {
+    transition: none;
+  }
 }
 
 /* CTA e captura de leads */
@@ -1989,6 +2089,12 @@ export default {
   transform: translateY(-2px);
 }
 
+.lead-submit:disabled {
+  opacity: 0.7;
+  cursor: wait;
+  transform: none;
+}
+
 .lead-whats {
   display: flex;
   align-items: center;
@@ -2130,7 +2236,7 @@ export default {
 
   .laptop-wrap {
     width: 100%;
-    max-width: 360px;
+    max-width: 390px;
     flex: 0 1 auto;
     margin: 0 auto;
   }

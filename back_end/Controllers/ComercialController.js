@@ -242,8 +242,78 @@ async function atualizarStatusLead(req, res) {
 }
 
 
+// Cadastra um lead vindo do formulário público do site
+async function criarLeadSite(req, res) {
+  try {
+    const { nome, email, whatsapp, equipe } = req.body || {};
+
+    const nomeLimpo = typeof nome === 'string' ? nome.trim() : '';
+    const emailLimpo = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const whatsappLimpo = typeof whatsapp === 'string' ? whatsapp.trim() : '';
+    const equipeLimpa = typeof equipe === 'string' ? equipe.trim() : '';
+
+    if (!nomeLimpo || !emailLimpo || !whatsappLimpo || !equipeLimpa) {
+      return res.status(400).json({
+        erro: 'Preencha nome, e-mail, WhatsApp e o tamanho da equipe.'
+      });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpo)) {
+      return res.status(400).json({ erro: 'Informe um e-mail válido.' });
+    }
+
+    if (whatsappLimpo.replace(/\D/g, '').length < 10) {
+      return res.status(400).json({ erro: 'Informe um WhatsApp com DDD.' });
+    }
+
+    const equipesValidas = [
+      '1 a 5 pessoas',
+      '6 a 15 pessoas',
+      '16 a 30 pessoas',
+      '31 a 60 pessoas',
+      'Mais de 60 pessoas'
+    ];
+
+    if (!equipesValidas.includes(equipeLimpa)) {
+      return res.status(400).json({ erro: 'Tamanho de equipe inválido.' });
+    }
+
+    if (
+      nomeLimpo.length > 120 ||
+      emailLimpo.length > 191 ||
+      whatsappLimpo.length > 30
+    ) {
+      return res.status(400).json({ erro: 'Dados muito longos.' });
+    }
+
+    const lead = await prisma.leads.create({
+      data: {
+        nome: nomeLimpo,
+        contatoNome: nomeLimpo,
+        contatoEmail: emailLimpo,
+        contatoTelefone: whatsappLimpo,
+        tamanhoEquipe: equipeLimpa,
+        origem: 'site',
+        status: 'não contatado'
+      }
+    });
+
+    return res.status(201).json({
+      ok: true,
+      id: lead.id
+    });
+  } catch (error) {
+    console.error('Erro ao salvar lead do site:', error);
+
+    return res.status(500).json({
+      erro: 'Não foi possível salvar seus dados. Tente novamente.'
+    });
+  }
+}
+
 module.exports = {
   listarLeads,
   criarLead,
+  criarLeadSite,
   atualizarStatusLead
 };
