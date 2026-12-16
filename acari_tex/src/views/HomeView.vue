@@ -29,7 +29,7 @@
       <!-- Notebook -->
       <div class="laptop-wrap fade-in-right">
         <img
-          src="@/assets/notebook-linhatex.png"
+          src="/img/notebook-linhatex.png"
           alt="Notebook com o painel de acompanhamento de produção do LinhaTex"
           class="laptop-mockup"
         />
