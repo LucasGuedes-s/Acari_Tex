@@ -2018,7 +2018,7 @@ export default {
             const anterior = linha.registros[hora]
             linha.registros[hora] = {
               quantidade: (anterior?.quantidade || 0) + (producao.quantidade_pecas || 0),
-              tempoProduzido: (anterior?.tempoProduzido || 0) + (producao.tempo_produzido || 60),
+              tempoProduzido: (anterior?.tempoProduzido || 0) + (producao.tempo_produzido || (producao.hora_registro === '16:54' ? 84 : 60)),
             }
           }
 

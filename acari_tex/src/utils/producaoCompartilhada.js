@@ -24,7 +24,16 @@ export function minutosParaHora(minutos) {
  * início e INCLUI a hora final (ex.: 08:00→11:30 = 08,09,10,11:30).
  * As chaves de `registros` da tela seguem exatamente esta sequência.
  */
+export const HORARIOS_TARDE_NOVOS = ['13:30', '14:30', '15:30', '16:54']
+
+export function duracaoSlotMinutos(hora) {
+  return hora === '16:54' ? 84 : 60
+}
+
 export function gerarSequenciaHoras(inicio, fim) {
+  if (inicio === '13:30' && fim === '16:54') {
+    return [...HORARIOS_TARDE_NOVOS]
+  }
   if (!inicio) return []
   const inicioMin = horaParaMinutos(inicio)
   const fimMin = horaParaMinutos(fim)
@@ -79,10 +88,10 @@ function parseDataLocal(data) {
  */
 export function minutosDisponiveisDia(data, janelas = null) {
   if (janelas?.manha && janelas?.tarde) {
-    const qtd =
-      gerarSequenciaHoras(janelas.manha.inicio, janelas.manha.fim).length +
-      gerarSequenciaHoras(janelas.tarde.inicio, janelas.tarde.fim).length
-    return qtd * 60
+    const manha = gerarSequenciaHoras(janelas.manha.inicio, janelas.manha.fim)
+    const tarde = gerarSequenciaHoras(janelas.tarde.inicio, janelas.tarde.fim)
+    const total = manha.length * 60 + tarde.reduce((s, h) => s + duracaoSlotMinutos(h), 0)
+    return total
   }
   const d = parseDataLocal(data)
   d.setHours(0, 0, 0, 0)
@@ -359,8 +368,10 @@ export function calcularMinutosAusenciaFuncionario(funcionario, tempoDisponivelD
   if (ausencia.tipo === 'parcial' && Array.isArray(ausencia.periodos)) {
     const faixas = janelas?.manha && janelas?.tarde
       ? [
-        [horaParaMinutos(janelas.manha.inicio), horaParaMinutos(janelas.manha.fim)],
-        [horaParaMinutos(janelas.tarde.inicio), horaParaMinutos(janelas.tarde.fim)],
+        ...gerarSequenciaHoras(janelas.manha.inicio, janelas.manha.fim)
+          .map(h => [horaParaMinutos(h), horaParaMinutos(h) + 60]),
+        ...gerarSequenciaHoras(janelas.tarde.inicio, janelas.tarde.fim)
+          .map(h => [horaParaMinutos(h), horaParaMinutos(h) + duracaoSlotMinutos(h)]),
       ]
       : null
 
@@ -419,7 +430,7 @@ export function calcularTempoUtilizadoLinha(linha, funcionario = null) {
   if (!linha?.registros) return 0
   return Object.entries(linha.registros).reduce((soma, [hora, reg]) => {
     if (funcionario && horaBloqueadaPorAusencia(funcionario, hora)) return soma
-    if (reg && reg.quantidade > 0) return soma + (reg.tempoProduzido || 60)
+    if (reg && reg.quantidade > 0) return soma + (reg.tempoProduzido || duracaoSlotMinutos(hora))
     return soma
   }, 0)
 }
@@ -496,7 +507,7 @@ export function calcularEficienciaLinhaPadrao(linha, funcionario, etapasPorId) {
     if (funcionario && horaBloqueadaPorAusencia(funcionario, hora)) continue
     if (reg && reg.quantidade > 0) {
       producaoPonderada += reg.quantidade * sam
-      tempoTrabalhado += reg.tempoProduzido || 60
+      tempoTrabalhado += reg.tempoProduzido || duracaoSlotMinutos(hora)
     }
   }
   return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado })
@@ -512,7 +523,7 @@ export function calcularEficienciaLinhaReferencia(funcionario, linha, etapasPorI
     if (funcionario && horaBloqueadaPorAusencia(funcionario, hora)) continue
     if (reg && reg.quantidade > 0) {
       producaoPonderada += reg.quantidade * sam
-      tempoTrabalhado += reg.tempoProduzido || 60
+      tempoTrabalhado += reg.tempoProduzido || duracaoSlotMinutos(hora)
     }
   }
   return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado })
