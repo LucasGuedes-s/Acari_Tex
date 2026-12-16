@@ -28,64 +28,92 @@
 
       <!-- Notebook -->
       <div class="laptop-wrap fade-in-right">
-        <div class="laptop-shadow" aria-hidden="true"></div>
-        <div class="laptop-stage">
-          <div class="laptop-lid">
-            <div class="laptop-screen">
-              <span class="laptop-cam" aria-hidden="true"></span>
-              <img src="@/assets/notebook-dashboard.png" alt="Painel de acompanhamento de produção no notebook" />
-            </div>
-          </div>
-          <div class="laptop-deck">
-            <div class="laptop-keys" aria-hidden="true">
-              <i v-for="n in 75" :key="n"></i>
-            </div>
-            <div class="laptop-pad" aria-hidden="true"></div>
-            <div class="laptop-lip" aria-hidden="true"></div>
-          </div>
-        </div>
+        <img
+          src="@/assets/notebook-linhatex.png"
+          alt="Notebook com o painel de acompanhamento de produção do LinhaTex"
+          class="laptop-mockup"
+        />
       </div>
     </div>
 
     <!-- Funcionalidades -->
     <div class="features" id="funcionalidades" data-reveal="fade">
-      <h2>Funcionalidades que fazem a diferença</h2>
-      <p class="features-sub">Veja o que o LinhaTex faz no dia a dia da sua fábrica.</p>
-      <div
-        class="features-carousel"
-        ref="carousel"
-        @mouseenter="pauseAuto"
-        @mouseleave="resumeAuto"
-        @scroll="onScroll"
-      >
-        <div class="carousel-track">
-          <article
-            v-for="(f, i) in features"
-            :key="i"
-            class="feature-card"
-            data-reveal
-          >
-            <div class="feature-head">
-              <span class="icon"><i :class="f.icon" aria-hidden="true"></i></span>
-              <h3>{{ f.title }}</h3>
+      <div class="features-head">
+        <span class="features-brand">LinhaTex</span>
+        <h2>
+          O LinhaTex cuida da <span class="hl">produção inteira</span> — do apontamento ao
+          relatório, <span class="hl">em tempo real</span>.
+        </h2>
+      </div>
+
+      <div class="bento-grid">
+        <article class="bento-card bento-live" data-reveal>
+          <span class="bento-badge"><i class="bi bi-broadcast" aria-hidden="true"></i> Ao vivo</span>
+          <strong class="bento-big">Tempo real</strong>
+          <div class="bento-copy">
+            <h3>Acompanhamento de produção</h3>
+            <p>
+              Veja a eficiência, as peças produzidas e o andamento de cada OP por etapa e por
+              profissional, atualizado a cada apontamento.
+            </p>
+          </div>
+        </article>
+
+        <div class="bento-col">
+          <article class="bento-card bento-offline" data-reveal>
+            <div class="bento-copy">
+              <h3>Registro offline</h3>
+              <p>
+                Sem internet? O apontamento continua. Os lançamentos ficam na fila e são
+                reenviados sozinhos quando a conexão volta.
+              </p>
             </div>
-            <p>{{ f.desc }}</p>
-            <ul class="feature-more">
-              <li v-for="(item, j) in f.more" :key="j">{{ item }}</li>
-            </ul>
+            <div class="bento-chips">
+              <span class="bento-chip-icon"><i class="bi bi-wifi-off" aria-hidden="true"></i></span>
+              <span>Offline</span>
+              <span>Fila</span>
+              <span>Reenvio automático</span>
+            </div>
+          </article>
+
+          <article class="bento-card bento-zero" data-reveal>
+            <strong class="bento-big">0</strong>
+            <div class="bento-copy">
+              <h3>lançamentos perdidos</h3>
+              <p>A fila entra sozinha quando a conexão volta.</p>
+            </div>
           </article>
         </div>
-      </div>
-      <div class="carousel-dots">
-        <button
-          v-for="(f, i) in features"
-          :key="i"
-          type="button"
-          class="carousel-dot"
-          :class="{ active: i === activeIndex }"
-          :aria-label="`Ir para ${f.title}`"
-          @click="goTo(i)"
-        />
+
+        <article class="bento-card bento-report" data-reveal>
+          <span class="bento-badge"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</span>
+          <strong class="bento-big">14</strong>
+          <div class="bento-copy">
+            <h3>partes no relatório completo</h3>
+            <p>
+              Gere PDFs de qualquer período — diário, semanal, mensal ou personalizado — por
+              etapa, por profissional e por OP. O apontamento do dia também sai em PDF e Excel.
+            </p>
+          </div>
+        </article>
+
+        <article class="bento-card bento-flow" data-reveal>
+          <div class="bento-copy">
+            <h3>Do cadastro da OP à expedição, em um só lugar</h3>
+            <p>
+              Cadastre a OP em três passos ou importe por planilha Excel ou PDF (até 8 MB).
+              Acompanhe o quadro em visão Quadro ou Lista, com filtro por status, e dê a cada
+              profissional o seu próprio acesso.
+            </p>
+          </div>
+          <div class="bento-tags">
+            <span><i class="bi bi-upload" aria-hidden="true"></i> Importa planilha e PDF</span>
+            <span><i class="bi bi-kanban" aria-hidden="true"></i> Quadro ou Lista</span>
+            <span><i class="bi bi-people" aria-hidden="true"></i> Acessos individuais</span>
+            <span><i class="bi bi-stars" aria-hidden="true"></i> Inteligência Prod.</span>
+            <span><i class="bi bi-window" aria-hidden="true"></i> Funciona no navegador</span>
+          </div>
+        </article>
       </div>
     </div>
 
@@ -98,7 +126,7 @@
         <table class="plans-table">
           <colgroup>
             <col style="width: 30%" />
-            <col /><col /><col />
+            <col /><col />
           </colgroup>
           <thead>
             <tr>
@@ -112,8 +140,8 @@
           <tbody>
             <tr v-for="(caracteristica, i) in caracteristicas" :key="i">
               <th scope="row">{{ caracteristica.nome }}</th>
-              <td v-for="(valor, j) in caracteristica.valores" :key="j">
-                {{ celula(valor) }}
+              <td v-for="(plano, j) in planos" :key="j">
+                {{ celula(caracteristica.valores[j]) }}
               </td>
             </tr>
           </tbody>
@@ -207,32 +235,7 @@
       </div>
     </section>
 
-    <!-- Depoimentos -->
-    <section class="testimonials" id="depoimentos" data-reveal="fade">
-      <h2>Quem já usa o LinhaTex</h2>
-      <p class="section-sub">Confecções que trocaram o caderno e a planilha por números ao vivo.</p>
-      <div class="testimonials-grid">
-        <article v-for="(d, i) in depoimentos" :key="i" class="testimonial-card">
-          <div class="testimonial-photo">
-            <img :src="d.foto" :alt="`Foto da confecção ${d.nome}`" loading="lazy" />
-          </div>
-          <div class="testimonial-body">
-            <p class="testimonial-metric">
-              <strong>{{ d.numero }}</strong>
-              <span>{{ d.metricaLabel }}</span>
-            </p>
-            <p class="testimonial-text">“{{ d.texto }}”</p>
-            <p class="testimonial-who">
-              <strong>{{ d.nome }}</strong>
-              <span>{{ d.local }}</span>
-            </p>
-          </div>
-        </article>
-      </div>
-      <p class="testimonials-note">
-        Conteúdo de exemplo: nomes, fotos e resultados ilustrativos. Substitua pelos depoimentos reais das confecções clientes.
-      </p>
-    </section>
+    <!-- Depoimentos: adicionar quando houver depoimentos reais -->
 
     <!-- FAQ -->
     <section class="faq" id="faq" data-reveal="fade">
@@ -511,9 +514,6 @@
 <script>
 import { useHead } from '@vueuse/head'
 import AddFooter from '@/components/Footer.vue'
-import depoimento1 from '@/assets/depoimento-1.jpg'
-import depoimento2 from '@/assets/depoimento-2.jpg'
-import depoimento3 from '@/assets/depoimento-3.jpg'
 
 export default {
   name: "LandingHome",
@@ -541,46 +541,9 @@ export default {
   },
   data() {
     return {
-      features: [
-        { icon: "bi bi-bar-chart-line", title: "Relatórios e indicadores ao vivo", desc: "Acompanhe a produção em tempo real e gere relatórios em PDF do período.", more: ["PDFs por parte ou relatório completo com 14 partes", "Qualquer período: diário, semanal, mensal ou personalizado", "Apontamento do dia em PDF e Excel"] },
-        { icon: "bi bi-stopwatch", title: "Controle de etapas", desc: "Registre e monitore cada fase da produção têxtil.", more: ["Etapas com tempo padrão, grupos e importação por planilha", "Cronoanálise para medir e atualizar o tempo de referência", "OPs vinculadas a cada etapa, do corte à expedição"] },
-        { icon: "bi bi-people", title: "Gestão de equipes", desc: "Organize os times e calcule tempos médios de execução.", more: ["Cadastro com função, outras funções, foto e permissão de acesso", "Busca por nome e edição do cadastro", "Tempos médios e eficiência por pessoa e por etapa"] },
-        { icon: "bi bi-kanban", title: "Ordens de produção", desc: "Cadastre a OP em três etapas, importe por planilha ou PDF e acompanhe o quadro por status.", more: ["OP em três passos ou importada por planilha Excel ou PDF (até 8 MB)", "Quadro de Produção em visão Quadro ou Lista, com filtro por status"] },
-        { icon: "bi bi-wifi-off", title: "Registro offline", desc: "Anote a produção mesmo sem internet. Os dados são reenviados quando a conexão volta.", more: ["Apontamento por hora com atalhos Dia todo, Manhã e Tarde", "Indicador Offline e contagem de campos pendentes", "Fila enviada sozinha quando a conexão volta"] }
-      ],
-      activeIndex: 0,
-      autoTimer: null,
-      paused: false,
       planos: [
-        { nome: "Essencial", preco: "Sob consulta" },
-        { nome: "Profissional", preco: "Sob consulta" },
-        { nome: "Sob demanda", preco: "Sob consulta" }
-      ],
-      depoimentos: [
-        {
-          nome: "Confecção Estrela do Vale",
-          local: "Corte e costura · exemplo ilustrativo",
-          foto: depoimento1,
-          numero: "18%",
-          metricaLabel: "menos tempo de corte",
-          texto: "Antes o corte só aparecia no fim do dia. Com o apontamento por hora e o painel ao vivo, ajustamos a fila e reduzimos 18% do tempo de corte."
-        },
-        {
-          nome: "Facção Nova Costura",
-          local: "Facção de costura · exemplo ilustrativo",
-          foto: depoimento2,
-          numero: "+6,4 p.p.",
-          metricaLabel: "na eficiência geral",
-          texto: "A tela Inteligência Prod. mostrou uma realocação que a gente não enxergava a olho nu. Confirmamos a troca de etapa e a eficiência geral subiu."
-        },
-        {
-          nome: "Confecção Bela Trama",
-          local: "Costura e acabamento · exemplo ilustrativo",
-          foto: depoimento3,
-          numero: "0",
-          metricaLabel: "lançamentos perdidos sem internet",
-          texto: "A internet da fábrica oscila, mas o apontamento não para. Os lançamentos ficam na fila e entram sozinhos quando a conexão volta."
-        }
+        { nome: "Essencial", preco: "R$ 349,90/mês" },
+        { nome: "Profissional", preco: "R$ 377,00/mês" }
       ],
       faqs: [
         {
@@ -626,13 +589,13 @@ export default {
       threadHeight: 0,
       spoolWinds: [16, 19.5, 23, 26.5, 30, 33.5, 37, 40.5, 44, 47.5, 51, 54.5, 58, 61.5, 65, 68.5, 72],
       caracteristicas: [
-        { nome: "Controle de produção", valores: ["", "", ""] },
-        { nome: "Gestão de equipes", valores: ["", "", ""] },
-        { nome: "Relatórios em tempo real", valores: ["", "", ""] },
-        { nome: "Inteligência artificial", valores: ["", "", ""] },
-        { nome: "Suporte", valores: ["", "", ""] },
-        { nome: "Treinamento da equipe", valores: ["", "", ""] },
-        { nome: "Personalização", valores: ["", "", ""] }
+        { nome: "Controle de produção", valores: [true, true] },
+        { nome: "Gestão de equipes", valores: [true, true] },
+        { nome: "Relatórios em tempo real", valores: [true, true] },
+        { nome: "Suporte", valores: [true, true] },
+        { nome: "Treinamento da equipe", valores: [true, true] },
+        { nome: "Inteligência artificial", valores: [false, true] },
+        { nome: "Personalização", valores: [false, true] }
       ]
     }
   },
@@ -649,14 +612,12 @@ export default {
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => this.measureThread())
     }
-    this.$nextTick(() => this.startAuto())
   },
   beforeUnmount() {
     window.removeEventListener("resize", this.handleResize)
     window.removeEventListener("load", this.handleResize)
     if (this.resizeObserver) this.resizeObserver.disconnect()
     if (this.revealObserver) this.revealObserver.disconnect()
-    this.stopAuto()
   },
   computed: {
     linkWhatsapp() {
@@ -781,61 +742,6 @@ export default {
       this.threadTop = top
       this.threadHeight = height
     },
-    startAuto() {
-      this.stopAuto()
-      this.autoTimer = setInterval(() => {
-        if (this.paused) return
-        this.activeIndex = (this.activeIndex + 1) % this.features.length
-        this.scrollToActive()
-      }, 3500)
-    },
-    stopAuto() {
-      if (this.autoTimer) {
-        clearInterval(this.autoTimer)
-        this.autoTimer = null
-      }
-    },
-    pauseAuto() {
-      this.paused = true
-    },
-    resumeAuto() {
-      this.paused = false
-    },
-    goTo(i) {
-      this.activeIndex = i
-      this.scrollToActive()
-    },
-    scrollToActive() {
-      const c = this.$refs.carousel
-      if (!c) return
-      const cards = c.querySelectorAll('.feature-card')
-      const card = cards[this.activeIndex]
-      if (!card) return
-      const cRect = c.getBoundingClientRect()
-      const cardRect = card.getBoundingClientRect()
-      const target = c.scrollLeft + (cardRect.left - cRect.left)
-      c.scrollTo({ left: target, behavior: 'smooth' })
-    },
-    onScroll() {
-      const c = this.$refs.carousel
-      if (!c) return
-      const cards = Array.from(c.querySelectorAll('.feature-card'))
-      if (!cards.length) return
-      let nearest = 0
-      let min = Infinity
-      cards.forEach((card, i) => {
-        // compare by card center relative to viewport
-        const cardRect = card.getBoundingClientRect()
-        const cRect = c.getBoundingClientRect()
-        const center = cardRect.left + cardRect.width / 2 - cRect.left
-        const dist = Math.abs(center - cRect.width / 2)
-        if (dist < min) {
-          min = dist
-          nearest = i
-        }
-      })
-      this.activeIndex = nearest
-    },
     enviarLead() {
       this.leadErro = "";
       const nome = this.lead.nome.trim();
@@ -920,7 +826,6 @@ export default {
   }
 }
 
-.features,
 .ai-section,
 .lead-section {
   width: calc(100% - 48px);
@@ -1246,7 +1151,6 @@ export default {
 #funcionalidades,
 #planos,
 #inteligencia,
-#depoimentos,
 #faq,
 #agendar,
 #contato {
@@ -1366,141 +1270,13 @@ export default {
   width: 560px;
   max-width: 100%;
   flex: 0 1 560px;
-  height: 500px;
-  perspective: 1700px;
-  perspective-origin: 50% 40%;
 }
 
-.laptop-shadow {
-  position: absolute;
-  left: 8%;
-  right: 0;
-  bottom: 10px;
-  height: 50px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.5);
-  filter: blur(22px);
-  transform: rotate(4deg);
-}
-
-.laptop-stage {
-  position: absolute;
-  top: 0;
-  left: 16px;
-  width: 560px;
-  height: 400px;
-  transform-style: preserve-3d;
-  transform: scale(0.86) rotateX(-24deg) rotateY(-22deg) rotateZ(6deg);
-  transform-origin: 50% 50%;
-}
-
-.laptop-lid {
-  position: absolute;
-  left: 0;
-  top: 36px;
-  width: 100%;
-  height: 294px;
-  transform-origin: 50% 100%;
-  transform: rotateX(10deg);
-  transform-style: preserve-3d;
-}
-
-.laptop-screen {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 15px 14px 17px;
-  background: linear-gradient(180deg, #1b1f22 0%, #0e1113 100%);
-  border-radius: 16px 16px 5px 5px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.6);
-}
-
-.laptop-cam {
-  position: absolute;
-  top: 5px;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  margin-left: -2.5px;
-  border-radius: 50%;
-  background: #2c3a3a;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-
-.laptop-screen img {
+.laptop-mockup {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: fill;
-  border-radius: 2px;
-  background: #fff;
-}
-
-.laptop-deck {
-  position: absolute;
-  left: 0;
-  top: 330px;
-  width: 100%;
-  height: 300px;
-  box-sizing: border-box;
-  padding: 26px 30px 0;
-  background: linear-gradient(180deg, #e3e6e8 0%, #cfd3d6 32%, #b7bcc0 100%);
-  border-radius: 5px 5px 22px 22px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -3px 5px rgba(0, 0, 0, 0.22);
-  transform-origin: 50% 0%;
-  transform: rotateX(85deg);
-  transform-style: preserve-3d;
-}
-
-.laptop-deck::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 12px;
-  border-radius: 5px 5px 0 0;
-  background: linear-gradient(180deg, #2a2e31, #14171a);
-}
-
-.laptop-keys {
-  display: grid;
-  grid-template-columns: repeat(15, 1fr);
-  gap: 4px;
-  margin: 6px 12px 0;
-  padding: 14px 10px 10px;
-  background: linear-gradient(180deg, #a9aeb2, #9aa0a4);
-  border-radius: 6px;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
-}
-
-.laptop-keys i {
-  display: block;
-  height: 14px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #2b3033 0%, #15181a 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 0 rgba(0, 0, 0, 0.4);
-}
-
-.laptop-pad {
-  width: 36%;
-  height: 80px;
-  margin: 16px auto 0;
-  border-radius: 7px;
-  background: linear-gradient(180deg, #d3d7da, #c3c8cb);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.12);
-}
-
-.laptop-lip {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 20%;
-  height: 7px;
-  margin-left: -10%;
-  border-radius: 6px 6px 0 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.06));
+  height: auto;
+  filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.35));
 }
 
 /* Animações */
@@ -1538,141 +1314,276 @@ export default {
 
 /* Funcionalidades */
 .features {
+  width: calc(100% - 48px);
+  max-width: 1240px;
   margin: 32px auto 0;
-  color: var(--verde-escuro);
-  text-align: center;
-}
-
-.features h2 {
-  font-size: 2rem;
-  color: var(--verde-escuro);
-  margin-bottom: 10px;
-}
-
-.features-sub {
-  color: #666;
-  margin-bottom: 30px;
-}
-
-.features-carousel {
-  max-width: 1100px;
-  margin: 0 auto;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  padding-bottom: 8px;
-}
-
-.features-carousel::-webkit-scrollbar {
-  display: none;
-}
-
-.carousel-track {
-  display: flex;
-  align-items: stretch;
-  gap: 24px;
-  padding: 4px 2px 12px;
-}
-
-.feature-card {
-  background: #fff;
-  color: var(--verde-escuro);
-  border: 1px solid #e0e9e3;
-  border-radius: 16px;
-  padding: 18px;
-  box-shadow: 0 10px 24px rgba(13, 57, 39, 0.08);
-  flex: 0 0 280px;
-  height: 302px;
-  overflow: hidden;
-  scroll-snap-align: start;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, flex-basis 0.2s ease;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.feature-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.feature-card .icon {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: #dcebe1;
-  color: var(--verde-claro);
-  font-size: 1.35rem;
-  line-height: 1;
-}
-
-.feature-card h3 {
-  font-size: 1.15rem;
-  line-height: 1.25;
-  margin: 0;
+  padding: 48px 0 0;
+  color: #fff;
   text-align: left;
 }
 
-.feature-card p {
+.features-head {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 28px;
+}
+
+.features-brand {
+  padding-top: 6px;
   font-size: 0.95rem;
-  line-height: 1.45;
-  color: #3c463f;
-  margin: 0;
+  font-weight: 700;
 }
 
-.feature-more {
-  margin: 0;
-  padding: 8px 0 0 18px;
-  font-size: 0.85rem;
-  color: #3f4d45;
-  line-height: 1.45;
-  border-top: 1px solid #e4ece6;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.feature-more li + li {
-  margin-top: 3px;
-}
-
-@media (hover: hover) and (min-width: 769px) {
-  .feature-card:hover {
-    box-shadow: 0 14px 30px rgba(13, 57, 39, 0.16);
-    flex-basis: 500px;
-  }
-
-  .feature-card:hover .feature-more {
-    visibility: visible;
-    opacity: 1;
-  }
-}
-
-.carousel-dots {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.carousel-dot {
-  width: 10px;
-  height: 10px;
+.features-brand::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
   border-radius: 50%;
-  border: none;
-  background: rgba(13, 57, 39, 0.22);
-  cursor: pointer;
-  padding: 0;
+  background: #145a32;
+  vertical-align: middle;
 }
 
-.carousel-dot.active {
-  background: var(--verde-claro);
+.features-head h2 {
+  max-width: 820px;
+  margin: 0;
+  font-size: clamp(1.6rem, 2.6vw, 2.35rem);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.hl {
+  display: inline-block;
+  padding: 0 0.25em;
+  border-radius: 8px;
+  background: #d9f58a;
+  color: #0d3927;
+  line-height: 1.2;
+}
+
+.bento-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-areas:
+    "live col report"
+    "flow flow flow";
+  gap: 16px;
+}
+
+.bento-col {
+  grid-area: col;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bento-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 20px;
+  color: #0d3927;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+
+.bento-live {
+  grid-area: live;
+  min-height: 300px;
+  background: #e5defc;
+}
+
+.bento-report {
+  grid-area: report;
+  min-height: 300px;
+  background: #f3efe6;
+}
+
+.bento-offline {
+  background: #fff;
+}
+
+.bento-zero {
+  background: #dcf58c;
+}
+
+.bento-flow {
+  grid-area: flow;
+  flex-direction: row;
+  align-items: center;
+  gap: 28px;
+  min-height: 170px;
+  padding: 26px 28px;
+  background: #1c5a3a;
+  color: #f7faf4;
+}
+
+.bento-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(13, 57, 39, 0.08);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.bento-big {
+  font-size: clamp(2.2rem, 3.6vw, 3.2rem);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.bento-live .bento-big {
+  font-size: clamp(2rem, 3vw, 2.7rem);
+}
+
+.bento-copy h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.bento-copy p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #3c463f;
+}
+
+.bento-flow .bento-copy {
+  max-width: 620px;
+}
+
+.bento-flow h3 {
+  font-size: 1.2rem;
+}
+
+.bento-flow p {
+  color: #d6e6dc;
+}
+
+.bento-chips,
+.bento-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bento-chips span,
+.bento-tags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bento-chips span {
+  border: 1px solid #dbe7df;
+  background: #eef5f0;
+  color: #274234;
+}
+
+.bento-chips .bento-chip-icon {
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: #e4f5ea;
+  color: #145a32;
+}
+
+.bento-tags {
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 420px;
+}
+
+.bento-tags span {
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f7faf4;
+  font-size: 0.76rem;
+}
+
+.bento-tags i {
+  color: #d9f58a;
+}
+
+@media (max-width: 900px) {
+  .features-head {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .bento-grid {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "live report"
+      "col col"
+      "flow flow";
+  }
+
+  .bento-col {
+    flex-direction: row;
+  }
+
+  .bento-col .bento-card {
+    flex: 1;
+  }
+
+  .bento-flow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .bento-tags {
+    justify-content: flex-start;
+    max-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .bento-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "live"
+      "col"
+      "report"
+      "flow";
+  }
+
+  .bento-col {
+    flex-direction: column;
+  }
+
+  .bento-live,
+  .bento-report {
+    min-height: 0;
+  }
+
+  .bento-big {
+    font-size: 2.4rem;
+  }
+
+  .bento-tags span {
+    white-space: normal;
+  }
 }
 
 /* Planos */
@@ -1855,15 +1766,7 @@ export default {
   }
 }
 
-/* Depoimentos */
-.testimonials {
-  width: calc(100% - 48px);
-  max-width: 1240px;
-  margin: 44px auto 0;
-  text-align: center;
-}
-
-.testimonials h2,
+/* FAQ */
 .faq h2 {
   font-size: 2rem;
   color: #fff;
@@ -1876,97 +1779,6 @@ export default {
   margin-bottom: 28px;
 }
 
-.testimonials-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  text-align: left;
-}
-
-.testimonial-card {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #fff;
-  color: #0d3927;
-  border-radius: 18px;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.18);
-}
-
-.testimonial-photo {
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: #dce7e0;
-}
-
-.testimonial-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.testimonial-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 1;
-  padding: 18px 20px 20px;
-}
-
-.testimonial-metric {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  color: #145a32;
-}
-
-.testimonial-metric strong {
-  font-size: 1.9rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.testimonial-metric span {
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: #3f5a4b;
-}
-
-.testimonial-text {
-  flex: 1;
-  margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.55;
-  color: #2f3b34;
-}
-
-.testimonial-who {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-}
-
-.testimonial-who strong {
-  font-size: 0.9rem;
-  color: #0d3927;
-}
-
-.testimonial-who span {
-  font-size: 0.78rem;
-  color: #6a7a70;
-}
-
-.testimonials-note {
-  margin-top: 14px;
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.55);
-}
-
-/* FAQ */
 .faq {
   width: calc(100% - 48px);
   max-width: 1000px;
@@ -2213,12 +2025,6 @@ export default {
 }
 
 @media (max-width: 900px) {
-  .testimonials-grid {
-    grid-template-columns: 1fr;
-    max-width: 520px;
-    margin: 0 auto;
-  }
-
   .lead-grid {
     grid-template-columns: 1fr;
     gap: 28px;
@@ -2226,17 +2032,14 @@ export default {
 }
 
 @media (max-width: 768px) {
-  .testimonials,
   .faq {
     width: calc(100% - 32px);
   }
 
-  .testimonials h2,
   .faq h2 {
     font-size: 1.6rem;
   }
 
-  .features,
   .ai-section,
   .lead-section {
     width: calc(100% - 32px);
@@ -2245,7 +2048,8 @@ export default {
   }
 
   .features {
-    padding: 40px 18px;
+    width: calc(100% - 32px);
+    padding: 40px 0 0;
   }
 
   .ai-section {
@@ -2308,20 +2112,9 @@ export default {
 
   .features {
     margin-top: 24px;
-    padding: 40px 18px;
-    border-radius: 18px;
+    padding: 36px 0 0;
   }
 
-  .feature-card {
-    flex: 0 0 85%;
-    height: auto;
-    overflow: visible;
-  }
-
-  .feature-more {
-    visibility: visible;
-    opacity: 1;
-  }
   .content {
     top: -12px;
     text-align: left;
@@ -2337,17 +2130,9 @@ export default {
 
   .laptop-wrap {
     width: 100%;
-    max-width: 340px;
-    height: 295px;
+    max-width: 360px;
     flex: 0 1 auto;
     margin: 0 auto;
-  }
-
-  .laptop-stage {
-    top: 10px;
-    left: 58px;
-    transform-origin: 0 0;
-    transform: scale(0.46) rotateX(-24deg) rotateY(-22deg) rotateZ(6deg);
   }
 }
 </style>

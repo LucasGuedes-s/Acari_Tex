@@ -9,7 +9,6 @@
           <li><a href="#funcionalidades">Funcionalidades</a></li>
           <li><a href="#planos">Planos</a></li>
           <li><a href="#inteligencia">Inteligência Artificial</a></li>
-          <li><a href="#depoimentos">Depoimentos</a></li>
           <li><a href="#faq">Perguntas frequentes</a></li>
           <li><a href="#agendar">Teste grátis</a></li>
           <li><a href="#contato">Contato</a></li>

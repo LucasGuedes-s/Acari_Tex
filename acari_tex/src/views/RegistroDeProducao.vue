@@ -1874,7 +1874,11 @@ export default {
     opcoesHoraFimDe(turno) {
       const cfg = this.configHorarios[turno]
       const inicioMin = this.horaParaMinutos(cfg.inicio)
-      return this.gerarOpcoesHorario(6, 23).filter(h => this.horaParaMinutos(h) > inicioMin)
+      const opcoes = this.gerarOpcoesHorario(6, 23)
+      if (!opcoes.includes('16:54')) opcoes.push('16:54')
+      return opcoes
+        .filter(h => this.horaParaMinutos(h) > inicioMin)
+        .sort((a, b) => this.horaParaMinutos(a) - this.horaParaMinutos(b))
     },
 
     gerarSequenciaHoras(inicio, fim) {
@@ -1907,7 +1911,7 @@ export default {
         if (!salvo) return JSON.parse(JSON.stringify(CONFIG_PADRAO))
 
         const parsed = JSON.parse(salvo)
-        return {
+        const config = {
           manha: {
             inicio: parsed?.manha?.inicio || CONFIG_PADRAO.manha.inicio,
             fim: parsed?.manha?.fim || CONFIG_PADRAO.manha.fim,
@@ -1917,6 +1921,12 @@ export default {
             fim: parsed?.tarde?.fim || CONFIG_PADRAO.tarde.fim,
           },
         }
+        // Migra o horário salvo antigo (13:30–17:00) para a nova jornada (13:30–16:54).
+        if (config.tarde.inicio === '13:30' && config.tarde.fim === '17:00') {
+          config.tarde.fim = CONFIG_PADRAO.tarde.fim
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(config))
+        }
+        return config
       } catch (err) {
         console.warn('Erro ao carregar horários salvos, usando padrão.', err)
         return JSON.parse(JSON.stringify(CONFIG_PADRAO))
