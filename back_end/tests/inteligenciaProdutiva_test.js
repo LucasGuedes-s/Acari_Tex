@@ -192,6 +192,32 @@ const AGORA_20H30 = new Date('2026-11-21T23:30:00.000Z')
 // ══════════════════════════════════════════════════════════════════════════════
 
 function main() {
+  {
+    const registro = producao({
+      email: 'joao@x.com', etapa: 10, quantidade: 120, tempo: 100, dia: DIAS[6], hora: '08:00',
+    })
+    const op = { id_da_op: 100, etapas: Object.values(ETAPAS) }
+    const calcular = (ordens, producoesBase = [registro]) => service.calcularEstadoAtual({
+      ordens, producoesBase, etapas: Object.values(ETAPAS), diaBase: DIAS[6],
+    })
+    const estado = calcular([op])
+    igual('Capacidade inclui etapas ainda sem produção (60 / 1,5)', estado.capacidadeTotal, 40)
+    igual('Tempo total da OP tem preferência', calcular([{ ...op, tempo_padrao: 2 }]).capacidadeTotal, 30)
+    igual('Roteiro incompleto não gera capacidade fictícia',
+      calcular([{ ...op, etapas: [...op.etapas, { id_da_funcao: 99 }] }]).capacidadeTotal, null)
+    igual('Produtos diferentes usam seus próprios tempos',
+      calcular([op, { id_da_op: 101, tempo_padrao: 3 }],
+        [registro, { ...registro, id_da_op: 101 }]).capacidadeTotal, 60)
+    const simular = ritmoDestino => service.simularRealocacao({
+      estado,
+      candidato: {
+        etapaOrigemId: 10, etapaDestinoId: 20, ritmoOrigem: 0.6, ritmoDestino, registrosDestino: 1,
+      },
+      duracaoMinutos: 150,
+    })
+    igual('Mesma eficiência mantém capacidade mesmo com transferência longa', simular(0.6).depois.capacidade, 40)
+    igual('Ganho de 30 minutos produtivos equivale a 20 peças', simular(0.8).deltaCapacidade, 20)
+  }
   console.log('\n=== 1–5: JANELAS, ETAPA MANUAL E PRIORIDADE AUTOMÁTICA ===')
 
   const contexto = historicoCompleto()

@@ -555,6 +555,26 @@ function calcularPerfisHistoricos({ producoes = [], referenciasPorEtapa = new Ma
 // ESTADO ATUAL (dia-base)
 // ══════════════════════════════════════════════════════════════════════════════
 
+function calcularPecasEquivalentes(minutosPorOp, ordens, etapasMap) {
+  const porId = new Map(ordens.map(op => [op.id_da_op, op]))
+  let total = 0
+  for (const [id, minutos] of minutosPorOp) {
+    const op = porId.get(id)
+    let tempoPeca = Number(op?.tempo_padrao)
+    if (!(tempoPeca > 0)) {
+      if (!op?.etapas?.length) return null
+      tempoPeca = 0
+      for (const etapa of op.etapas) {
+        const tempo = etapasMap.get(etapa.id_da_funcao)?.tempoPadrao
+        if (!(tempo > 0)) return null
+        tempoPeca += tempo
+      }
+    }
+    total += minutos / tempoPeca
+  }
+  return total
+}
+
 function etapaVazia(etapa, tempoPadrao) {
   return {
     idEtapa: etapa.id_da_funcao,
@@ -579,7 +599,7 @@ function etapaVazia(etapa, tempoPadrao) {
  * etapa e por profissional. Nada é projetado aqui: são apenas os totais
  * observados com a regra oficial de SAM/eficiência.
  */
-function calcularEstadoAtual({ producoesBase = [], etapas = [], referenciasPorEtapa = new Map(), diaBase } = {}) {
+function calcularEstadoAtual({ producoesBase = [], etapas = [], ordens = [], referenciasPorEtapa = new Map(), diaBase } = {}) {
   const etapasMap = new Map()
 
   for (const etapa of etapas) {
@@ -588,6 +608,7 @@ function calcularEstadoAtual({ producoesBase = [], etapas = [], referenciasPorEt
 
   const porProfissionalEtapa = new Map()
   const porProfissionalDia = new Map()
+  const minutosProdutivosPorOp = new Map()
 
   for (const prod of producoesBase) {
     const quantidade = Number(prod.quantidade_pecas) || 0
@@ -611,6 +632,7 @@ function calcularEstadoAtual({ producoesBase = [], etapas = [], referenciasPorEt
 
     const tempo = tempoTrabalhadoDoLancamento(prod)
     const ponderada = quantidade * sam
+    minutosProdutivosPorOp.set(prod.id_da_op, (minutosProdutivosPorOp.get(prod.id_da_op) || 0) + ponderada)
 
     if (!etapasMap.has(etapaId)) {
       etapasMap.set(etapaId, etapaVazia(
@@ -670,7 +692,10 @@ function calcularEstadoAtual({ producoesBase = [], etapas = [], referenciasPorEt
   const tempoTotal = etapasConsolidadas.reduce((soma, e) => soma + e.tempoTrabalhado, 0)
   const ponderadaTotal = etapasConsolidadas.reduce((soma, e) => soma + e.producaoPonderada, 0)
   const producaoTotal = etapasConsolidadas.reduce((soma, e) => soma + e.producao, 0)
-  const capacidadeTotal = etapasConsolidadas.reduce((soma, e) => soma + e.capacidade, 0)
+  // Minutos produtivos = tempo trabalhado × eficiência exata (em fração).
+  // Cada OP converte esses minutos em peças equivalentes pelo seu próprio roteiro.
+  const pecasEquivalentes = calcularPecasEquivalentes(minutosProdutivosPorOp, ordens, etapasMap)
+  const capacidadeTotal = pecasEquivalentes == null ? null : Math.floor(pecasEquivalentes)
 
   const eficienciaGeralExata = calcularEficienciaExata({
     producaoPonderada: ponderadaTotal,
@@ -695,6 +720,7 @@ function calcularEstadoAtual({ producoesBase = [], etapas = [], referenciasPorEt
     tempoTotal,
     ponderadaTotal,
     producaoTotal,
+    pecasEquivalentes,
     capacidadeTotal,
     registros: etapasConsolidadas.reduce((soma, e) => soma + e.registros, 0),
   }
@@ -1301,17 +1327,11 @@ function simularRealocacao({
     return samOrigem > 0 ? (ritmoOrigem * D) / samOrigem : 0
   }
 
-  const capacidadeOrigemDepois = origem?.samMedio > 0
-    ? calcularCapacidade({ tempoTrabalhado: origemTempoDepois, sam: origem.samMedio })
-    : 0
-  const capacidadeDestinoDepois = destino?.samMedio > 0
-    ? calcularCapacidade({ tempoTrabalhado: destinoTempoDepois, sam: destino.samMedio })
-    : 0
-
+  // Mantém a proporção de produtos e o tempo total nos dois cenários.
   const capacidadeAntes = estado.capacidadeTotal
-  const capacidadeDepois = capacidadeAntes -
-    (origem?.capacidade || 0) + capacidadeOrigemDepois -
-    (destino?.capacidade || 0) + capacidadeDestinoDepois
+  const capacidadeDepois = estado.pecasEquivalentes != null && estado.ponderadaTotal > 0
+    ? Math.floor(estado.pecasEquivalentes * (Math.max(0, ponderadaGeralDepois) / estado.ponderadaTotal))
+    : null
 
   const avisoOrigem = avaliarOrigem({
     candidato,
@@ -1360,7 +1380,7 @@ function simularRealocacao({
     deltaGeralPp: Math.round(deltaGeralPp * 10) / 10,
     deltaOrigemPp: Math.round(deltaOrigemPp * 10) / 10,
     deltaDestinoPp: Math.round(deltaDestinoPp * 10) / 10,
-    deltaCapacidade: capacidadeDepois - capacidadeAntes,
+    deltaCapacidade: capacidadeDepois == null ? null : capacidadeDepois - capacidadeAntes,
     pecasAdicionaisDestino: Math.round(pecasAdicionais),
     pecasPerdidasOrigem: Math.round(pecasPerdidasOrigem()),
     ...avisoOrigem,
@@ -1398,6 +1418,7 @@ function compararCenarios(simulacao) {
     },
     {
       indicador: 'Capacidade estimada',
+      unidade: 'pecas',
       atual: simulacao.antes.capacidade,
       simulado: simulacao.depois.capacidade,
       diferencaPp: null,
@@ -1559,6 +1580,7 @@ function prepararAnalise(contexto, parametros) {
 
   const estado = calcularEstadoAtual({
     producoesBase,
+    ordens: contexto.ordensPeriodo ?? ops,
     etapas,
     referenciasPorEtapa,
     diaBase,
@@ -1876,7 +1898,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     referencias,
     profissionaisCadastrados,
     etapas,
-    opsAtivas,
+    ordensPeriodo,
     acumulados,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
@@ -1929,10 +1951,14 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     prisma.pecasOP.findMany({
       where: {
         id_Estabelecimento: cnpj,
-        status: STATUS_OP_EM_ANDAMENTO,
+        OR: [
+          { status: STATUS_OP_EM_ANDAMENTO },
+          { producao_peca: { some: { data_inicio: { gte, lt } } } },
+        ],
       },
       select: {
         id_da_op: true,
+        tempo_padrao: true,
         descricao: true,
         quantidade_pecas: true,
         status: true,
@@ -1968,7 +1994,8 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     referencias,
     profissionaisCadastrados,
     etapas,
-    opsAtivas,
+    ordensPeriodo,
+    opsAtivas: ordensPeriodo.filter(op => op.status === STATUS_OP_EM_ANDAMENTO),
     diasHistorico: dias,
     agora: new Date(),
   }
@@ -2156,6 +2183,7 @@ function numeroOuNulo(valor) {
 }
 
 function numeroInteiroOuNulo(valor) {
+  if (valor == null) return null
   const n = Number(valor)
   return Number.isFinite(n) ? Math.round(n) : null
 }

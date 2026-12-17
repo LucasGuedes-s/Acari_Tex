@@ -337,9 +337,16 @@
                   </thead>
                   <tbody>
                     <tr v-for="linha in comparativo" :key="linha.indicador">
-                      <td>{{ linha.indicador }}</td>
-                      <td class="num">{{ linha.atual }}</td>
-                      <td class="num destaque-valor">{{ linha.simulado }}</td>
+                      <td>
+                        {{ linha.indicador }}
+                        <small v-if="linha.unidade === 'pecas'" class="d-block neutro">
+                          {{ linha.atual == null
+                            ? 'Falta o tempo da peça ou de alguma etapa da OP.'
+                            : 'Peças equivalentes no tempo trabalhado' }}
+                        </small>
+                      </td>
+                      <td class="num">{{ linha.atual?.toLocaleString('pt-BR') ?? '—' }}</td>
+                      <td class="num destaque-valor">{{ linha.simulado?.toLocaleString('pt-BR') ?? '—' }}</td>
                     </tr>
                   </tbody>
                 </table>
