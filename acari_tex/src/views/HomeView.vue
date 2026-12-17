@@ -29,9 +29,9 @@
       <!-- Notebook com a tela de dashboard no lado direito do hero -->
       <div class="hero-figure">
         <img
-          src="/img/notebook-linhatex.png"
+          src="@/assets/notebook-hero.png"
           alt="Notebook com o painel de acompanhamento de produção do LinhaTex"
-          class="laptop-mockup"
+          class="hero-laptop"
         />
       </div>
 
