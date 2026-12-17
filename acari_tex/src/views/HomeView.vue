@@ -31,7 +31,7 @@
         <img
           src="@/assets/notebook-hero.png"
           alt="Notebook com o painel de acompanhamento de produção do LinhaTex"
-          class="laptop-mockup"
+          class="hero-laptop"
         />
       </div>
 
