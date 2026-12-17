@@ -1472,9 +1472,10 @@ function gerarRecomendacao({ simulacoes = [], etapaPrioritaria = null, janela = 
             restanteMin: janela.restanteTurnoMin,
           }
         : null,
-      aviso:
-        'Estimativa baseada em estatística histórica e simulação determinística. ' +
-        'A eficiência realizada pode diferir do previsto.',
+      aviso: (melhor.metodoPrevisao === 'ridge'
+        ? 'Estimativa com ritmos previstos por regressão Ridge. '
+        : 'Estimativa com ritmos médios do histórico. ') +
+        'A eficiência realizada pode diferir da previsão.',
     },
     mensagem: 'Recomendação gerada com base nos dados reais do estabelecimento.',
     outrasOportunidades: ordenadas.slice(1, 6),

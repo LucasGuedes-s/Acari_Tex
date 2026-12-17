@@ -235,15 +235,13 @@
           <section v-if="recomendacao" v-show="mostrarRecomendacao" id="analise-realocacao" class="card-padrao recomendacao">
             <div class="recomendacao-topo">
               <div>
-                <span class="selo">Recomendação</span>
-                <h2 class="titulo-recomendacao">
-                  {{ recomendacao.funcionario }}
-                  <span class="seta"><i class="bi bi-arrow-right"></i></span>
-                  {{ recomendacao.etapaDestino }}
-                </h2>
+                <span class="selo"><i class="bi bi-stars"></i> Recomendação inteligente</span>
+                <h2 class="titulo-recomendacao">{{ recomendacao.funcionario }}</h2>
                 <p class="origem">
-                  saindo de <strong>{{ recomendacao.etapaOrigem }}</strong>
-                  por <strong>{{ recomendacao.duracaoLabel }}</strong>
+                  <strong>{{ recomendacao.etapaOrigem }}</strong>
+                  <span class="seta" aria-label="para">→</span>
+                  <strong>{{ recomendacao.etapaDestino }}</strong>
+                  · {{ recomendacao.duracaoLabel }}
                 </p>
               </div>
 
@@ -257,11 +255,19 @@
               </div>
             </div>
 
-            <p class="justificativa">{{ recomendacao.justificativa }}</p>
+            <p class="justificativa">
+              <span v-if="motivoIA" class="fonte-ia">Explicação da IA</span>
+              {{ recomendacao.justificativa }}
+              {{ motivoIA }}
+            </p>
 
-            <div v-if="recomendacao.alertaOrigem" class="alerta">
+            <div v-if="recomendacao.disponibilidadeOrigem" class="alerta disponibilidade">
+              <i class="bi bi-info-circle"></i>
+              <span><strong>Possível disponibilidade.</strong> {{ recomendacao.disponibilidadeOrigem }}</span>
+            </div>
+            <div v-else-if="recomendacao.alertaOrigem" class="alerta">
               <i class="bi bi-exclamation-octagon"></i>
-              A saída reduz de forma relevante a eficiência da etapa de origem (ou ela tem apenas 1 profissional).
+              <span><strong>Risco de gargalo.</strong> {{ recomendacao.alertaOrigem }}</span>
             </div>
 
             <div class="recomendacao-acoes">
@@ -271,10 +277,11 @@
               </button>
               <button type="button" class="btn-secundario" :aria-expanded="mostrarDetalhes" @click="mostrarDetalhes = !mostrarDetalhes">
                 <i class="bi bi-list-ul"></i>
-                {{ mostrarDetalhes ? 'Ocultar detalhes' : 'Ver detalhes' }}
+                {{ mostrarDetalhes ? 'Ocultar cálculos' : 'Ver detalhes dos cálculos' }}
               </button>
-              <span v-for="min in [30, 60, 120]" :key="`quick-${min}`" class="acoes-rapidas">
-                <button type="button" class="btn-min" :disabled="confirmando || carregando" @click="refazerCom(min)">
+              <span class="acoes-rapidas">
+                Simular por
+                <button v-for="min in [30, 60, 120]" :key="min" type="button" class="btn-min" :disabled="confirmando || carregando" @click="refazerCom(min)">
                   {{ fmtDuracao(min) }}
                 </button>
               </span>
@@ -289,13 +296,14 @@
               <h3 class="titulo-secao"><i class="bi bi-clipboard-data"></i> Detalhes da simulação</h3>
               <ul class="lista-detalhes">
                 <li><span>Eficiência na etapa de origem (histórico)</span><strong>{{ fmtPct(recomendacao.eficienciaOrigem) }}</strong></li>
-                <li><span>Eficiência na etapa de destino (histórico)</span><strong>{{ recomendacao.eficienciaDestino == null ? 'Sem histórico' : fmtPct(recomendacao.eficienciaDestino) }}</strong></li>
+                <li><span>Eficiência na etapa de destino (histórico)</span><strong>{{ fmtPct(recomendacao.eficienciaDestino) }}</strong></li>
                 <li><span>Impacto na etapa de origem</span><strong>{{ fmtPp(recomendacao.deltaOrigemPp) }}</strong></li>
                 <li><span>Impacto na etapa de destino</span><strong>{{ fmtPp(recomendacao.deltaDestinoPp) }}</strong></li>
                 <li><span>Peças adicionais estimadas no destino</span><strong>+{{ recomendacao.pecasAdicionaisDestino }}</strong></li>
                 <li><span>Peças não produzidas na origem</span><strong>-{{ recomendacao.pecasPerdidasOrigem }}</strong></li>
                 <li><span>Modo de tempo analisado</span><strong>{{ labelModo }}</strong></li>
                 <li><span>Base de cálculo</span><strong>{{ baseLabel }} ({{ resultado.base.registros }} registros)</strong></li>
+                <li><span>Previsão do ritmo</span><strong>{{ metodoPrevisao(recomendacao) }}</strong></li>
               </ul>
             </div>
           </section>
@@ -588,6 +596,11 @@ const etapaEmDestaque = computed(() => resultado.value?.etapaPrioritaria)
 const oportunidades = computed(() => resultado.value?.outrasOportunidades || [])
 
 
+function metodoPrevisao(op) {
+  return op.metodoPrevisao === 'ridge' ? 'Regressão Ridge' : 'Média histórica'
+}
+
+const motivoIA = computed(() => resultado.value?.explicacaoIA?.opcoes?.[0]?.motivo)
 const baseLabel = computed(() => {
   if (!base.value) return '—'
   if (base.value.baseCalculo === 'hoje') return `produção de hoje (${fmtDataCurta(base.value.diaBase)})`
@@ -664,7 +677,7 @@ async function analisar(comIA = false, manterAberta = false) {
       { ...paramsAnalise(), explicarComIA: gerandoIA.value },
       { headers: authHeaders(), timeout: 30000 },
     )
-    if (gerandoIA.value && !data.recomendacao && !data.explicacaoIA && !data.explicacaoLocal) avisoIA.value = 'A análise por IA está indisponível.'
+    if (gerandoIA.value && !data.explicacaoIA && !data.explicacaoLocal) avisoIA.value = 'A análise por IA está indisponível.'
     if (!manterAberta || data.etapaPrioritaria?.idEtapa !== etapaEmDestaque.value?.idEtapa) {
       mostrarRecomendacao.value = comIA === true
       mostrarDetalhes.value = false
@@ -803,7 +816,7 @@ function desenharGrafico() {
   }
   if (!graficoCanvas.value) return
 
-  const linhas = comparativo.value
+  const linhas = comparativo.value.filter(l => l.unidade !== 'pecas' && String(l.atual).endsWith('%'))
   const labels = linhas.map(l => l.indicador)
   const percentual = valor => {
     const numero = parseFloat(String(valor).replace(',', '.'))
