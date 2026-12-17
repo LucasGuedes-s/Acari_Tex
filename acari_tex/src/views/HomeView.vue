@@ -7,7 +7,6 @@
           <img src="/img/logo-branca.jpeg" alt="Linha Tex" class="brand-logo" />
         </router-link>
         <nav class="header-nav" aria-label="Navegação da página">
-          <a href="#inicio">Início</a>
           <a href="#funcionalidades">Recursos</a>
           <a href="#planos">Planos</a>
           <a href="#contato">Contato</a>
