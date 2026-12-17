@@ -12,6 +12,7 @@
  */
 
 const service = require('../Services/inteligenciaProdutivaService')
+const { explicar } = require('../Services/explicacaoProdutiva')
 
 const MODOS_VALIDOS = Object.values(service.MODOS_TEMPO)
 
@@ -175,6 +176,9 @@ async function postSimularRealocacao(req, res) {
     }
 
     const resultado = await service.analisar(cnpj, validacao.params)
+    if (req.body.explicarComIA === true && !resultado.recomendacao && !resultado.explicacaoLocal) {
+      resultado.explicacaoIA = await explicar(cnpj, resultado)
+    }
     return res.status(200).json(resultado)
   } catch (error) {
     return responderErro(error, res, 'simular realocação')

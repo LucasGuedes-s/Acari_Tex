@@ -37,6 +37,21 @@ const service = require('../Services/inteligenciaProdutivaService')
 
 let falhas = 0
 
+for (const [eficienciaExata, faixa, prioridade] of [
+  [60, 'baixa_eficiencia', true],
+  [60.1, 'eficiencia_proxima', false],
+  [75, 'eficiencia_proxima', false],
+  [75.1, 'eficiencia_adequada', false],
+  [90.8, 'eficiencia_adequada', false],
+]) {
+  const resultado = service.classificarEtapa({
+    etapa: { producao: 10, registros: 1, eficienciaExata },
+    demanda: { pendente: 20 },
+  })
+  igual(`Produção do dia a ${eficienciaExata}%`, resultado.classificacao, faixa)
+  igual(`Prioridade a ${eficienciaExata}%`, resultado.podeSerPrioridade, prioridade)
+}
+
 function verificar(nome, condicao, detalhe = '') {
   if (!condicao) falhas++
   console.log(`${condicao ? '✔' : '✖'} ${nome}${condicao ? '' : ` | ${detalhe}`}`)
@@ -181,6 +196,29 @@ function main() {
 
   const contexto = historicoCompleto()
   contexto.agora = AGORA_14H30
+  {
+    const dias = Array.from({ length: 21 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0'))
+    const ctx = historicoCompleto(dias)
+    ctx.agora = AGORA_14H30
+    for (const dia of dias.slice(0, -1)) {
+      ctx.producoesHistorico.push(producao({
+        email: 'maria@x.com', etapa: 20, quantidade: 40, tempo: 20, dia, hora: '10:00', op: 99,
+      }))
+    }
+    for (const p of ctx.producoesHistorico) {
+      if (p.data_inicio.getUTCDate() % 2 === 0) p.quantidade_pecas /= 2
+    }
+    const params = { etapaDestinoId: 20, modoTempo: 'personalizado', minutos: 60 }
+    const base = service.analisarContexto(ctx, params)
+    const perfis = service.calcularPerfisHistoricos({ producoes: ctx.producoesHistorico })
+    ctx.modeloRitmo = require('../Services/modeloRitmo').treinar(perfis, '2026-11-21')
+    const ml = service.analisarContexto(ctx, params)
+    igual('ML: aplica modelo aprovado', ml.recomendacao?.metodoPrevisao, 'ridge')
+    igual('ML: mantém eficiência medida', ml.resumo.eficienciaGeralAtual, base.resumo.eficienciaGeralAtual)
+    verificar('ML: previsão altera peças adicionais', ml.recomendacao?.pecasAdicionaisDestino > base.recomendacao?.pecasAdicionaisDestino)
+    ctx.modeloRitmo.ativo = false
+    igual('ML: retorno ao cálculo original', service.analisarContexto(ctx, params).recomendacao, base.recomendacao)
+  }
   // Maria já trabalhou em Fechar Lateral em outra OP, antes do dia-base.
   contexto.producoesHistorico.push(producao({
     email: 'maria@x.com', etapa: 20, quantidade: 40, tempo: 20, dia: DIAS[0], hora: '10:00', op: 99,
@@ -286,19 +324,15 @@ function main() {
       r.recomendacao?.funcionarioEmail, 'maria@x.com')
   }
 
-  // Uma confirmação bloqueia o profissional em qualquer destino até o fim do período.
+  // Uma decisão em andamento não muda a seleção na simulação.
   {
     const funcionariosRealocados = new Set(['maria@x.com', 'joao@x.com'])
-    for (const etapaDestinoId of [null, 30]) {
+    for (const [etapaDestinoId, email] of [[null, 'maria@x.com'], [30, 'joao@x.com']]) {
       const r = service.analisarContexto({ ...contexto, funcionariosRealocados }, { etapaDestinoId })
-      igual('5b: não repete recomendação em andamento', r.recomendacao, null)
-      igual('5b: realocados não aparecem nas alternativas', r.outrasOportunidades.length, 0)
-      verificar('5b: realocados não são elegíveis',
-        r.profissionaisElegiveis.every(p => !funcionariosRealocados.has(p.funcionarioEmail)))
-      verificar('5b: explica que há uma realocação em andamento', /em andamento/.test(r.mensagem))
+      igual('5b: profissional em realocação pode ser recomendado', r.recomendacao?.funcionarioEmail, email)
+      verificar('5b: mantém o profissional entre os elegíveis',
+        r.profissionaisElegiveis.some(p => p.funcionarioEmail === email))
     }
-    const liberado = service.analisarContexto({ ...contexto, funcionariosRealocados: new Set() })
-    igual('5b: após o período, Maria pode voltar a ser recomendada', liberado.recomendacao?.funcionarioEmail, 'maria@x.com')
   }
 
   // Maria termina o dia em Revisão. João passou por lá, mas já mudou de etapa.
@@ -356,6 +390,12 @@ function main() {
     // Força a etapa de destino = 30 (a única com produção) → todos já estão nela.
     const r = service.analisarContexto(ctx, { modoTempo: 'restante', etapaDestinoId: 30 })
     igual('6: nenhum elegível', r.profissionaisElegiveis.length, 0)
+    verificar('6: explicação local omite o dia-base e mostra a equipe no destino',
+      r.explicacaoLocal.equipe.includes('1 já trabalha nela') && !r.explicacaoLocal.equipe.includes('dia-base'))
+    producoes.push(producao({ email: 'ana@x.com', etapa: 20, quantidade: 10, tempo: 20, dia: DIAS.at(-1), hora: '08:00' }))
+    const segunda = service.analisarContexto(ctx, { etapaDestinoId: 30 })
+    verificar('6: explica a falta de experiência e a alocação com concordância no singular',
+      segunda.explicacaoLocal.equipe.includes('1 dos 2 profissionais analisados não tem histórico nessa etapa e o outro já trabalha nela'))
     verificar(
       '6: explica o motivo em vez de inventar recomendação',
       !r.recomendacao && /Nenhum profissional elegível/i.test(r.mensagem),

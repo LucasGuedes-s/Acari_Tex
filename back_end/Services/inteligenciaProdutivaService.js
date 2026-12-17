@@ -28,6 +28,8 @@
  */
 
 const { PrismaClient, Prisma } = require('@prisma/client')
+const modeloRitmo = require('./modeloRitmo')
+const { obterModelo } = require('./registroModeloRitmo')
 
 const {
   dateToSP,
@@ -534,7 +536,9 @@ function calcularPerfisHistoricos({ producoes = [], referenciasPorEtapa = new Ma
           tempoTrabalhado: valores.tempo,
         }))
       }
-      saida.set(chave, fecharAcumulador({ ...acumulador, dias }))
+      const perfil = fecharAcumulador({ ...acumulador, dias })
+      perfil.diario = acumulador.dias
+      saida.set(chave, perfil)
     }
     return saida
   }
@@ -774,8 +778,10 @@ function avaliarOrigem({ candidato, demanda, profissionais, deltaOrigemPp }) {
 
 const clamp01 = valor => Math.max(0, Math.min(1, valor))
 
-/** Lacuna mínima (p.p.) para considerar que uma etapa tem baixa eficiência. */
-const LACUNA_MINIMA_PP = 3
+// Mesmas faixas dos indicadores principais de Produção do dia.
+const LIMITE_ABAIXO_META = 60
+const LIMITE_PROXIMA_META = 75
+const LACUNA_MINIMA_PP = 100 - LIMITE_ABAIXO_META
 
 const MENSAGEM_SEM_DADOS_PRIORIDADE =
   'Não foi possível identificar uma etapa prioritária neste momento. Existem etapas sem ' +
@@ -796,9 +802,8 @@ const CRITERIO_PRIORIDADE = Object.freeze({
   exigenciaMinima: {
     lacunaMinimaPp: LACUNA_MINIMA_PP,
     descricao:
-      'A etapa só é prioridade com produção registrada no período, eficiência medida abaixo da ' +
-      'referência (100%) e demanda pendente em OP ativa. Ausência de apontamento nunca é ' +
-      'tratada como baixa eficiência.',
+      `A prioridade automática exige produção registrada, eficiência de até ${LIMITE_ABAIXO_META}% ` +
+      'e demanda pendente em OP ativa.',
   },
   observacao: 'Volume de peças não entra no score.',
 })
@@ -808,14 +813,8 @@ function arredondar1(valor) {
 }
 
 /**
- * Classifica uma etapa nas três situações exigidas pelo módulo:
- *
- *   1. `sem_producao`       → sem apontamentos no período. NÃO significa baixa
- *                             eficiência e nunca vira prioridade sozinha;
- *   2. `baixa_eficiencia`   → produção + dados suficientes + eficiência abaixo
- *                             da referência;
- *   3. `eficiencia_adequada`→ produção e eficiência sem necessidade relevante.
- *
+ * A lacuna em relação a 100% continua compondo o score. A faixa de eficiência
+ * determina se a etapa pode ser prioridade automática.
  * `dados_insuficientes` cobre produção sem tempo/SAM suficiente para medir.
  */
 function classificarEtapa({ etapa, historico = null, demanda = null } = {}) {
@@ -860,15 +859,18 @@ function classificarEtapa({ etapa, historico = null, demanda = null } = {}) {
     }
   }
 
-  if (lacuna < LACUNA_MINIMA_PP) {
+  if (eficienciaReferencia > LIMITE_ABAIXO_META) {
+    const dentroDaMeta = eficienciaReferencia > LIMITE_PROXIMA_META
     return {
-      classificacao: 'eficiencia_adequada',
+      classificacao: dentroDaMeta ? 'eficiencia_adequada' : 'eficiencia_proxima',
       temProducaoNoDia: true,
       dadosSuficientes: true,
       eficienciaReferencia: arredondar1(eficienciaReferencia),
       lacunaEficienciaPp: lacuna,
       podeSerPrioridade: false,
-      motivo: 'eficiência próxima da referência — sem necessidade relevante de intervenção',
+      motivo: dentroDaMeta
+        ? `Eficiência acima de ${LIMITE_PROXIMA_META}%`
+        : `Acompanhar a etapa. A prioridade automática exige eficiência de até ${LIMITE_ABAIXO_META}%.`,
     }
   }
 
@@ -1080,9 +1082,10 @@ function profissionalDaEtapa(estado, email) {
 function identificarProfissionaisElegiveis({
   estado,
   perfis,
+  modelo,
+  diaPrevisto,
   experienciaAnterior,
   destinoId,
-  funcionariosRealocados = new Set(),
   duracaoDisponivelMin,
   jornadaMinutos = JORNADA_PADRAO_MIN,
   profissionaisCadastrados = [],
@@ -1092,7 +1095,6 @@ function identificarProfissionaisElegiveis({
   const descartados = []
   const equipePorEtapa = new Map()
   for (const [email, dados] of estado.profissionais) {
-    if (funcionariosRealocados.has(email)) continue
     const id = dados.ultimaEtapaId ?? dados.etapas.at(-1)?.etapaId
     equipePorEtapa.set(id, (equipePorEtapa.get(id) || 0) + 1)
   }
@@ -1111,15 +1113,6 @@ function identificarProfissionaisElegiveis({
     const cadastro = nomes.get(email) || {}
     const dadosDia = profissionalDaEtapa(estado, email)
     const nome = cadastro.nome || dadosDia?.nome || email
-
-    if (funcionariosRealocados.has(email)) {
-      descartados.push({
-        funcionarioEmail: email,
-        funcionario: nome,
-        motivo: 'realocação em andamento',
-      })
-      continue
-    }
 
     if (!dadosDia || dadosDia.etapas.length === 0) {
       descartados.push({
@@ -1186,6 +1179,11 @@ function identificarProfissionaisElegiveis({
     const etapaDestino = (estado.todasEtapas || []).find(e => e.idEtapa === destinoId)
 
     const confianca = menorConfianca(perfilOrigem.confianca, perfilDestino.confianca)
+    // Comparar a saída e a entrada com o mesmo método. Para históricos
+    // curtos ou antigos preservar o cálculo anterior nos dois lados.
+    const origemML = modeloRitmo.prever(modelo, perfilOrigem, diaPrevisto)
+    const destinoML = modeloRitmo.prever(modelo, perfilFunc.porEtapa.get(destinoId), diaPrevisto)
+    const usarModelo = origemML != null && destinoML != null
 
     elegiveis.push({
       funcionarioEmail: email,
@@ -1204,8 +1202,11 @@ function identificarProfissionaisElegiveis({
       registrosDestino: perfilDestino.registros,
       diasOrigem: perfilOrigem.dias,
       diasDestino: perfilDestino.dias,
-      ritmoOrigem: perfilOrigem.ritmo,
-      ritmoDestino: perfilDestino.ritmo,
+      confiancaOrigem: perfilOrigem.confianca,
+      confiancaDestino: perfilDestino.confianca,
+      metodoPrevisao: usarModelo ? 'ridge' : 'historico',
+      ritmoOrigem: usarModelo ? origemML : perfilOrigem.ritmo,
+      ritmoDestino: usarModelo ? destinoML : perfilDestino.ritmo,
       tempoDisponivelMin: Math.round(tempoDisponivel),
       duracaoMinutos: Math.round(duracao),
       confianca,
@@ -1331,7 +1332,16 @@ function simularRealocacao({
     etapaDestino: destino?.descricao || candidato.etapaDestino,
     duracaoMinutos: D,
     duracaoLabel: formatarDuracao(D),
+    metodoPrevisao: candidato.metodoPrevisao || 'historico',
     confianca: candidato.confianca,
+    pendenteOrigem: demandaOrigem?.pendente ?? null,
+    historicoLimitado: ['Origem', 'Destino']
+      .filter(lado => candidato[`confianca${lado}`] === 'baixa')
+      .map(lado => ({
+        etapa: candidato[`etapa${lado}`],
+        registros: candidato[`registros${lado}`],
+        dias: candidato[`dias${lado}`],
+      })),
     semHistoricoDestino: !!candidato.semHistoricoDestino,
     eficienciaOrigem: candidato.eficienciaOrigem,
     eficienciaDestino: candidato.eficienciaDestino,
@@ -1699,6 +1709,41 @@ function prepararAnalise(contexto, parametros) {
   }
 }
 
+function explicarSemElegiveis(etapa, descartados, total) {
+  const motivos = new Map()
+  for (const { motivo } of descartados) motivos.set(motivo, (motivos.get(motivo) || 0) + 1)
+  const experiencia = motivos.get('sem produção válida registrada na etapa de destino')
+  const alocados = motivos.get('já está na etapa de destino')
+  const tempo = motivos.get('sem tempo disponível no expediente')
+  const origem = motivos.get('sem histórico suficiente na etapa de origem para estimar o impacto')
+  const motivosEquipe = []
+  const restante = experiencia === total - 1 ? 'o outro' : '1'
+  if (experiencia) {
+    const grupo = total === 1 ? 'o único profissional analisado'
+      : experiencia === total ? `os ${total} profissionais analisados`
+        : `${experiencia} dos ${total} profissionais analisados`
+    motivosEquipe.push(`${grupo} não ${experiencia === 1 ? 'tem' : 'têm'} histórico nessa etapa`)
+  }
+  if (alocados) motivosEquipe.push(alocados === 1 ? `${restante} já trabalha nela` : `${alocados} já trabalham nela`)
+  if (tempo) motivosEquipe.push(tempo === 1 ? `${restante} não está disponível no período` : `${tempo} não estão disponíveis no período`)
+  if (origem) motivosEquipe.push(origem === 1 ? `${restante} tem histórico insuficiente na origem` : `${origem} têm histórico insuficiente na origem`)
+
+  const saldo = etapa.metaPendente === 1 ? '1 peça pendente' : `${etapa.metaPendente.toLocaleString('pt-BR')} peças pendentes`
+  const eficiencia = etapa.eficienciaAtual?.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+  const metaAtingida = etapa.eficienciaAtual >= 100
+  const situacao = eficiencia
+    ? `${metaAtingida ? 'já ' : ''}está com ${eficiencia}% de eficiência e ${saldo}`
+    : `tem ${saldo}`
+  return {
+    situacao: metaAtingida
+      ? `${situacao}, então uma transferência não deve trazer ganho relevante.`
+      : `${situacao}, mas ninguém está elegível para a transferência no período.`,
+    equipe: motivosEquipe.length
+      ? `${metaAtingida ? 'Além disso' : 'Sobre a equipe'}, ${new Intl.ListFormat('pt-BR').format(motivosEquipe)}.`
+      : metaAtingida ? 'Ninguém está elegível para a transferência no período.' : '',
+  }
+}
+
 function concluirAnalise(analise, producoesAnteriores = []) {
   const {
     resultado, contexto, estado, perfis, referenciasPorEtapa, destinoId, janela,
@@ -1714,9 +1759,10 @@ function concluirAnalise(analise, producoesAnteriores = []) {
   const { elegiveis, descartados } = identificarProfissionaisElegiveis({
     estado,
     perfis,
+    modelo: contexto.modeloRitmo,
+    diaPrevisto: janela.diaConsiderado || resultado.hoje,
     experienciaAnterior,
     destinoId,
-    funcionariosRealocados: contexto.funcionariosRealocados,
     duracaoDisponivelMin: janela.duracaoDisponivelMin,
     jornadaMinutos,
     profissionaisCadastrados,
@@ -1734,11 +1780,10 @@ function concluirAnalise(analise, producoesAnteriores = []) {
   }
 
   if (!elegiveis.length) {
+    resultado.explicacaoLocal = explicarSemElegiveis(resultado.etapaPrioritaria, descartados, resultado.resumo.profissionaisAnalisados)
     resultado.mensagem =
       'Nenhum profissional elegível para a etapa de destino com o período escolhido. ' +
-      (descartados.some(p => p.motivo === 'realocação em andamento')
-        ? 'Profissionais com realocação em andamento ficam fora das sugestões até o término previsto.'
-        : 'Verifique o histórico na etapa de destino e o tempo disponível dos profissionais.')
+      'Verifique o histórico na etapa de destino e o tempo disponível dos profissionais.'
     return resultado
   }
 
@@ -1831,7 +1876,6 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     profissionaisCadastrados,
     etapas,
     opsAtivas,
-    emAndamento,
     acumulados,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
@@ -1896,7 +1940,6 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
         },
       },
     }),
-    realocacoesEmAndamento(prisma, cnpj, new Date()),
     prisma.producao.groupBy({
       by: ['id_da_op', 'id_da_funcao'],
       where: {
@@ -1925,7 +1968,6 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     profissionaisCadastrados,
     etapas,
     opsAtivas,
-    funcionariosRealocados: new Set(emAndamento.map(r => r.funcionarioEmail)),
     diasHistorico: dias,
     agora: new Date(),
   }
@@ -1941,10 +1983,14 @@ async function analisar(cnpj, parametros = {}) {
   })
   const analise = prepararAnalise(contexto, parametros)
   const { destinoId, estado, perfis } = analise
+  if (contexto.diasHistorico === DIAS_HISTORICO_PADRAO && process.env.MODELO_RITMO !== 'off') {
+    contexto.modeloRitmo = await obterModelo(cnpj, perfis, analise.resultado.hoje)
+    const { pesos, ...metricas } = contexto.modeloRitmo
+    analise.resultado.modeloRitmo = metricas
+  }
   if (destinoId == null) return analise.resultado
 
   const semHistoricoRecente = [...estado.profissionais.keys()].filter(email =>
-    !contexto.funcionariosRealocados.has(email) &&
     !perfis.porFuncionario.get(email)?.porEtapa.has(destinoId),
   )
   const anteriores = semHistoricoRecente.length ? await prisma.producao.findMany({

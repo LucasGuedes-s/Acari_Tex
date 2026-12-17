@@ -25,6 +25,42 @@
           </div>
         </section>
 
+        <section v-if="etapaEmDestaque && !erro" class="aviso-etapa" :class="{ gargalo: etapaEmDestaque.podeSerPrioridade }">
+          <svg class="aviso-etapa-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <g v-if="etapaEmDestaque.podeSerPrioridade">
+              <path d="M10.3 3.8a2 2 0 0 1 3.4 0l8.5 14.7a2 2 0 0 1-1.7 3H3.5a2 2 0 0 1-1.7-3Z M12 9v5 M12 18v.1" />
+            </g>
+            <g v-else>
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 11v6 M12 7v.1" />
+            </g>
+          </svg>
+          <div class="aviso-etapa-texto">
+            <h2 class="titulo-secao">{{ etapaEmDestaque.podeSerPrioridade ? 'Atenção — Gargalo identificado' : 'Etapa selecionada' }}</h2>
+            <p v-if="etapaEmDestaque.podeSerPrioridade">
+              A etapa <strong>“{{ etapaEmDestaque.descricao }}”</strong> está com eficiência de
+              <strong>{{ fmtPct(etapaEmDestaque.eficienciaAtual) }}</strong>, abaixo da meta.
+              Isso pode atrasar as OPs em andamento.
+              <template v-if="recomendacao">Consulte a recomendação de realocação para reduzir o gargalo.</template>
+            </p>
+            <p v-else>Confira a análise de realocação para <strong>{{ etapaEmDestaque.descricao }}</strong>.</p>
+          </div>
+          <button type="button" class="btn-ver-recomendacao" aria-controls="analise-realocacao"
+            :aria-expanded="mostrarRecomendacao" @click="alternarRecomendacao">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <rect x="9" y="2" width="6" height="4" rx="1" />
+              <path d="M9 4H4v18h16V4h-5 M8 13l3 3 5-6" />
+            </svg>
+            {{ mostrarRecomendacao ? 'Ocultar' : 'Ver' }} {{ recomendacao ? 'recomendações' : 'análise' }}
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path :d="mostrarRecomendacao ? 'M3 13l7-7 7 7' : 'M3 7l7 7 7-7'" />
+            </svg>
+          </button>
+        </section>
+
         <!-- ── Configuração da análise ── -->
         <section class="card-padrao config">
           <div class="bloco">
@@ -86,10 +122,11 @@
               </option>
             </select>
 
-            <button type="button" class="btn-acao btn-analisar" :disabled="carregando || confirmando" @click="analisar">
+            <button type="button" class="btn-acao btn-analisar" :disabled="carregando || confirmando" @click="analisar(true)">
               <i class="bi bi-stars"></i>
               {{ carregando ? 'Analisando...' : 'Analisar realocação' }}
             </button>
+            <small class="disclaimer">Ao analisar, o Gemini recebe indicadores sem nomes ou dados cadastrais.</small>
           </div>
         </section>
 
@@ -190,17 +227,12 @@
             </div>
           </section>
 
-          <!-- ── Etapa prioritária ausente (sem evidência suficiente) ── -->
-          <div v-if="!resultado.etapaPrioritaria" class="estado-box neutro">
-            <i class="bi bi-info-circle estado-icone"></i>
-            <p>
-              {{ resultado.prioridadeStatus?.mensagem
-                || 'Não foi possível identificar uma etapa prioritária neste momento.' }}
-            </p>
-          </div>
+          <p v-if="avisoIA || resultado.explicacaoIA?.aviso" class="medio" role="status">
+            {{ avisoIA || resultado.explicacaoIA.aviso }}
+          </p>
 
           <!-- ── Recomendação principal ── -->
-          <section v-if="recomendacao" class="card-padrao recomendacao">
+          <section v-if="recomendacao" v-show="mostrarRecomendacao" id="analise-realocacao" class="card-padrao recomendacao">
             <div class="recomendacao-topo">
               <div>
                 <span class="selo">Recomendação</span>
@@ -227,13 +259,9 @@
 
             <p class="justificativa">{{ recomendacao.justificativa }}</p>
 
-            <div v-if="recomendacao.disponibilidadeOrigem" class="alerta disponibilidade">
-              <i class="bi bi-info-circle"></i>
-              <span><strong>Possível disponibilidade.</strong> {{ recomendacao.disponibilidadeOrigem }}</span>
-            </div>
-            <div v-else-if="recomendacao.alertaOrigem" class="alerta">
+            <div v-if="recomendacao.alertaOrigem" class="alerta">
               <i class="bi bi-exclamation-octagon"></i>
-              <span><strong>Risco de gargalo.</strong> {{ recomendacao.alertaOrigem }}</span>
+              A saída reduz de forma relevante a eficiência da etapa de origem (ou ela tem apenas 1 profissional).
             </div>
 
             <div class="recomendacao-acoes">
@@ -241,7 +269,7 @@
                 <i class="bi bi-check2-circle"></i>
                 {{ confirmando ? 'Registrando...' : 'Confirmar realocação' }}
               </button>
-              <button type="button" class="btn-secundario" @click="mostrarDetalhes = !mostrarDetalhes">
+              <button type="button" class="btn-secundario" :aria-expanded="mostrarDetalhes" @click="mostrarDetalhes = !mostrarDetalhes">
                 <i class="bi bi-list-ul"></i>
                 {{ mostrarDetalhes ? 'Ocultar detalhes' : 'Ver detalhes' }}
               </button>
@@ -261,7 +289,7 @@
               <h3 class="titulo-secao"><i class="bi bi-clipboard-data"></i> Detalhes da simulação</h3>
               <ul class="lista-detalhes">
                 <li><span>Eficiência na etapa de origem (histórico)</span><strong>{{ fmtPct(recomendacao.eficienciaOrigem) }}</strong></li>
-                <li><span>Eficiência na etapa de destino (histórico)</span><strong>{{ fmtPct(recomendacao.eficienciaDestino) }}</strong></li>
+                <li><span>Eficiência na etapa de destino (histórico)</span><strong>{{ recomendacao.eficienciaDestino == null ? 'Sem histórico' : fmtPct(recomendacao.eficienciaDestino) }}</strong></li>
                 <li><span>Impacto na etapa de origem</span><strong>{{ fmtPp(recomendacao.deltaOrigemPp) }}</strong></li>
                 <li><span>Impacto na etapa de destino</span><strong>{{ fmtPp(recomendacao.deltaDestinoPp) }}</strong></li>
                 <li><span>Peças adicionais estimadas no destino</span><strong>+{{ recomendacao.pecasAdicionaisDestino }}</strong></li>
@@ -272,13 +300,22 @@
             </div>
           </section>
 
-          <div v-else-if="resultado.etapaPrioritaria" class="estado-box neutro">
-            <i class="bi bi-slash-circle estado-icone"></i>
-            <p>{{ resultado.mensagem || 'Nenhuma transferência vantajosa foi identificada.' }}</p>
-          </div>
+          <section v-else v-show="!etapaEmDestaque || mostrarRecomendacao" id="analise-realocacao" class="card-padrao">
+            <h2 class="titulo-secao"><i class="bi bi-info-circle"></i> Sem recomendação de realocação</h2>
+            <p v-if="resultado.explicacaoLocal" class="justificativa">
+              A etapa <strong>{{ resultado.etapaPrioritaria.descricao }}</strong> {{ resultado.explicacaoLocal.situacao }}
+              <br v-if="resultado.explicacaoLocal.equipe">
+              {{ resultado.explicacaoLocal.equipe }}
+            </p>
+            <p v-else class="justificativa">
+              <span v-if="resultado.explicacaoIA?.texto" class="fonte-ia">Explicação da IA</span>
+              {{ resultado.explicacaoIA?.texto || resultado.mensagem || resultado.prioridadeStatus?.mensagem
+                || 'Nenhuma transferência vantajosa foi identificada.' }}
+            </p>
+          </section>
 
           <!-- ── Comparação antes/depois + gráfico ── -->
-          <section v-if="resultado.comparativo" class="grid-comparacao">
+          <section class="grid-comparacao">
             <div class="card-padrao">
               <h2 class="titulo-secao"><i class="bi bi-arrow-left-right"></i> Antes × depois</h2>
               <div class="tabela-scroll">
@@ -291,7 +328,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="linha in resultado.comparativo" :key="linha.indicador">
+                    <tr v-for="linha in comparativo" :key="linha.indicador">
                       <td>{{ linha.indicador }}</td>
                       <td class="num">{{ linha.atual }}</td>
                       <td class="num destaque-valor">{{ linha.simulado }}</td>
@@ -306,6 +343,8 @@
               <div class="grafico-wrap">
                 <canvas ref="graficoCanvas"></canvas>
               </div>
+              <small v-if="!comparativoDisponivel" class="neutro">Sem dados para comparar a eficiência.</small>
+              <small v-else-if="!recomendacao" class="neutro">Sem realocação, a eficiência simulada permanece igual à atual.</small>
             </div>
           </section>
 
@@ -313,8 +352,9 @@
           <section v-if="resultado.etapasPrioritarias?.length" class="card-padrao">
             <h2 class="titulo-secao"><i class="bi bi-list-check"></i> Etapas analisadas</h2>
             <p class="legenda-classificacao">
-              Sem produção registrada não é baixa eficiência. A classificação compara a eficiência
-              medida com a referência de 100% e só indica intervenção quando há evidência.
+              A eficiência é baixa até 60%, intermediária acima de 60% até 75% e adequada acima de 75%.
+              A lacuna compara a eficiência com 100%. A prioridade automática exige baixa eficiência,
+              produção registrada e demanda pendente.
             </p>
 
             <div class="tabela-scroll">
@@ -392,6 +432,7 @@
               </table>
             </div>
           </section>
+
 
           <!-- ── Outras oportunidades ── -->
           <section v-if="oportunidades.length" class="card-padrao">
@@ -474,12 +515,6 @@
               </table>
             </div>
           </section>
-
-          <p class="rodape-observacao">
-            Previsões são estimativas (estatística histórica + simulação determinística), não garantias.
-            Critério da etapa prioritária:
-            {{ resultado.criterioPrioridade?.formula }}
-          </p>
         </template>
 
       </div>
@@ -514,6 +549,8 @@ const opcoesPeriodo = [
 const duracoesSugeridas = [30, 60, 120, 180]
 
 const carregando = ref(false)
+const gerandoIA = ref(false)
+const avisoIA = ref('')
 const erro = ref('')
 const resultado = ref(null)
 const historico = ref([])
@@ -526,6 +563,7 @@ function emAndamento(item) {
 }
 const confirmando = ref(false)
 const mostrarDetalhes = ref(false)
+const mostrarRecomendacao = ref(false)
 const graficoCanvas = ref(null)
 
 let grafico = null
@@ -536,8 +574,19 @@ const jornadaMinutos = computed(
 
 const resumo = computed(() => resultado.value?.resumo || {})
 const base = computed(() => resultado.value?.base || null)
+const comparativoDisponivel = computed(() =>
+  base.value?.baseCalculo !== 'sem_dados' && resumo.value.tempoTrabalhadoTotal > 0 &&
+  resumo.value.eficienciaGeralAtual != null,
+)
+const comparativo = computed(() => {
+  if (comparativoDisponivel.value && resultado.value?.comparativo?.length) return resultado.value.comparativo
+  const atual = comparativoDisponivel.value ? fmtPct(resumo.value.eficienciaGeralAtual) : '—'
+  return [{ indicador: 'Eficiência geral', atual, simulado: atual }]
+})
 const recomendacao = computed(() => resultado.value?.recomendacao || null)
+const etapaEmDestaque = computed(() => resultado.value?.etapaPrioritaria)
 const oportunidades = computed(() => resultado.value?.outrasOportunidades || [])
+
 
 const baseLabel = computed(() => {
   if (!base.value) return '—'
@@ -550,9 +599,10 @@ const baseLabel = computed(() => {
 
 const CLASSIFICACOES = {
   baixa_eficiencia: { label: 'Baixa eficiência', classe: 'ruim' },
+  eficiencia_proxima: { label: 'Eficiência intermediária', classe: 'medio' },
   eficiencia_adequada: { label: 'Eficiência adequada', classe: 'bom' },
   sem_producao: { label: 'Sem produção', classe: 'neutro' },
-  dados_insuficientes: { label: 'Dados insuficientes', classe: 'medio' },
+  dados_insuficientes: { label: 'Dados insuficientes', classe: 'neutro' },
 }
 
 function labelClassificacao(chave) {
@@ -595,7 +645,7 @@ function paramsAnalise() {
   return params
 }
 
-async function analisar() {
+async function analisar(comIA = false, manterAberta = false) {
   if (carregando.value) return
   erro.value = ''
 
@@ -605,20 +655,33 @@ async function analisar() {
   }
 
   carregando.value = true
+  gerandoIA.value = comIA === true
+  avisoIA.value = ''
   const atualizarHistorico = carregarHistorico()
   try {
     const { data } = await api.post(
       '/inteligencia-produtiva/simular-realocacao',
-      paramsAnalise(),
-      { headers: authHeaders() },
+      { ...paramsAnalise(), explicarComIA: gerandoIA.value },
+      { headers: authHeaders(), timeout: 30000 },
     )
+    if (gerandoIA.value && !data.recomendacao && !data.explicacaoIA && !data.explicacaoLocal) avisoIA.value = 'A análise por IA está indisponível.'
+    if (!manterAberta || data.etapaPrioritaria?.idEtapa !== etapaEmDestaque.value?.idEtapa) {
+      mostrarRecomendacao.value = comIA === true
+      mostrarDetalhes.value = false
+    }
     resultado.value = data
     if (!etapasOpcoes.value.some(etapa => etapa.id === form.etapaDestinoId)) {
       form.etapaDestinoId = ''
     }
+    if (comIA === true && !manterAberta) {
+      await nextTick()
+      document.getElementById('analise-realocacao')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }
   } catch (e) {
-    erro.value = e?.response?.data?.message || 'Não foi possível concluir a análise.'
+    if (gerandoIA.value && resultado.value) avisoIA.value = 'Não foi possível atualizar a análise. A simulação anterior foi mantida.'
+    else erro.value = e?.response?.data?.message || 'Não foi possível concluir a análise.'
   } finally {
+    gerandoIA.value = false
     await atualizarHistorico
     carregando.value = false
   }
@@ -646,10 +709,18 @@ async function carregarHistorico() {
   }
 }
 
+async function alternarRecomendacao() {
+  mostrarRecomendacao.value = !mostrarRecomendacao.value
+  if (mostrarRecomendacao.value) {
+    await nextTick()
+    document.getElementById('analise-realocacao')?.scrollIntoView({ block: 'nearest' })
+  }
+}
+
 async function refazerCom(minutos) {
   form.modoTempo = 'personalizado'
   form.minutos = minutos
-  await analisar()
+  await analisar(true, true)
 }
 
 async function confirmar() {
@@ -730,12 +801,16 @@ function desenharGrafico() {
     grafico.destroy()
     grafico = null
   }
-  if (!graficoCanvas.value || !resultado.value?.comparativo) return
+  if (!graficoCanvas.value) return
 
-  const linhas = resultado.value.comparativo
+  const linhas = comparativo.value
   const labels = linhas.map(l => l.indicador)
-  const atual = linhas.map(l => parseFloat(String(l.atual)) || 0)
-  const simulado = linhas.map(l => parseFloat(String(l.simulado)) || 0)
+  const percentual = valor => {
+    const numero = parseFloat(String(valor).replace(',', '.'))
+    return Number.isFinite(numero) ? numero : null
+  }
+  const atual = linhas.map(l => percentual(l.atual))
+  const simulado = linhas.map(l => percentual(l.simulado))
 
   grafico = new Chart(graficoCanvas.value.getContext('2d'), {
     type: 'bar',
@@ -777,7 +852,7 @@ function desenharGrafico() {
 }
 
 watch(
-  () => resultado.value?.comparativo,
+  [comparativo, graficoCanvas],
   () => nextTick(desenharGrafico),
 )
 
@@ -1046,13 +1121,15 @@ onBeforeUnmount(() => {
   transition: all 0.15s;
 }
 
-.btn-acao {
+.btn-acao,
+.btn-ver-recomendacao {
   background: var(--verde-600);
   color: #fff;
   border: 1px solid var(--verde-600);
 }
 
-.btn-acao:hover:not(:disabled) {
+.btn-acao:hover:not(:disabled),
+.btn-ver-recomendacao:hover:not(:disabled) {
   background: var(--verde-700);
 }
 
@@ -1189,9 +1266,92 @@ onBeforeUnmount(() => {
 }
 
 /* Recomendação */
+.aviso-etapa {
+  --destaque: #009b65;
+  display: grid;
+  grid-template-columns: 44px 2px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 17px;
+  border: 1px solid #10b981;
+  border-radius: 16px;
+  background: #fff;
+  text-align: left;
+}
+
+.aviso-etapa::before {
+  content: '';
+  grid-column: 2;
+  grid-row: 1;
+  align-self: stretch;
+  margin-block: 10px;
+  background: var(--destaque);
+}
+
+.aviso-etapa.gargalo .aviso-etapa-icone { color: #e67700; }
+
+.aviso-etapa-icone {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: center;
+  width: 40px;
+  color: var(--destaque);
+}
+
+.aviso-etapa-texto {
+  grid-column: 3;
+  overflow-wrap: anywhere;
+}
+
+.aviso-etapa h2 {
+  margin-bottom: 4px;
+}
+
+.aviso-etapa.gargalo h2 {
+  font-size: clamp(1.2rem, 1.6vw, 1.4rem);
+}
+
+.aviso-etapa p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.aviso-etapa strong { font-weight: 600; }
+
+.btn-ver-recomendacao {
+  grid-column: 4;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  padding: 12px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-ver-recomendacao:focus-visible { outline: 3px solid var(--destaque); outline-offset: 3px; }
+
+@media (max-width: 900px) {
+  .aviso-etapa { grid-template-columns: 30px 2px minmax(0, 1fr); padding: 10px 16px; gap: 8px 12px; }
+  .aviso-etapa-icone { width: 30px; }
+  .btn-ver-recomendacao { grid-column: 1 / -1; width: 100%; }
+}
+
 .recomendacao {
   border-color: var(--verde-500);
   box-shadow: 0 8px 24px rgba(5, 150, 105, 0.09);
+}
+
+.fonte-ia {
+  display: block;
+  color: var(--verde-700);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .recomendacao-topo {
@@ -1287,6 +1447,8 @@ onBeforeUnmount(() => {
 
 .acoes-rapidas {
   display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   margin-left: auto;
 }
@@ -1438,12 +1600,6 @@ onBeforeUnmount(() => {
 
 .estado-box.erro .estado-icone {
   color: var(--ruim);
-}
-
-.rodape-observacao {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--tinta-suave);
 }
 
 /* Responsivo */
