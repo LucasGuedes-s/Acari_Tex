@@ -26,12 +26,12 @@
         </p>
       </div>
 
-      <!-- Tela do dashboard alinhada ao topo do texto, sem animação de entrada -->
-      <div class="dashboard-peek">
+      <!-- Notebook com a tela de dashboard no lado direito do hero -->
+      <div class="hero-figure">
         <img
-          src="@/assets/dashboard-linhatex.png"
-          alt="Tela do dashboard do LinhaTex com indicadores de produção"
-          class="dashboard-shot"
+          src="@/assets/notebook-hero.png"
+          alt="Notebook com a tela de dashboard do LinhaTex"
+          class="hero-laptop"
         />
       </div>
 
@@ -119,9 +119,55 @@
       </div>
     </div>
 
+    <!-- Planos -->
+    <div class="plans" id="planos" data-reveal>
+      <h2>Nossos Planos</h2>
+      <p class="plans-sub">Compare as características de cada plano.</p>
+
+      <div class="plans-table-wrap">
+        <table class="plans-table">
+          <colgroup>
+            <col style="width: 30%" />
+            <col /><col />
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="feature-head" scope="col">Características</th>
+              <th v-for="(plano, i) in planos" :key="i" scope="col" class="plan-head">
+                <span class="plan-name">{{ plano.nome }}</span>
+                <span class="plan-price">{{ plano.preco }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(caracteristica, i) in caracteristicas" :key="i">
+              <th scope="row">{{ caracteristica.nome }}</th>
+              <td v-for="(plano, j) in planos" :key="j">
+                {{ celula(caracteristica.valores[j]) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="plans-cta-wrap">
+        <a class="plans-cta" href="#agendar">Testar grátis por 30 dias</a>
+        <a class="plans-cta-whats" :href="linkWhatsapp" target="_blank" rel="noopener">
+          Falar no WhatsApp
+        </a>
+      </div>
+    </div>
+
     <!-- Comparativo: sem LinhaTex x com LinhaTex -->
     <section class="compare" id="comparativo" data-reveal="fade" aria-labelledby="compare-title">
-      <div class="compare-grid">
+      <div
+        class="compare-grid"
+        :class="[
+          compareFront === 'after' ? 'front-after' : 'front-before',
+          'phase-' + comparePhase,
+          { 'is-swapping': comparePhase > 0 }
+        ]"
+      >
         <!-- Sem LinhaTex -->
         <div class="compare-side compare-before">
           <span class="compare-tag"><i class="bi bi-x-lg" aria-hidden="true"></i> Sem LinhaTex</span>
@@ -206,45 +252,6 @@
         O <span class="hl">futuro</span> da sua fábrica têxtil está aqui.
       </p>
     </section>
-
-    <!-- Planos -->
-    <div class="plans" id="planos" data-reveal>
-      <h2>Nossos Planos</h2>
-      <p class="plans-sub">Compare as características de cada plano.</p>
-
-      <div class="plans-table-wrap">
-        <table class="plans-table">
-          <colgroup>
-            <col style="width: 30%" />
-            <col /><col />
-          </colgroup>
-          <thead>
-            <tr>
-              <th class="feature-head" scope="col">Características</th>
-              <th v-for="(plano, i) in planos" :key="i" scope="col" class="plan-head">
-                <span class="plan-name">{{ plano.nome }}</span>
-                <span class="plan-price">{{ plano.preco }}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(caracteristica, i) in caracteristicas" :key="i">
-              <th scope="row">{{ caracteristica.nome }}</th>
-              <td v-for="(plano, j) in planos" :key="j">
-                {{ celula(caracteristica.valores[j]) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="plans-cta-wrap">
-        <a class="plans-cta" href="#agendar">Testar grátis por 30 dias</a>
-        <a class="plans-cta-whats" :href="linkWhatsapp" target="_blank" rel="noopener">
-          Falar no WhatsApp
-        </a>
-      </div>
-    </div>
 
     <section class="ai-section" id="inteligencia" data-reveal="fade">
       <div class="ai-container">
@@ -699,6 +706,9 @@ export default {
       leadEnviado: false,
       leadEnviando: false,
       faqAberta: null,
+      compareFront: "before",
+      comparePhase: 0,
+      compareTimer: null,
       /* Código da agulha, fio e carretéis comentado por enquanto
       threadTop: 0,
       threadHeight: 0,
@@ -738,6 +748,7 @@ export default {
     if (this.resizeObserver) this.resizeObserver.disconnect()
     */
     if (this.revealObserver) this.revealObserver.disconnect()
+    this.stopCompareCycle()
   },
   computed: {
     linkWhatsapp() {
@@ -818,6 +829,35 @@ export default {
     */
   },
   methods: {
+    // ciclo dos cards sem/com LinhaTex: 10s de animação interna e depois 0,9s de troca
+    startCompareCycle() {
+      this.stopCompareCycle()
+      this.compareFront = "before"
+      this.comparePhase = 0
+      this.compareTimer = setTimeout(() => this.swapCompareCard(), 10000)
+    },
+    swapCompareCard() {
+      // fase 1: card da frente sobe, card de trás desce
+      this.comparePhase = 1
+      this.compareTimer = setTimeout(() => {
+        // fase 2: eles trocam de lugar
+        this.compareFront = this.compareFront === "before" ? "after" : "before"
+        this.comparePhase = 2
+        this.compareTimer = setTimeout(() => {
+          // fase 3: voltam para o centro
+          this.comparePhase = 3
+          this.compareTimer = setTimeout(() => {
+            // troca concluída: começa a animação interna do card da frente
+            this.comparePhase = 0
+            this.compareTimer = setTimeout(() => this.swapCompareCard(), 10000)
+          }, 450)
+        }, 450)
+      }, 450)
+    },
+    stopCompareCycle() {
+      if (this.compareTimer) clearTimeout(this.compareTimer)
+      this.compareTimer = null
+    },
     // blocos aparecem conforme entram na tela
     setupReveal() {
       const root = this.$el
@@ -836,6 +876,9 @@ export default {
             if (!entry.isIntersecting) return
             entry.target.classList.add("reveal-in")
             io.unobserve(entry.target)
+            if (entry.target.classList && entry.target.classList.contains("compare")) {
+              this.startCompareCycle()
+            }
           })
         },
         { threshold: 0, rootMargin: "0px 0px -10% 0px" }
@@ -932,9 +975,14 @@ export default {
 <style scoped>
 .landing-root {
   position: relative;
+  max-width: 100%;
+  overflow-x: hidden;
   background: #0e3b2a;
   --verde-escuro: #0d3927;
   --verde-claro: #145a32;
+  --lilas: #e5defc;
+  --creme: #f3efe6;
+  --lima: #dcf58c;
 }
 /* Camada decorativa: agulha, fio e carretéis (comentado por enquanto)
 .thread-layer {
@@ -979,13 +1027,14 @@ export default {
   width: calc(100% - 48px);
   max-width: 1240px;
   padding: 56px 40px;
-  background: #f2f5f3;
+  background: var(--creme);
   border-radius: 24px;
   box-shadow: 0 18px 40px rgba(13, 57, 39, 0.14);
 }
 
 .ai-section {
   margin: 32px auto 56px;
+  background: var(--lilas);
 }
 
 .ai-container {
@@ -1009,7 +1058,7 @@ export default {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #145a32;
-  background: #dcebe1;
+  background: var(--lima);
   border-radius: 999px;
   padding: 6px 14px;
   margin-bottom: 14px;
@@ -1070,7 +1119,7 @@ export default {
   font-size: 0.88rem;
   line-height: 1.55;
   color: #33423a;
-  background: #e3ede7;
+  background: var(--creme);
   border-left: 4px solid #145a32;
   border-radius: 0 10px 10px 0;
   padding: 12px 14px;
@@ -1129,7 +1178,7 @@ export default {
 }
 
 .ai-demo-metrics div {
-  background: #f4f7f5;
+  background: var(--creme);
   border-radius: 9px;
   padding: 10px 8px;
   text-align: center;
@@ -1153,7 +1202,7 @@ export default {
 }
 
 .ai-demo-rec {
-  background: #f8fbf9;
+  background: var(--creme);
   border: 1px solid #dbe7df;
   border-radius: 12px;
   padding: 14px;
@@ -1228,7 +1277,7 @@ export default {
   margin: 10px 0 0;
 }
 .login-btn {
-  background: #fff;
+  background: var(--lima);
   color: var(--verde-escuro);
   border: none;
   border-radius: 999px;
@@ -1377,15 +1426,15 @@ export default {
   position: relative;
   width: 100%;
   max-width: 1400px;
-  min-height: calc(100vh - 330px);
+  min-height: clamp(640px, calc(100vh - 170px), 880px);
   box-sizing: border-box;
-  margin: 128px auto 0;
+  margin: 56px auto 0;
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
   gap: 32px;
-  padding: 20px 56px 0;
+  padding: 20px 56px;
   flex-wrap: wrap;
   border-radius: 24px;
   z-index: 2;
@@ -1397,6 +1446,9 @@ export default {
   top: -64px;
   max-width: 620px;
   flex: 0 1 620px;
+  /* Alinha o texto com a parte visível da logo (a imagem tem margem interna à esquerda) */
+  padding-left: 20px;
+  box-sizing: border-box;
   text-align: left;
 }
 
@@ -1415,56 +1467,22 @@ export default {
   margin-bottom: 15px;
 }
 
-/* Tela do dashboard saindo de cima do bloco de funcionalidades */
-.dashboard-peek {
+/* Notebook com a tela de dashboard no hero */
+.hero-figure {
   position: absolute;
-  top: calc(50% - 166px);
-  right: 56px;
-  width: min(620px, 50%);
-  padding: 11px 11px 0;
-  background: #0b0b0b;
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.4);
+  top: calc(50% - 64px);
+  right: 48px;
+  width: min(560px, 44%);
+  transform: translateY(-50%);
   z-index: 0;
   pointer-events: none;
-  opacity: 1;
-  overflow: hidden;
 }
 
-.dashboard-peek::before {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #2f2f2f;
-  transform: translateX(-50%);
-}
-
-.dashboard-peek::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 25px;
-  pointer-events: none;
-  /* esmaece para a cor do fundo da página */
-  background: linear-gradient(to bottom, rgba(14, 59, 42, 0), #0e3b2a 92%);
-  /* blur que cresce em direção à borda de baixo */
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 65%);
-  mask-image: linear-gradient(to bottom, transparent, #000 65%);
-}
-
-.dashboard-shot {
+.hero-laptop {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 7px 7px 0 0;
+  filter: drop-shadow(0 22px 32px rgba(0, 0, 0, 0.28));
 }
 
 /* Animações */
@@ -1534,7 +1552,7 @@ export default {
   height: 8px;
   margin-right: 8px;
   border-radius: 50%;
-  background: #145a32;
+  background: var(--lima);
   vertical-align: middle;
 }
 
@@ -1551,7 +1569,7 @@ export default {
   display: inline-block;
   padding: 0 0.25em;
   border-radius: 8px;
-  background: #d9f58a;
+  background: #dcf58c;
   color: #0d3927;
   line-height: 1.2;
 }
@@ -1673,6 +1691,10 @@ export default {
   gap: 6px;
 }
 
+.bento-chips {
+  align-items: center;
+}
+
 .bento-chips span,
 .bento-tags span {
   display: inline-flex;
@@ -1692,12 +1714,22 @@ export default {
 }
 
 .bento-chips .bento-chip-icon {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  flex: 0 0 26px;
   width: 26px;
   height: 26px;
   padding: 0;
+  line-height: 1;
   background: #e4f5ea;
   color: #145a32;
+}
+
+.bento-chips .bento-chip-icon i {
+  display: block;
+  font-size: 0.9rem;
+  line-height: 1;
 }
 
 .bento-tags {
@@ -1715,7 +1747,7 @@ export default {
 }
 
 .bento-tags i {
-  color: #d9f58a;
+  color: #dcf58c;
 }
 
 @media (max-width: 900px) {
@@ -1785,7 +1817,7 @@ export default {
   max-width: 1240px;
   margin: 32px auto 0;
   padding: 56px 40px;
-  background: #fff;
+  background: var(--creme);
   border-radius: 24px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
   text-align: center;
@@ -1869,7 +1901,7 @@ export default {
 }
 
 .plans-table tbody tr:nth-child(even) {
-  background: #f6f7f6;
+  background: var(--lilas);
 }
 
 .plans-table tbody tr + tr th,
@@ -1988,7 +2020,7 @@ export default {
 
 .faq-item {
   overflow: hidden;
-  background: #fff;
+  background: var(--creme);
   color: #0d3927;
   border-radius: 14px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
@@ -1996,6 +2028,7 @@ export default {
 }
 
 .faq-item.open {
+  background: var(--lilas);
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2);
 }
 
@@ -2198,8 +2231,8 @@ export default {
   margin: 0 0 10px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #e4f5ea;
-  color: #1b7a43;
+  background: var(--lima);
+  color: #145a32;
   font-size: 0.84rem;
   line-height: 1.45;
 }
@@ -2323,49 +2356,55 @@ export default {
   padding: 44px 40px 48px;
   box-sizing: border-box;
   border-radius: 24px;
-  background: #f2f5f3;
-  color: #0d3927;
-  box-shadow: 0 18px 40px rgba(13, 57, 39, 0.14);
+  background: transparent;
+  color: #fff;
+  box-shadow: none;
 }
 
+/* Cards no mesmo lugar (sobrepostos), trocando de camada pelo z-index */
 .compare-grid {
+  position: relative;
+  width: min(100%, 1080px);
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: 1fr 44px 1fr;
-  gap: 20px;
-  align-items: stretch;
+  grid-template-columns: 1fr;
+  perspective: 1400px;
 }
 
 .compare-side {
+  grid-area: 1 / 1;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 18px;
   padding: 24px;
   border-radius: 20px;
   box-sizing: border-box;
+  opacity: 0;
+  z-index: 1;
+  transform: translateY(0) scale(0.96);
+  transform-origin: 50% 55%;
+  backface-visibility: hidden;
+  transition: transform 0.45s cubic-bezier(0.45, 0.05, 0.55, 0.95), opacity 0.45s ease-in-out, z-index 0.45s linear;
+  will-change: transform, opacity;
 }
 
 .compare-before {
-  background: #e7ebe6;
-  border: 1px dashed #b9c4bb;
+  z-index: 6;
+  background: var(--creme);
+  border: 1px dashed #c9bfae;
+  box-shadow: 0 18px 36px rgba(13, 57, 39, 0.16);
 }
 
 .compare-after {
-  background: #0d3927;
+  z-index: 1;
+  background: #196443;
   color: #f7faf4;
+  box-shadow: 0 18px 36px rgba(13, 57, 39, 0.28);
 }
 
 .compare-divider {
-  align-self: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #0d3927;
-  color: #d9f58a;
-  font-size: 1.2rem;
-  box-shadow: 0 8px 18px rgba(13, 57, 39, 0.25);
+  display: none;
 }
 
 .compare-tag {
@@ -2388,7 +2427,7 @@ export default {
 }
 
 .compare-after .compare-tag {
-  background: #d9f58a;
+  background: #dcf58c;
   color: #0d3927;
 }
 
@@ -2403,17 +2442,134 @@ export default {
   color: #cfe2d5;
 }
 
-/* Páginas quadriculadas */
+/* Troca em 3 fases: frente sobe, de trás desce; trocam de lugar; voltam ao centro */
+.compare-grid.front-before .compare-before,
+.compare-grid.front-after .compare-after {
+  z-index: 7;
+  opacity: 1;
+  transform: translateY(0) scale(1) rotate(0deg);
+}
+
+.compare-grid.front-before .compare-after,
+.compare-grid.front-after .compare-before {
+  z-index: 1;
+  opacity: 0;
+  transform: translateY(0) scale(0.96);
+}
+
+/* fases 1 e 2: a frente levanta e a de trás abaixa; na fase 2 as classes já trocaram,
+   então o mesmo par de regras faz os dois inverterem de posição */
+.compare-grid.front-before:is(.phase-1, .phase-2) .compare-before,
+.compare-grid.front-after:is(.phase-1, .phase-2) .compare-after {
+  z-index: 7;
+  opacity: 1;
+  transform: translateY(-58px) scale(1.02) rotate(-0.8deg);
+}
+
+.compare-grid.front-before:is(.phase-1, .phase-2) .compare-after,
+.compare-grid.front-after:is(.phase-1, .phase-2) .compare-before {
+  z-index: 1;
+  opacity: 1;
+  transform: translateY(54px) scale(0.96) rotate(1.5deg);
+}
+
+.compare-grid.front-after:is(.phase-1, .phase-2) .compare-after {
+  transform: translateY(-58px) scale(1.02) rotate(0.8deg);
+}
+
+.compare-grid.front-after:is(.phase-1, .phase-2) .compare-before {
+  transform: translateY(54px) scale(0.96) rotate(-1.5deg);
+}
+
+/* Animações internas rodam só no card da frente, depois da troca terminar */
+.compare-grid.front-before:not(.is-swapping) .compare-before .paper {
+  animation-name: paperScatter;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .mini-dash {
+  animation-name: tileRise;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .bars span {
+  animation-name: barGrow;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .line-path {
+  animation-name: lineDraw;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .donut-fg {
+  animation-name: donutFill;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .sheet-row i {
+  animation-name: sheetFill;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  transform-origin: left center;
+}
+
+/* Movimento lento dos gráficos enquanto o card está na frente */
+.compare-grid.front-after:not(.is-swapping) .compare-after .bars span:nth-child(odd) {
+  --k: 0.07;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .bars span:nth-child(even) {
+  --k: 0.05;
+  animation-name: barGrow2;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .mini-line svg {
+  animation-name: lineSway;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  transform-origin: 50% 100%;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .donut {
+  animation-name: donutSpin;
+  animation-duration: 10s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Animações internas só começam quando a seção aparece, junto com o primeiro card */
+.reveal-root .compare:not(.reveal-in) .paper,
+.reveal-root .compare:not(.reveal-in) .mini-dash,
+.reveal-root .compare:not(.reveal-in) .bars span,
+.reveal-root .compare:not(.reveal-in) .line-path,
+.reveal-root .compare:not(.reveal-in) .donut-fg,
+.reveal-root .compare:not(.reveal-in) .sheet-row i {
+  animation-play-state: paused;
+}
+
+/* Páginas quadriculadas: começam juntas, se espalham e voltam a se juntar */
 .paper-stack {
   position: relative;
   flex: 1;
   min-height: 250px;
-  perspective: 1100px;
 }
 
 .paper {
   position: absolute;
-  inset: 10px 8px;
+  inset: 10px 7%;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -2421,32 +2577,45 @@ export default {
   box-sizing: border-box;
   border-radius: 8px;
   border: 1px solid #d8d5c4;
-  background-color: #fbfaf4;
+  background-color: var(--creme);
   background-image:
     linear-gradient(rgba(20, 90, 50, 0.13) 1px, transparent 1px),
     linear-gradient(90deg, rgba(20, 90, 50, 0.13) 1px, transparent 1px);
   background-size: 18px 18px;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
-  transform-origin: left center;
+  transform: translate(var(--tx), var(--ty)) rotate(var(--tr)) scale(1);
+  transform-origin: center;
   backface-visibility: hidden;
-  animation: paperFlip 10s ease-in-out infinite;
 }
 
 .paper-a {
-  transform: rotate(-5deg) translate(4px, 6px);
+  --tx: 4px;
+  --ty: 6px;
+  --tr: -5deg;
+  --sx: -72px;
+  --sy: -24px;
+  --sr: -15deg;
   z-index: 1;
 }
 
 .paper-b {
-  transform: rotate(3deg) translate(-4px, -2px);
+  --tx: -4px;
+  --ty: -2px;
+  --tr: 3deg;
+  --sx: 70px;
+  --sy: -30px;
+  --sr: 13deg;
   z-index: 2;
-  animation-delay: 0.6s;
 }
 
 .paper-c {
-  transform: rotate(-1deg) translate(0, 2px);
+  --tx: 0px;
+  --ty: 2px;
+  --tr: -1deg;
+  --sx: 6px;
+  --sy: 18px;
+  --sr: -4deg;
   z-index: 3;
-  animation-delay: 1.2s;
 }
 
 .paper-line {
@@ -2457,23 +2626,18 @@ export default {
   opacity: 0.65;
 }
 
-@keyframes paperFlip {
-  0%,
-  10% {
-    transform: rotateY(0deg) translateX(0);
-    opacity: 1;
+@keyframes paperScatter {
+  0% {
+    transform: translate(var(--tx), var(--ty)) rotate(var(--tr)) scale(1);
   }
 
-  22%,
-  80% {
-    transform: rotateY(-150deg) translateX(-16%);
-    opacity: 0;
+  34%,
+  58% {
+    transform: translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(0.82);
   }
 
-  92%,
   100% {
-    transform: rotateY(0deg) translateX(0);
-    opacity: 1;
+    transform: translate(var(--tx), var(--ty)) rotate(var(--tr)) scale(1);
   }
 }
 
@@ -2497,25 +2661,14 @@ export default {
   background: rgba(255, 255, 255, 0.08);
   box-sizing: border-box;
   transform-origin: center;
-  animation: tileFlip 10s ease-in-out infinite;
 }
 
-.mini-bars {
-  animation-delay: 0.8s;
-}
 
-.mini-line {
-  animation-delay: 1.05s;
-}
 
 .mini-kpi {
   position: relative;
-  animation-delay: 1.3s;
 }
 
-.mini-sheet {
-  animation-delay: 1.55s;
-}
 
 .mini-dash-title {
   font-size: 0.66rem;
@@ -2525,23 +2678,21 @@ export default {
   color: #9fc4aa;
 }
 
-@keyframes tileFlip {
+@keyframes tileRise {
   0%,
-  10% {
-    opacity: 0;
-    transform: rotateY(90deg) scale(0.9);
-  }
-
-  24%,
-  84% {
-    opacity: 1;
-    transform: rotateY(0deg) scale(1);
-  }
-
-  94%,
   100% {
-    opacity: 0;
-    transform: rotateY(-90deg) scale(0.9);
+    opacity: 1;
+    transform: translateY(0) rotateX(0deg) scale(1);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-5px) rotateX(5deg) scale(1.01);
+  }
+
+  65% {
+    opacity: 1;
+    transform: translateY(3px) rotateX(-3deg) scale(0.995);
   }
 }
 
@@ -2556,47 +2707,62 @@ export default {
   flex: 1;
   height: var(--h);
   border-radius: 4px 4px 0 0;
-  background: linear-gradient(180deg, #d9f58a, #5fbf7e);
+  background: linear-gradient(180deg, #dcf58c, #5fbf7e);
   transform-origin: bottom;
-  animation: barGrow 10s ease-in-out infinite;
 }
 
-.bars span:nth-child(2) {
-  animation-delay: 0.12s;
-}
 
-.bars span:nth-child(3) {
-  animation-delay: 0.24s;
-}
 
-.bars span:nth-child(4) {
-  animation-delay: 0.36s;
-}
 
-.bars span:nth-child(5) {
-  animation-delay: 0.48s;
-}
 
-.bars span:nth-child(6) {
-  animation-delay: 0.6s;
-}
 
 @keyframes barGrow {
   0%,
-  16% {
-    transform: scaleY(0);
-  }
-
-  32%,
-  86% {
+  100% {
     transform: scaleY(1);
   }
 
-  98%,
-  100% {
-    transform: scaleY(0);
+  30% {
+    transform: scaleY(calc(1 - var(--k, 0.06)));
+  }
+
+  46% {
+    transform: scaleY(calc(1 + var(--k, 0.06)));
+  }
+
+  62% {
+    transform: scaleY(calc(1 - var(--k, 0.06)));
+  }
+
+  78% {
+    transform: scaleY(calc(1 + var(--k, 0.06)));
   }
 }
+
+@keyframes barGrow2 {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  34% {
+    transform: scaleY(calc(1 + var(--k, 0.06)));
+  }
+
+  50% {
+    transform: scaleY(calc(1 - var(--k, 0.06)));
+  }
+
+  66% {
+    transform: scaleY(calc(1 + var(--k, 0.06)));
+  }
+
+  82% {
+    transform: scaleY(calc(1 - var(--k, 0.06)));
+  }
+}
+
+
 
 .mini-line svg {
   display: block;
@@ -2606,28 +2772,17 @@ export default {
 
 .line-path {
   fill: none;
-  stroke: #d9f58a;
+  stroke: #dcf58c;
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 260;
-  animation: lineDraw 10s ease-in-out infinite;
 }
 
 @keyframes lineDraw {
   0%,
-  20% {
-    stroke-dashoffset: 260;
-  }
-
-  44%,
-  86% {
-    stroke-dashoffset: 0;
-  }
-
-  98%,
   100% {
-    stroke-dashoffset: 260;
+    stroke-dashoffset: 0;
   }
 }
 
@@ -2635,7 +2790,7 @@ export default {
   font-size: 1.6rem;
   font-weight: 800;
   line-height: 1;
-  color: #d9f58a;
+  color: #dcf58c;
 }
 
 .donut {
@@ -2655,28 +2810,17 @@ export default {
 
 .donut-fg {
   fill: none;
-  stroke: #d9f58a;
+  stroke: #dcf58c;
   stroke-width: 4;
   stroke-linecap: round;
   stroke-dasharray: 100.5;
   stroke-dashoffset: 35.4;
-  animation: donutFill 10s ease-in-out infinite;
 }
 
 @keyframes donutFill {
   0%,
-  20% {
-    stroke-dashoffset: 100.5;
-  }
-
-  42%,
-  86% {
-    stroke-dashoffset: 35.4;
-  }
-
-  98%,
   100% {
-    stroke-dashoffset: 100.5;
+    stroke-dashoffset: 35.4;
   }
 }
 
@@ -2693,26 +2837,64 @@ export default {
   height: 100%;
   width: var(--w);
   border-radius: inherit;
-  background: linear-gradient(90deg, #5fbf7e, #d9f58a);
-  animation: sheetFill 10s ease-in-out infinite;
+  background: linear-gradient(90deg, #5fbf7e, #dcf58c);
+  transform-origin: left center;
 }
 
 @keyframes sheetFill {
   0%,
-  24% {
-    width: 0;
-  }
-
-  40%,
-  86% {
-    width: var(--w);
-  }
-
-  98%,
   100% {
-    width: 0;
+    transform: scaleX(1);
+  }
+
+  38% {
+    transform: scaleX(0.93);
+  }
+
+  58% {
+    transform: scaleX(1.02);
+  }
+
+  78% {
+    transform: scaleX(0.95);
   }
 }
+
+@keyframes lineSway {
+  0%,
+  12% {
+    transform: translateY(0) scaleY(1);
+  }
+
+  30% {
+    transform: translateY(-2px) scaleY(1.05);
+  }
+
+  52% {
+    transform: translateY(1px) scaleY(0.97);
+  }
+
+  74% {
+    transform: translateY(-1px) scaleY(1.03);
+  }
+
+  90%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+@keyframes donutSpin {
+  0% {
+    transform: rotate(-90deg);
+  }
+
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
+
 
 .compare-foot {
   margin: 34px 0 0;
@@ -2721,6 +2903,10 @@ export default {
   line-height: 1.15;
   font-weight: 700;
   letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.compare-foot .hl {
   color: #0d3927;
 }
 
@@ -2729,16 +2915,6 @@ export default {
     margin-top: 32px;
     padding: 28px 20px 34px;
     border-radius: 18px;
-  }
-
-  .compare-grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-
-  .compare-divider {
-    margin: 0 auto;
-    transform: rotate(90deg);
   }
 
   .compare-side {
@@ -2764,13 +2940,15 @@ export default {
   .compare-side {
     animation: none !important;
   }
+
+  .reveal-root .compare .compare-side {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
 
 @media (max-width: 768px) {
-  .compare-divider {
-    display: none;
-  }
-
   .line-path {
     stroke-dashoffset: 0;
   }
@@ -2823,6 +3001,7 @@ export default {
 
   .content {
     top: -12px;
+    padding-left: 14px;
     text-align: left;
   }
 
@@ -2836,11 +3015,14 @@ export default {
 }
 
 @media (max-width: 1023px) {
-  .dashboard-peek {
+  .hero-figure {
     position: relative;
+    top: auto;
+    right: auto;
     width: 100%;
-    max-width: 560px;
+    max-width: 380px;
     margin: 0 0 24px auto;
+    transform: none;
   }
 
   .features-head h2 {
