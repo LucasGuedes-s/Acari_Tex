@@ -169,12 +169,12 @@ function montarContexto({ producoes, cnpj = '11111111000111', nome = 'Fábrica T
       {
         id_da_op: 100,
         descricao: 'Camiseta',
-        quantidade_pecas: 500,
+        quantidade_pecas: 1000,
         status: 'em_progresso',
         etapas: [
-          { id_da_funcao: 10, quantidade_meta: 500, status: 'pendente' },
-          { id_da_funcao: 20, quantidade_meta: 500, status: 'pendente' },
-          { id_da_funcao: 30, quantidade_meta: 400, status: 'pendente' },
+          { id_da_funcao: 10, quantidade_meta: 1000, status: 'pendente' },
+          { id_da_funcao: 20, quantidade_meta: 1000, status: 'pendente' },
+          { id_da_funcao: 30, quantidade_meta: 1000, status: 'pendente' },
         ],
       },
     ],
@@ -695,15 +695,30 @@ function main() {
     const r = service.analisarContexto(ctx, { modoTempo: 'restante' })
     const etapa30 = r.etapasPrioritarias.find(e => e.idEtapa === 30)
 
-    igual('9i: etapa 30 sem produção no dia', etapa30?.classificacao, 'sem_producao')
-    verificar('9i: etapa 30 tem demanda pendente', etapa30?.metaPendente > 0, `${etapa30?.metaPendente}`)
-    igual('9i: etapa 30 não vira prioridade só por pendência', etapa30?.podeSerPrioridade, false)
-    verificar(
-      '9i: etapa 30 mantém eficiência histórica (não 0%)',
-      etapa30?.eficienciaAtual != null && etapa30.eficienciaAtual > 0,
-      `${etapa30?.eficienciaAtual}`,
-    )
-    verificar('9i: prioridade é etapa COM produção', r.etapaPrioritaria?.temProducaoNoDia === true)
+    igual('9i: sem produção hoje', etapa30.temProducaoNoDia, false)
+    igual('9i: produção acumulada', etapa30.producao, 400)
+    igual('9i: saldo acumulado', etapa30.metaPendente, 600)
+    igual('9i: eficiência acumulada', etapa30.eficienciaAtual, 33.3)
+    igual('9i: baixa eficiência com saldo permite prioridade', etapa30.podeSerPrioridade, true)
+  }
+
+  // Uma OP nova com meta superada não apaga o gargalo de outra OP.
+  {
+    const antiga = producao({ email: 'ana@x.com', etapa: 20, quantidade: 10, tempo: 20, dia: '2026-09-01', hora: '08:00' })
+    const nova = producao({ email: 'carla@x.com', etapa: 10, quantidade: 12, tempo: 60, dia: '2026-11-21', hora: '09:00', op: 101 })
+    const ctx = montarContexto({ producoes: [nova, { ...antiga, id_da_op: 102, quantidade_pecas: 300, data_inicio: nova.data_inicio }] })
+    ctx.agora = AGORA_14H30
+    ctx.producoesAtivasAnteriores = [antiga]
+    ctx.opsAtivas[0].etapas = [{ id_da_funcao: 20, quantidade_meta: 100 }]
+    ctx.opsAtivas.push({ id_da_op: 101, status: 'em_progresso', etapas: [{ id_da_funcao: 10, quantidade_meta: 10 }] })
+    const r = service.analisarContexto(ctx)
+    igual('9j: prioridade anterior à janela histórica', r.etapaPrioritaria?.idEtapa, 20)
+    igual('9j: exclui OP encerrada da mesma etapa', r.etapaPrioritaria?.metaPendente, 90)
+    igual('9j: OP nova sem saldo', r.etapasPrioritarias.find(e => e.idEtapa === 10).metaPendente, 0)
+    const semHoje = service.analisarContexto({ ...ctx, producoesHistorico: [] })
+    igual('9j: mantém alerta sem apontamentos hoje', semHoje.etapaPrioritaria?.idEtapa, 20)
+    igual('9j: não presume presença anterior', semHoje.resumo.profissionaisAnalisados, 0)
+    igual('9j: sem realocação sem presença', semHoje.recomendacao, null)
   }
 
   console.log('\n=== 10: DUAS FÁBRICAS ===')

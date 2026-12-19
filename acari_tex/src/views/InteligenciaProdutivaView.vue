@@ -39,7 +39,7 @@
           <div class="aviso-etapa-texto">
             <h2 class="titulo-secao">{{ etapaEmDestaque.podeSerPrioridade ? 'Atenção — Gargalo identificado' : 'Etapa selecionada' }}</h2>
             <p v-if="etapaEmDestaque.podeSerPrioridade">
-              A etapa <strong>“{{ etapaEmDestaque.descricao }}”</strong> está com eficiência de
+              A etapa <strong>“{{ etapaEmDestaque.descricao }}”</strong> está com eficiência acumulada de
               <strong>{{ fmtPct(etapaEmDestaque.eficienciaAtual) }}</strong>, abaixo da meta.
               Isso pode atrasar as OPs em andamento.
               <template v-if="recomendacao">Consulte a recomendação de realocação para reduzir o gargalo.</template>
@@ -163,9 +163,9 @@
           <!-- ── Indicadores principais ── -->
           <section class="grid-cards">
             <div class="card-indicador destaque">
-              <span class="card-label">Eficiência geral atual</span>
+              <span class="card-label">Eficiência geral de hoje</span>
               <span :class="['card-valor', classeEficiencia(resumo.eficienciaGeralAtual)]">
-                {{ fmtPct(resumo.eficienciaGeralAtual) }}
+                {{ resumo.tempoTrabalhadoTotal > 0 ? fmtPct(resumo.eficienciaGeralAtual) : '—' }}
               </span>
               <span class="card-sub">
                 {{ fmtDuracao(resultado.resumo.tempoTrabalhadoTotal) }} trabalhadas ·
@@ -195,7 +195,7 @@
                 {{ resultado.etapaPrioritaria.descricao }}
               </span>
               <span class="card-sub">
-                Eficiência atual {{ fmtPct(resultado.etapaPrioritaria.eficienciaAtual) }}
+                Eficiência acumulada {{ fmtPct(resultado.etapaPrioritaria.eficienciaAtual) }}
                 · {{ labelClassificacao(resultado.etapaPrioritaria.classificacao) }}
                 <template v-if="resultado.etapaPrioritaria.metaPendente">
                   · {{ resultado.etapaPrioritaria.metaPendente }} peças pendentes
@@ -367,6 +367,8 @@
           <section v-if="resultado.etapasPrioritarias?.length" class="card-padrao">
             <h2 class="titulo-secao"><i class="bi bi-list-check"></i> Etapas analisadas</h2>
             <p class="legenda-classificacao">
+              A produção e a eficiência acumulam os lançamentos desde o início de cada OP em andamento.
+              O saldo pendente é calculado por OP. Só entram na realocação profissionais com produção hoje.
               A eficiência é baixa até 60%, intermediária acima de 60% até 75% e adequada acima de 75%.
               A lacuna compara a eficiência com 100%. A prioridade automática exige baixa eficiência,
               produção registrada e demanda pendente.
@@ -377,7 +379,7 @@
                 <thead>
                   <tr>
                     <th>Etapa</th>
-                    <th class="num">Produção no período</th>
+                    <th class="num">Produção acumulada</th>
                     <th class="num">Eficiência</th>
                     <th class="num">Lacuna</th>
                     <th class="num">Pendente</th>
@@ -610,11 +612,7 @@ function metodoPrevisao(op) {
 const motivoIA = computed(() => resultado.value?.explicacaoIA?.opcoes?.[0]?.motivo)
 const baseLabel = computed(() => {
   if (!base.value) return '—'
-  if (base.value.baseCalculo === 'hoje') return `produção de hoje (${fmtDataCurta(base.value.diaBase)})`
-  if (base.value.baseCalculo === 'ultimo_dia_produtivo') {
-    return `último dia com produção (${fmtDataCurta(base.value.diaBase)})`
-  }
-  return 'sem dados'
+  return `equipe de hoje (${fmtDataCurta(base.value.diaBase)}) · etapas das OPs em andamento`
 })
 
 const CLASSIFICACOES = {

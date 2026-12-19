@@ -595,7 +595,7 @@ function etapaVazia(etapa, tempoPadrao) {
 }
 
 /**
- * Consolida a produção do DIA-BASE (hoje, ou o último dia com produção) por
+ * Consolida os lançamentos selecionados (dia atual ou OPs em andamento) por
  * etapa e por profissional. Nada é projetado aqui: são apenas os totais
  * observados com a regra oficial de SAM/eficiência.
  */
@@ -623,7 +623,7 @@ function calcularEstadoAtual({ producoesBase = [], etapas = [], ordens = [], ref
       refs: referenciasPorEtapa.get(etapaId) || [],
       funcionarioEmail: email,
       idOp: prod.id_da_op,
-      dataProducao: diaBase,
+      dataProducao: diaBase ?? diaDaProducao(prod.data_inicio),
       tempoPadrao,
       usarMenorTempo: true,
     })
@@ -818,7 +818,7 @@ const MENSAGEM_SEM_NECESSIDADE =
   'Nenhuma etapa apresenta necessidade relevante de realocação neste período.'
 
 const MENSAGEM_SEM_DEMANDA =
-  'As etapas com produção registrada não têm demanda pendente em OPs ativas. Sem demanda ' +
+  'As etapas com baixa eficiência não têm demanda pendente em OPs em andamento. Sem demanda ' +
   'não há justificativa para realocar profissionais.'
 
 const CRITERIO_PRIORIDADE = Object.freeze({
@@ -843,40 +843,31 @@ function arredondar1(valor) {
  * determina se a etapa pode ser prioridade automática.
  * `dados_insuficientes` cobre produção sem tempo/SAM suficiente para medir.
  */
-function classificarEtapa({ etapa, historico = null, demanda = null } = {}) {
+function classificarEtapa({ etapa, demanda = null } = {}) {
   const temProducao = etapa.producao > 0
-  const registrosHistorico = Number(historico?.registros) || 0
-  const diasHistorico = Number(historico?.dias) || 0
-  const historicoSuficiente = registrosHistorico >= 8 && diasHistorico >= 3
+  const temProducaoNoDia = etapa.temProducaoNoDia ?? temProducao
   const pendente = Number(demanda?.pendente) || 0
-
-  // Eficiência de referência: a do período quando há produção; senão a do
-  // histórico confiável da própria etapa (nunca 0% por ausência de apontamento).
-  const eficienciaReferencia = temProducao
-    ? etapa.eficienciaExata
-    : historicoSuficiente
-      ? historico.eficiencia
-      : null
+  const eficienciaReferencia = temProducao ? etapa.eficienciaExata : null
 
   const lacuna = eficienciaReferencia != null ? arredondar1(100 - eficienciaReferencia) : null
 
   if (!temProducao) {
     return {
       classificacao: 'sem_producao',
-      temProducaoNoDia: false,
-      dadosSuficientes: historicoSuficiente,
-      eficienciaReferencia: eficienciaReferencia != null ? arredondar1(eficienciaReferencia) : null,
-      lacunaEficienciaPp: lacuna,
+      temProducaoNoDia,
+      dadosSuficientes: false,
+      eficienciaReferencia: null,
+      lacunaEficienciaPp: null,
       podeSerPrioridade: false,
       motivo:
-        'sem produção registrada no período — ausência de apontamento não é tratada como baixa eficiência',
+        'sem produção registrada nas OPs em andamento',
     }
   }
 
   if (lacuna == null || etapa.registros === 0) {
     return {
       classificacao: 'dados_insuficientes',
-      temProducaoNoDia: true,
+      temProducaoNoDia,
       dadosSuficientes: false,
       eficienciaReferencia: null,
       lacunaEficienciaPp: null,
@@ -889,7 +880,7 @@ function classificarEtapa({ etapa, historico = null, demanda = null } = {}) {
     const dentroDaMeta = eficienciaReferencia > LIMITE_PROXIMA_META
     return {
       classificacao: dentroDaMeta ? 'eficiencia_adequada' : 'eficiencia_proxima',
-      temProducaoNoDia: true,
+      temProducaoNoDia,
       dadosSuficientes: true,
       eficienciaReferencia: arredondar1(eficienciaReferencia),
       lacunaEficienciaPp: lacuna,
@@ -903,7 +894,7 @@ function classificarEtapa({ etapa, historico = null, demanda = null } = {}) {
   if (pendente <= 0) {
     return {
       classificacao: 'baixa_eficiencia',
-      temProducaoNoDia: true,
+      temProducaoNoDia,
       dadosSuficientes: true,
       eficienciaReferencia: arredondar1(eficienciaReferencia),
       lacunaEficienciaPp: lacuna,
@@ -914,7 +905,7 @@ function classificarEtapa({ etapa, historico = null, demanda = null } = {}) {
 
   return {
     classificacao: 'baixa_eficiencia',
-    temProducaoNoDia: true,
+    temProducaoNoDia,
     dadosSuficientes: true,
     eficienciaReferencia: arredondar1(eficienciaReferencia),
     lacunaEficienciaPp: lacuna,
@@ -946,7 +937,7 @@ function montarCandidata({ etapa, dem, classe, restanteTurnoMin }) {
   return {
     idEtapa: etapa.idEtapa,
     descricao: etapa.descricao,
-    eficienciaAtual: classe.temProducaoNoDia ? etapa.eficiencia : classe.eficienciaReferencia,
+    eficienciaAtual: classe.eficienciaReferencia,
     eficienciaReferencia: classe.eficienciaReferencia,
     lacunaEficienciaPp: classe.lacunaEficienciaPp,
     profissionais: etapa.profissionais,
@@ -989,15 +980,7 @@ function identificarEtapaPrioritaria({
   for (const etapa of estado?.todasEtapas || []) {
     const dem = demanda.get(etapa.idEtapa) || { meta: 0, pendente: 0, produzido: 0, ops: [] }
     const historico = perfis?.porEtapa?.get(etapa.idEtapa) || null
-
-    const temProducao = etapa.producao > 0
-    const historicoSuficiente = (historico?.registros || 0) >= 8 && (historico?.dias || 0) >= 3
-
-    // Só entra na análise o que tem produção no período, demanda pendente ou
-    // histórico confiável. Etapa totalmente sem dados não é classificada.
-    if (!temProducao && dem.pendente <= 0 && !historicoSuficiente) continue
-
-    const classe = classificarEtapa({ etapa, historico, demanda: dem })
+    const classe = classificarEtapa({ etapa, demanda: dem })
 
     candidatas.push(montarCandidata({
       etapa: {
@@ -1026,7 +1009,7 @@ function identificarEtapaPrioritaria({
       if (etapa) {
         const dem = demanda.get(etapa.idEtapa) || { meta: 0, pendente: 0, produzido: 0, ops: [] }
         const historico = perfis?.porEtapa?.get(etapa.idEtapa) || null
-        const classe = classificarEtapa({ etapa, historico, demanda: dem })
+        const classe = classificarEtapa({ etapa, demanda: dem })
 
         prioridade = montarCandidata({
           etapa: {
@@ -1068,7 +1051,7 @@ function identificarEtapaPrioritaria({
   if (!candidatas.length) {
     status = 'sem_dados'
     mensagem = MENSAGEM_SEM_DADOS_PRIORIDADE
-  } else if (!candidatas.some(c => c.temProducaoNoDia)) {
+  } else if (!candidatas.some(c => c.producao > 0)) {
     // Várias etapas (inclusive da mesma OP) sem apontamento: não escolher
     // arbitrariamente nenhuma delas.
     status = 'sem_dados_suficientes'
@@ -1514,19 +1497,6 @@ function diaAnterior(diaISO, dias = 1) {
   return data.toISOString().slice(0, 10)
 }
 
-function resolverDiaBase({ producoesHistorico = [], hoje } = {}) {
-  const dias = [...new Set(
-    producoesHistorico
-      .filter(p => Number(p.quantidade_pecas) > 0)
-      .map(p => diaDaProducao(p.data_inicio))
-      .filter(Boolean),
-  )].sort()
-
-  if (!dias.length) return { diaBase: hoje, baseCalculo: 'sem_dados' }
-  if (dias.includes(hoje)) return { diaBase: hoje, baseCalculo: 'hoje' }
-
-  return { diaBase: dias[dias.length - 1], baseCalculo: 'ultimo_dia_produtivo' }
-}
 
 /**
  * Executa a análise completa a partir de um contexto já carregado.
@@ -1563,10 +1533,10 @@ function prepararAnalise(contexto, parametros) {
 
   const { dia: hoje, minutos: agoraMinutos } = agoraEmSaoPaulo(agora)
 
-  const { diaBase, baseCalculo } = resolverDiaBase({ producoesHistorico, hoje })
+  const diaBase = hoje
 
   const producoesBase = producoesHistorico.filter(
-    p => diaDaProducao(p.data_inicio) === diaBase,
+    p => diaDaProducao(p.data_inicio) === diaBase && Number(p.quantidade_pecas) > 0,
   )
 
   const { producoes: producoesValidas } = removerProducoesDuplicadas(producoesHistorico)
@@ -1619,13 +1589,38 @@ function prepararAnalise(contexto, parametros) {
   const etapasEmAndamento = new Set(
     opsAtivas.flatMap(op => (op.etapas || []).map(etapa => etapa.id_da_funcao)),
   )
-  const demanda = calcularDemandaPorEtapa({ opsAtivas, producoesBase })
+  // A janela de histórico limita os perfis, mas não o progresso das OPs abertas.
+  const paresAtivos = new Set(opsAtivas.flatMap(op =>
+    (op.etapas || []).map(e => `${op.id_da_op}|${e.id_da_funcao}`),
+  ))
+  const producoesAtivas = [...(contexto.producoesAtivasAnteriores || []), ...producoesHistorico]
+    .filter(p => paresAtivos.has(`${p.id_da_op}|${p.id_da_funcao}`) && diaDaProducao(p.data_inicio) <= hoje)
+  const demanda = calcularDemandaPorEtapa({
+    opsAtivas,
+    producoesBase: contexto.producaoAcumulada ?? producoesAtivas,
+  })
+  const acumulado = calcularEstadoAtual({
+    producoesBase: producoesAtivas, etapas, ordens: opsAtivas, referenciasPorEtapa,
+  })
+  const equipeHoje = new Map(estado.etapas.map(e => [e.idEtapa, e.profissionais]))
+  const pecasPorEtapa = new Map()
+  for (const p of producoesAtivas) {
+    const id = p.id_da_funcao
+    pecasPorEtapa.set(id, (pecasPorEtapa.get(id) || 0) + Number(p.quantidade_pecas))
+  }
+  const todasEtapas = acumulado.todasEtapas
+    .filter(e => etapasEmAndamento.has(e.idEtapa))
+    .map(e => ({
+      ...e,
+      // Peças sem tempo padrão contam para a meta, mas não comprovam baixa eficiência.
+      producao: Math.max(0, pecasPorEtapa.get(e.idEtapa) || 0),
+      eficienciaExata: e.registros ? e.eficienciaExata : null,
+      profissionais: equipeHoje.get(e.idEtapa) || 0,
+      temProducaoNoDia: equipeHoje.has(e.idEtapa),
+    }))
 
   const prioridades = identificarEtapaPrioritaria({
-    estado: {
-      ...estado,
-      todasEtapas: estado.todasEtapas.filter(etapa => etapasEmAndamento.has(etapa.idEtapa)),
-    },
+    estado: { todasEtapas },
     demanda,
     restanteTurnoMin: janela.foraDoExpediente
       ? janela.limiteExpedienteMin
@@ -1644,7 +1639,7 @@ function prepararAnalise(contexto, parametros) {
     hoje,
     base: {
       diaBase,
-      baseCalculo,
+      baseCalculo: producoesBase.length ? 'hoje' : 'sem_dados',
       producaoTotal: estado.producaoTotal,
       registros: estado.registros,
       profissionaisPresentes: estado.profissionais.size,
@@ -1711,9 +1706,9 @@ function prepararAnalise(contexto, parametros) {
     mensagem: null,
   }
 
-  if (baseCalculo === 'sem_dados') {
-    resultado.mensagem =
-      'Não há registros de produção no período analisado. Sem histórico, não é possível estimar realocação.'
+  if (!estado.profissionais.size) {
+    resultado.mensagem = 'Sem produção registrada hoje para confirmar a disponibilidade dos profissionais. ' +
+      'As etapas continuam sendo avaliadas pelo acumulado das OPs em andamento.'
     return { resultado }
   }
 
@@ -1728,7 +1723,7 @@ function prepararAnalise(contexto, parametros) {
 
   return {
     resultado, contexto, estado, perfis, referenciasPorEtapa, destinoId, janela,
-    jornadaMinutos, profissionaisCadastrados, prioridades, opsAtivas, etapasEmAndamento,
+    jornadaMinutos, profissionaisCadastrados, prioridades, demanda, etapasEmAndamento,
   }
 }
 
@@ -1770,7 +1765,7 @@ function explicarSemElegiveis(etapa, descartados, total) {
 function concluirAnalise(analise, producoesAnteriores = []) {
   const {
     resultado, contexto, estado, perfis, referenciasPorEtapa, destinoId, janela,
-    jornadaMinutos, profissionaisCadastrados, prioridades, opsAtivas, etapasEmAndamento,
+    jornadaMinutos, profissionaisCadastrados, prioridades, demanda, etapasEmAndamento,
   } = analise
   if (destinoId == null) return resultado
 
@@ -1810,18 +1805,13 @@ function concluirAnalise(analise, producoesAnteriores = []) {
     return resultado
   }
 
-  // A cobertura na origem depende do saldo total das OPs, inclusive de dias anteriores.
-  const saldosOrigem = calcularDemandaPorEtapa({
-    opsAtivas,
-    producoesBase: contexto.producaoAcumulada ?? contexto.producoesHistorico,
-  })
   const simulacoes = elegiveis
     .map(candidato => simularRealocacao({
       estado,
       perfis,
       candidato,
       demandaOrigem: etapasEmAndamento.has(candidato.etapaOrigemId)
-        ? saldosOrigem.get(candidato.etapaOrigemId)
+        ? demanda.get(candidato.etapaOrigemId)
         : { meta: 0, pendente: 0 },
       duracaoMinutos: Math.min(candidato.duracaoMinutos, janela.duracaoDisponivelMin),
       etapaPrioritariaId: prioridades.prioridade.idEtapa,
@@ -1899,7 +1889,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     profissionaisCadastrados,
     etapas,
     ordensPeriodo,
-    acumulados,
+    producoesAtivasAnteriores,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
       where: { cnpj },
@@ -1967,13 +1957,17 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
         },
       },
     }),
-    prisma.producao.groupBy({
-      by: ['id_da_op', 'id_da_funcao'],
+    prisma.producao.findMany({
       where: {
         id_Estabelecimento: cnpj,
+        data_inicio: { lt: gte },
         producao_peca: { id_Estabelecimento: cnpj, status: STATUS_OP_EM_ANDAMENTO },
       },
-      _sum: { quantidade_pecas: true },
+      select: {
+        id_da_op: true, id_da_funcao: true, id_funcionario: true, data_inicio: true,
+        quantidade_pecas: true, tempo_produzido: true,
+        producao_etapa: { select: { tempo_padrao: true } },
+      },
     }),
   ])
 
@@ -1988,9 +1982,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     estabelecimento,
     producoesHistorico: producoes,
     inicioConsulta: gte,
-    producaoAcumulada: acumulados.map(({ id_da_op, id_da_funcao, _sum }) => ({
-      id_da_op, id_da_funcao, quantidade_pecas: _sum.quantidade_pecas,
-    })),
+    producoesAtivasAnteriores,
     referencias,
     profissionaisCadastrados,
     etapas,
