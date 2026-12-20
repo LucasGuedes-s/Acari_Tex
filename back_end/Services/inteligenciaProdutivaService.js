@@ -1535,11 +1535,10 @@ function prepararAnalise(contexto, parametros) {
 
   const diaBase = hoje
 
-  const producoesBase = producoesHistorico.filter(
+  const { producoes: producoesValidas } = removerProducoesDuplicadas(producoesHistorico)
+  const producoesBase = producoesValidas.filter(
     p => diaDaProducao(p.data_inicio) === diaBase && Number(p.quantidade_pecas) > 0,
   )
-
-  const { producoes: producoesValidas } = removerProducoesDuplicadas(producoesHistorico)
 
   const referenciasPorEtapa = agruparReferenciasPorEtapa(referencias)
 
@@ -1593,8 +1592,9 @@ function prepararAnalise(contexto, parametros) {
   const paresAtivos = new Set(opsAtivas.flatMap(op =>
     (op.etapas || []).map(e => `${op.id_da_op}|${e.id_da_funcao}`),
   ))
-  const producoesAtivas = [...(contexto.producoesAtivasAnteriores || []), ...producoesHistorico]
+  const lancamentosAtivos = [...(contexto.producoesAtivasAnteriores || []), ...producoesValidas]
     .filter(p => paresAtivos.has(`${p.id_da_op}|${p.id_da_funcao}`) && diaDaProducao(p.data_inicio) <= hoje)
+  const { producoes: producoesAtivas } = removerProducoesDuplicadas(lancamentosAtivos)
   const demanda = calcularDemandaPorEtapa({
     opsAtivas,
     producoesBase: contexto.producaoAcumulada ?? producoesAtivas,
@@ -1964,6 +1964,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
         producao_peca: { id_Estabelecimento: cnpj, status: STATUS_OP_EM_ANDAMENTO },
       },
       select: {
+        id_da_producao: true, dataReferencia: true, hora_registro: true, tipoRegistro: true,
         id_da_op: true, id_da_funcao: true, id_funcionario: true, data_inicio: true,
         quantidade_pecas: true, tempo_produzido: true,
         producao_etapa: { select: { tempo_padrao: true } },

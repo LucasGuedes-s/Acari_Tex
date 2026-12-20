@@ -721,6 +721,28 @@ function main() {
     igual('9j: sem realocação sem presença', semHoje.recomendacao, null)
   }
 
+  // O mesmo apontamento pode ter versões distintas nas duas fontes.
+  {
+    const dados = { email: 'ana@x.com', etapa: 20, tempo: 20, dia: '2026-11-21', hora: '08:00' }
+    const original = producao({ ...dados, quantidade: 90 })
+    const revisao = producao({ ...dados, quantidade: 50 })
+    const vigente = producao({ ...dados, quantidade: 20 })
+    const outraHora = producao({ ...dados, hora: '09:00', quantidade: 10 })
+    const outroTipo = { ...producao({ ...dados, quantidade: 6 }), tipoRegistro: 'extra' }
+    const estorno = producao({ ...dados, quantidade: -2 })
+    const ctx = montarContexto({ producoes: [vigente, revisao, estorno] })
+    ctx.agora = AGORA_14H30
+    ctx.producoesAtivasAnteriores = [original, outraHora, outroTipo]
+    const r = service.analisarContexto(ctx)
+    const etapa = r.etapasPrioritarias.find(e => e.idEtapa === 20)
+    igual('9k: somente a versão mais recente no dia', r.base.producaoTotal, 20)
+    igual('9k: preserva outro horário, tipo e estorno', etapa.producao, 34)
+    igual('9k: desconta o saldo líquido uma vez', etapa.metaPendente, 966)
+    igual('9k: não duplica minutos', etapa.tempoTrabalhado, 60)
+    igual('9k: eficiência sem versões antigas', etapa.eficienciaAtual, 30)
+    igual('9k: mantém o gargalo', r.etapaPrioritaria?.idEtapa, 20)
+  }
+
   console.log('\n=== 10: DUAS FÁBRICAS ===')
 
   {
