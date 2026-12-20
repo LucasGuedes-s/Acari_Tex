@@ -1618,6 +1618,7 @@ function prepararAnalise(contexto, parametros) {
       profissionais: equipeHoje.get(e.idEtapa) || 0,
       temProducaoNoDia: equipeHoje.has(e.idEtapa),
     }))
+    .filter(e => e.producao > 0 || demanda.get(e.idEtapa)?.pendente > 0)
 
   const prioridades = identificarEtapaPrioritaria({
     estado: { todasEtapas },

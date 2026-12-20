@@ -743,6 +743,24 @@ function main() {
     igual('9k: mantém o gargalo', r.etapaPrioritaria?.idEtapa, 20)
   }
 
+  {
+    const ctx = montarContexto({ producoes: [
+      producao({ email: 'ana@x.com', etapa: 20, tempo: 20, dia: '2026-11-20', hora: '08:00', quantidade: 10 }),
+    ] })
+    ctx.agora = AGORA_14H30
+    ctx.opsAtivas[0].etapas = [
+      { id_da_funcao: 10, quantidade_meta: 0 },
+      { id_da_funcao: 20, quantidade_meta: 10 },
+      { id_da_funcao: 30, quantidade_meta: 100 },
+    ]
+    const r = service.analisarContexto(ctx)
+    igual('9l: oculta etapa sem produção e sem saldo', r.etapasPrioritarias.some(e => e.idEtapa === 10), false)
+    igual('9l: mantém etapa com meta atingida', r.etapasPrioritarias.find(e => e.idEtapa === 20)?.producao, 10)
+    igual('9l: mantém etapa pendente sem produção', r.etapasPrioritarias.find(e => e.idEtapa === 30)?.metaPendente, 100)
+    const manual = service.analisarContexto(ctx, { etapaDestinoId: 10 })
+    igual('9l: seleção manual não recupera etapa oculta', manual.etapaPrioritaria, null)
+  }
+
   console.log('\n=== 10: DUAS FÁBRICAS ===')
 
   {
