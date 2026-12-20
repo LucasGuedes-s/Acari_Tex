@@ -34,6 +34,7 @@ const { obterModelo } = require('./registroModeloRitmo')
 const {
   dateToSP,
   diaDaProducao,
+  montarEtapasFinaisPorOp,
   calcularEficiencia,
   calcularEficienciaExata,
   resolverSAMPorProducao,
@@ -352,7 +353,7 @@ function resolverJanelaTurno({
 
   // Nenhum modo ultrapassa o expediente considerado; o intervalo reduz o que
   // sobra (pausas/refeição não geram produção prevista).
-  const limite = foraDoExpediente ? jornada : restanteTurno
+  const limite = foraDoExpediente ? Math.min(jornada, restanteTurno) : restanteTurno
   const disponivelTurno = Math.max(0, Math.min(solicitada, limite) - intervalo)
 
   return {
@@ -555,21 +556,128 @@ function calcularPerfisHistoricos({ producoes = [], referenciasPorEtapa = new Ma
 // ESTADO ATUAL (dia-base)
 // ══════════════════════════════════════════════════════════════════════════════
 
+// Um tempo cadastrado na OP não pode encurtar a soma das operações necessárias.
+function tempoDoRoteiro(op, etapas) {
+  const cadastrado = Number(op?.tempo_padrao) || 0
+  let soma = 0
+  for (const e of op?.etapas || []) {
+    const tempo = etapas.get(e.id_da_funcao)?.tempoPadrao
+    if (!(tempo > 0)) return cadastrado || null
+    soma += tempo
+  }
+  return Math.max(cadastrado, soma) || null
+}
+
+function prepararPrevisaoPecas({
+  ordens, ativas, etapas, demanda, historico, realizadas, hoje, pecaFinal, jornada, periodo, equipe,
+}) {
+  const mapa = new Map(etapas.map(e => [e.idEtapa, e]))
+  const finais = montarEtapasFinaisPorOp({
+    opsComEtapas: ordens.map(op => ({
+      ...op,
+      etapas: (op.etapas || []).map(e => ({ ...e, etapa: mapa.get(e.id_da_funcao) })),
+    })),
+    pecaFinalConfigurada: pecaFinal,
+  })
+  const finalizada = p => finais.get(p.id_da_op)?.has(p.id_da_funcao)
+    ? Math.max(0, Number(p.quantidade_pecas) || 0) : 0
+  const porDia = new Map()
+  for (const p of historico) {
+    const dia = diaDaProducao(p.data_inicio)
+    if (!dia || dia >= hoje || !(p.quantidade_pecas > 0)) continue
+    porDia.set(dia, (porDia.get(dia) || 0) + finalizada(p))
+  }
+  const totais = [...porDia.values()]
+  const pico = Math.max(0, ...totais)
+  const media = pico ? totais.reduce((a, b) => a + b, 0) / totais.length : null
+  const prontas = realizadas.reduce((s, p) => s + finalizada(p), 0)
+
+  const saldos = new Map()
+  for (const [id, d] of demanda) {
+    saldos.set(id, new Map(d.ops.map(op => [op.idOp, op.pendente])))
+  }
+  let carga = 0
+  let unidades = 0
+  let temposCompletos = true
+  const roteiros = []
+  for (const op of ativas) {
+    const fluxo = (op.etapas || []).filter(e => e.quantidade_meta > 0).map(e => {
+      const id = e.id_da_funcao
+      const meta = Number(e.quantidade_meta)
+      const saldo = saldos.get(id)?.get(op.id_da_op) ?? meta
+      return { id, meta, saldo, tempo: mapa.get(id)?.tempoPadrao }
+    })
+    if (!fluxo.length) continue
+    const tempo = tempoDoRoteiro(op, mapa)
+    const restante = Math.max(...fluxo.map(e => e.saldo))
+    if (restante && !tempo) temposCompletos = false
+    carga += restante * tempo
+    unidades += restante
+    const indice = fluxo.findIndex(e => finais.get(op.id_da_op)?.has(e.id))
+    if (indice < 0) continue
+    const caminho = fluxo.slice(0, indice + 1)
+    if (caminho.some(e => e.saldo && !(e.tempo > 0))) continue
+    roteiros.push({ id: op.id_da_op, caminho, final: fluxo[indice] })
+  }
+  const minutos = new Map()
+  let periodoUtil = 0
+  for (const p of equipe) {
+    const tempo = Math.min(periodo, p.minutos)
+    periodoUtil = Math.max(periodoUtil, tempo)
+    minutos.set(p.id, (minutos.get(p.id) || 0) + p.ritmo * tempo)
+  }
+
+  const limiteHistorico = media == null ? null : Math.min(
+    Math.floor(media * periodoUtil / jornada), Math.max(0, pico - prontas),
+  )
+  function estimar(movimento) {
+    if (!roteiros.length) return null
+    const disponivel = new Map(minutos)
+    if (movimento) {
+      const { origem, destino, perda, ganho } = movimento
+      disponivel.set(origem, Math.max(0, (disponivel.get(origem) || 0) - perda))
+      disponivel.set(destino, (disponivel.get(destino) || 0) + ganho)
+    }
+    let novas = 0
+    for (const { caminho, final } of roteiros) {
+      // Distribui uma etapa compartilhada pelo saldo das OPs. O menor avanço
+      // do fluxo limita as entregas, inclusive quando há peças em processo.
+      let limite = final.meta
+      for (const e of caminho) {
+        if (!e.saldo) continue
+        const fracao = e.saldo / demanda.get(e.id).pendente
+        const producao = (disponivel.get(e.id) || 0) * fracao / e.tempo
+        const progresso = (e.meta - e.saldo + producao) / e.meta
+        limite = Math.min(limite, progresso * final.meta)
+      }
+      novas += Math.max(0, Math.floor(limite + 1e-9) - (final.meta - final.saldo))
+    }
+    // A média limita o ritmo do período e o pico limita a jornada. Sem
+    // histórico de conclusões, valem apenas as restrições do fluxo.
+    if (limiteHistorico != null) novas = Math.min(novas, limiteHistorico)
+    return prontas + novas
+  }
+
+  return {
+    tempoMedio: temposCompletos && unidades ? carga / unidades : null,
+    antes: estimar(),
+    estimar,
+    resumo: {
+      dias: totais.length, mediaDiaria: media == null ? null : Math.round(media),
+      picoDiario: pico || null, realizadas: prontas, limiteHistorico, periodoUtil,
+      opsConsideradas: roteiros.length, opsAtivas: ativas.length,
+      opsIncluidas: roteiros.map(r => r.id),
+    },
+  }
+}
+
 function calcularPecasEquivalentes(minutosPorOp, ordens, etapasMap) {
   const porId = new Map(ordens.map(op => [op.id_da_op, op]))
   let total = 0
   for (const [id, minutos] of minutosPorOp) {
     const op = porId.get(id)
-    let tempoPeca = Number(op?.tempo_padrao)
-    if (!(tempoPeca > 0)) {
-      if (!op?.etapas?.length) return null
-      tempoPeca = 0
-      for (const etapa of op.etapas) {
-        const tempo = etapasMap.get(etapa.id_da_funcao)?.tempoPadrao
-        if (!(tempo > 0)) return null
-        tempoPeca += tempo
-      }
-    }
+    const tempoPeca = tempoDoRoteiro(op, etapasMap)
+    if (!(tempoPeca > 0)) return null
     total += minutos / tempoPeca
   }
   return total
@@ -1085,7 +1193,7 @@ function profissionalDaEtapa(estado, email) {
 }
 
 /**
- * Lista profissionais presentes no dia-base que podem ir para a etapa destino,
+ * Lista profissionais que podem ser realocados no turno,
  * com o motivo de cada exclusão (auditável, sem "sumir" gente da análise).
  */
 function identificarProfissionaisElegiveis({
@@ -1127,12 +1235,12 @@ function identificarProfissionaisElegiveis({
       descartados.push({
         funcionarioEmail: email,
         funcionario: nome,
-        motivo: 'sem produção no dia-base (presença não confirmada)',
+        motivo: estado.motivos?.get(email) || 'sem histórico recente para estimar a etapa de origem',
       })
       continue
     }
 
-    // Etapa de origem = última etapa apontada no dia-base.
+    // A origem estimada usa a última etapa registrada no histórico.
     const origemId = dadosDia.ultimaEtapaId ??
       dadosDia.etapas[dadosDia.etapas.length - 1].etapaId
 
@@ -1140,7 +1248,9 @@ function identificarProfissionaisElegiveis({
       descartados.push({
         funcionarioEmail: email,
         funcionario: nome,
-        motivo: 'já está na etapa de destino',
+        motivo: !dadosDia.tempo
+          ? 'último registro na etapa de destino'
+          : 'já está na etapa de destino',
       })
       continue
     }
@@ -1172,7 +1282,7 @@ function identificarProfissionaisElegiveis({
     // pessoa começa o turno com a jornada inteira disponível, então o tempo já
     // apontado hoje não é descontado.
     const tempoJaTrabalhado = desconsiderarTempoJaTrabalhado ? 0 : dadosDia.tempo || 0
-    const tempoDisponivel = Math.max(0, jornadaMinutos - tempoJaTrabalhado)
+    const tempoDisponivel = Math.max(0, Math.min(dadosDia.limiteMin ?? Infinity, jornadaMinutos - tempoJaTrabalhado))
     const duracao = Math.max(0, Math.min(duracaoDisponivelMin, tempoDisponivel))
 
     if (duracao <= 0) {
@@ -1245,86 +1355,177 @@ function etapaDoEstado(estado, etapaId) {
   return (estado?.todasEtapas || []).find(e => String(e.idEtapa) === String(etapaId)) || null
 }
 
-/**
- * Simula a transferência de UM profissional por `duracaoMinutos`.
- *
- * Modelo determinístico (sem ML):
- *   - o profissional leva seu RITMO histórico (ponderada/minuto) para o destino;
- *   - na origem, saem `ritmoOrigem × D` de produção ponderada e `D` de tempo;
- *   - no destino, entram `ritmoDestino × D` e `D` de tempo;
- *   - no total da fábrica, o tempo não muda (a pessoa continua trabalhando),
- *     só a produção ponderada → eficiência geral ponderada por tempo.
- */
+// Inclui também quem permanece na própria etapa por não ser elegível para a transferência.
+function prepararEquipeProjecao({ estado, perfis, modelo, diaPrevisto, jornadaMinutos = Infinity, novoTurno = false }) {
+  const equipe = []
+  for (const [email, dados] of estado.profissionais || []) {
+    const id = dados.ultimaEtapaId ?? dados.etapas.at(-1)?.etapaId
+    const perfil = perfis?.porFuncionario?.get(email)?.porEtapa.get(id)
+    const atual = dados.etapas.find(e => e.etapaId === id)
+    const ritmo = modeloRitmo.prever(modelo, perfil, diaPrevisto) ?? perfil?.ritmo ??
+      (atual?.tempo > 0 ? atual.ponderada / atual.tempo : 0)
+    const minutos = Math.max(0, Math.min(dados.limiteMin ?? Infinity, jornadaMinutos - (novoTurno ? 0 : dados.tempo)))
+    if (minutos > 0) equipe.push({ email, id, ritmo, minutos })
+  }
+  return equipe
+}
+
+function samDaEtapa(etapa) {
+  return etapa?.samMedio > 0 ? etapa.samMedio : Number(etapa?.tempoPadrao) || 0
+}
+
+function projetarDemandaDestino(etapa, equipe, pendente, periodoMinutos) {
+  const sam = samDaEtapa(etapa)
+  const minutosProdutivos = equipe.reduce((total, pessoa) =>
+    pessoa.id === etapa?.idEtapa
+      ? total + pessoa.ritmo * Math.min(periodoMinutos, pessoa.minutos)
+      : total, 0)
+  // Some os ritmos antes de contar peças inteiras concluídas pela equipe.
+  const pecasEquipe = sam > 0 ? Math.floor(minutosProdutivos / sam + 1e-9) : 0
+  return {
+    periodoMinutos, pendente, pecasEquipe,
+    necessidadeAdicional: Math.max(0, pendente - pecasEquipe),
+  }
+}
+
+// Os dois cenários cobrem o mesmo período, inclusive após o retorno à origem.
 function simularRealocacao({
   estado,
   perfis,
+  equipe = prepararEquipeProjecao({ estado, perfis }),
   candidato,
   demandaOrigem,
+  demandaDestino,
   duracaoMinutos,
+  otimizarDuracao = false,
+  previsaoPecas,
   etapaPrioritariaId = null,
 } = {}) {
-  const D = Math.max(0, Math.round(Number(duracaoMinutos) || 0))
-  if (D <= 0 || !candidato?.registrosDestino || !Number.isFinite(candidato.ritmoDestino)) return null
+  const disponivel = Math.max(0, Math.floor(Number(duracaoMinutos) || 0))
+  if (!disponivel || !candidato?.registrosDestino || !Number.isFinite(candidato.ritmoDestino)) return null
 
   const origem = etapaDoEstado(estado, candidato.etapaOrigemId)
   const destino = etapaDoEstado(estado, candidato.etapaDestinoId)
-
   const ritmoOrigem = Number(candidato.ritmoOrigem) || 0
   const ritmoDestino = candidato.ritmoDestino
 
-  const origemAntes = origem ? origem.eficienciaExata : 0
-  const destinoAntes = destino ? destino.eficienciaExata : 0
+  const samDestino = samDaEtapa(destino)
+  const periodo = demandaDestino?.periodoMinutos ?? disponivel
+  const limite = demandaDestino?.necessidadeAdicional
+  if (demandaDestino && (!(samDestino > 0) || !(ritmoDestino > 0) || !(limite > 0))) return null
 
-  const origemPonderadaDepois = Math.max(
-    0,
-    (origem?.producaoPonderada || 0) - ritmoOrigem * D,
-  )
-  const origemTempoDepois = Math.max(0, (origem?.tempoTrabalhado || 0) - D)
-  const destinoPonderadaDepois = (destino?.producaoPonderada || 0) + ritmoDestino * D
-  const destinoTempoDepois = (destino?.tempoTrabalhado || 0) + D
-
-  const origemDepois = calcularEficienciaExata({
-    producaoPonderada: origemPonderadaDepois,
-    tempoTrabalhado: origemTempoDepois,
-  })
-  const destinoDepois = calcularEficienciaExata({
-    producaoPonderada: destinoPonderadaDepois,
-    tempoTrabalhado: destinoTempoDepois,
-  })
-
-  const geralAntes = estado.eficienciaGeralExata
-  const ponderadaGeralDepois = estado.ponderadaTotal + (ritmoDestino - ritmoOrigem) * D
-  const geralDepois = calcularEficienciaExata({
-    producaoPonderada: Math.max(0, ponderadaGeralDepois),
-    tempoTrabalhado: estado.tempoTotal,
-  })
-
-  const deltaOrigemPp = origemDepois - origemAntes
-  const deltaDestinoPp = destinoDepois - destinoAntes
-  const deltaGeralPp = geralDepois - geralAntes
-
-  const samDestino = destino?.samMedio > 0 ? destino.samMedio : Number(destino?.tempoPadrao) || 0
-  const pecasAdicionais = samDestino > 0 ? (ritmoDestino * D) / samDestino : 0
-  const pecasPerdidasOrigem = () => {
-    const samOrigem = origem?.samMedio > 0 ? origem.samMedio : Number(origem?.tempoPadrao) || 0
-    return samOrigem > 0 ? (ritmoOrigem * D) / samOrigem : 0
+  let tempoGeral = estado.tempoTotal + disponivel
+  let ponderadaComum = estado.ponderadaTotal
+  const futuroOrigem = { minutos: 0, ponderada: 0, pessoas: 0 }
+  const futuroDestino = { minutos: 0, ponderada: 0, pessoas: 0 }
+  for (const pessoa of equipe) {
+    if (pessoa.email === candidato.funcionarioEmail) continue
+    const minutos = Math.min(periodo, pessoa.minutos)
+    const ponderada = pessoa.ritmo * minutos
+    tempoGeral += minutos
+    ponderadaComum += ponderada
+    const etapa = pessoa.id === candidato.etapaOrigemId ? futuroOrigem
+      : pessoa.id === candidato.etapaDestinoId ? futuroDestino : null
+    if (etapa) {
+      etapa.minutos += minutos
+      etapa.ponderada += ponderada
+      etapa.pessoas++
+    }
   }
 
-  // Mantém a proporção de produtos e o tempo total nos dois cenários.
-  const capacidadeAntes = estado.capacidadeTotal
-  const capacidadeDepois = estado.pecasEquivalentes != null && estado.ponderadaTotal > 0
-    ? Math.floor(estado.pecasEquivalentes * (Math.max(0, ponderadaGeralDepois) / estado.ponderadaTotal))
-    : null
+  // Dois momentos distintos: reforço suficiente até o fim do horizonte e
+  // conclusão mais cedo se o profissional permanecer no destino com a equipe.
+  const meta = demandaDestino ? demandaDestino.pendente * samDestino : Infinity
+  const saldo = Math.max(0, meta - futuroDestino.ponderada)
+  const reforcoNecessario = demandaDestino ? Math.ceil(saldo / ritmoDestino - 1e-9) : Infinity
+  const limiteTempo = Math.min(disponivel, periodo)
+  let conclusao = Infinity
+  if (reforcoNecessario <= limiteTempo) {
+    const destinoEquipe = equipe.filter(p => p.id === candidato.etapaDestinoId && p.email !== candidato.funcionarioEmail)
+    let inicio = reforcoNecessario
+    let fim = limiteTempo + 1
+    while (inicio < fim) {
+      const meio = Math.floor((inicio + fim) / 2)
+      const produzido = destinoEquipe.reduce((soma, p) =>
+        soma + p.ritmo * Math.min(p.minutos, meio), meio * ritmoDestino)
+      if (produzido + 1e-9 >= meta) fim = meio
+      else inicio = meio + 1
+    }
+    if (inicio <= limiteTempo) conclusao = inicio
+  }
+  const maximo = Math.min(limiteTempo, otimizarDuracao ? conclusao : reforcoNecessario)
+  const samOrigem = samDaEtapa(origem)
+  const pecasPerdidas = minutos => samOrigem > 0 ? Math.round(ritmoOrigem * minutos / samOrigem) : 0
+
+  function eficienciaEtapa(etapa, futuro, minutos = 0, producao = 0) {
+    const tempoTrabalhado = (etapa?.tempoTrabalhado || 0) + futuro.minutos + minutos
+    if (!tempoTrabalhado) return null
+    return calcularEficienciaExata({
+      tempoTrabalhado,
+      producaoPonderada: (etapa?.producaoPonderada || 0) + futuro.ponderada + producao,
+    })
+  }
+
+  const origemAntes = eficienciaEtapa(origem, futuroOrigem, disponivel, ritmoOrigem * disponivel)
+  const destinoAntes = eficienciaEtapa(destino, futuroDestino)
+  const ponderadaGeralAntes = ponderadaComum + ritmoOrigem * disponivel
+  const geralAntes = calcularEficienciaExata({ producaoPonderada: ponderadaGeralAntes, tempoTrabalhado: tempoGeral })
+
+  // Só o tempo fora da origem varia. O restante da jornada volta à origem.
+  // Após cobrir o saldo até o fim do período, prolongar a saída não produz mais peças.
+  const alternativas = new Map()
+  let melhor = null
+  for (let minutos = otimizarDuracao ? 1 : maximo; minutos <= maximo && minutos > 0; minutos++) {
+    const retorno = disponivel - minutos
+    const adicional = Math.min(ritmoDestino * minutos, saldo)
+    const pecas = demandaDestino
+      ? Math.floor((futuroDestino.ponderada + adicional) / samDestino + 1e-9) - Math.floor(futuroDestino.ponderada / samDestino + 1e-9)
+      : samDestino > 0 ? Math.floor(adicional / samDestino + 1e-9) : 0
+    if (demandaDestino && pecas < 1) continue
+    const origemDepois = eficienciaEtapa(origem, futuroOrigem, retorno, ritmoOrigem * retorno)
+    const deltaOrigemPp = origemDepois == null ? null : origemDepois - origemAntes
+    const ponderadaGeralDepois = ponderadaComum + ritmoOrigem * retorno + adicional
+    const geralDepois = calcularEficienciaExata({ producaoPonderada: ponderadaGeralDepois, tempoTrabalhado: tempoGeral })
+    const deltaGeralPp = geralDepois - geralAntes
+    const penalidade = Math.max(0, -(deltaOrigemPp ?? 0) - QUEDA_TOLERADA_ORIGEM_PP) * 0.5
+    const score = deltaGeralPp - penalidade
+    const ponto = {
+      duracaoMinutos: minutos, deltaGeralPp: arredondar1(deltaGeralPp),
+      pecasAdicionaisDestino: pecas, pecasPerdidasOrigem: pecasPerdidas(minutos),
+      penalidadePp: arredondar1(penalidade), cobreSaldo: minutos >= reforcoNecessario,
+      conclusaoAntecipada: minutos === conclusao && minutos < periodo,
+    }
+    if (minutos === 30 || minutos % 60 === 0 || minutos === maximo || minutos === reforcoNecessario) {
+      alternativas.set(minutos, ponto)
+    }
+    if (otimizarDuracao && (deltaGeralPp <= GANHO_MINIMO_PP || score <= 0)) continue
+    // Ordem crescente preserva a menor duração quando os benefícios empatam.
+    if (!melhor || score > melhor.score + 1e-9) {
+      melhor = { ponto, score, adicional, origemDepois, deltaOrigemPp, ponderadaGeralDepois, geralDepois, deltaGeralPp }
+    }
+  }
+  if (!melhor) return null
+  const { ponto, score, adicional, origemDepois, deltaOrigemPp, ponderadaGeralDepois, geralDepois, deltaGeralPp } = melhor
+  const D = ponto.duracaoMinutos
+  alternativas.set(D, ponto)
+  const destinoDepois = eficienciaEtapa(destino, futuroDestino, D, adicional)
+  const deltaDestinoPp = destinoAntes == null ? null : destinoDepois - destinoAntes
+
+  // Converte apenas os minutos futuros pelo roteiro médio das OPs abertas.
+  const capacidade = ponderada => {
+    const tempo = previsaoPecas ? previsaoPecas.tempoMedio : estado.ponderadaTotal / estado.pecasEquivalentes
+    if (estado.pecasEquivalentes == null || !Number.isFinite(tempo) || tempo <= 0) return null
+    return Math.floor(estado.pecasEquivalentes + (ponderada - estado.ponderadaTotal) / tempo)
+  }
+  const capacidadeAntes = capacidade(ponderadaGeralAntes)
+  const capacidadeDepois = capacidade(ponderadaGeralDepois)
 
   const avisoOrigem = avaliarOrigem({
     candidato,
     demanda: demandaOrigem,
-    profissionais: candidato.profissionaisNaOrigem ?? origem?.profissionais ?? 0,
+    profissionais: futuroOrigem.pessoas + 1,
     deltaOrigemPp,
   })
-
-  const penalidadeOrigem = Math.max(0, -deltaOrigemPp - QUEDA_TOLERADA_ORIGEM_PP) * 0.5
-  const score = deltaGeralPp - penalidadeOrigem
 
   return {
     funcionarioEmail: candidato.funcionarioEmail,
@@ -1348,27 +1549,38 @@ function simularRealocacao({
     semHistoricoDestino: !!candidato.semHistoricoDestino,
     eficienciaOrigem: candidato.eficienciaOrigem,
     eficienciaDestino: candidato.eficienciaDestino,
+    eficienciaIndividualPrevistaOrigem: arredondar1(ritmoOrigem * 100),
+    eficienciaIndividualPrevistaDestino: arredondar1(ritmoDestino * 100),
+    origemSemEquipe: futuroOrigem.pessoas === 0,
+    minutosProjetadosEquipe: tempoGeral - estado.tempoTotal,
     antes: {
       eficienciaGeral: Math.round(geralAntes * 10) / 10,
       eficienciaOrigem: Math.round(origemAntes * 10) / 10,
-      eficienciaDestino: Math.round(destinoAntes * 10) / 10,
+      eficienciaDestino: destinoAntes == null ? null : arredondar1(destinoAntes),
       capacidade: capacidadeAntes,
+      finalizadas: previsaoPecas?.antes ?? null,
     },
     depois: {
       eficienciaGeral: Math.round(geralDepois * 10) / 10,
-      eficienciaOrigem: Math.round(origemDepois * 10) / 10,
+      eficienciaOrigem: origemDepois == null ? null : arredondar1(origemDepois),
       eficienciaDestino: Math.round(destinoDepois * 10) / 10,
       capacidade: capacidadeDepois,
+      finalizadas: previsaoPecas?.estimar({
+        origem: candidato.etapaOrigemId, destino: candidato.etapaDestinoId,
+        perda: ritmoOrigem * D, ganho: adicional,
+      }) ?? null,
     },
     deltaGeralPp: Math.round(deltaGeralPp * 10) / 10,
-    deltaOrigemPp: Math.round(deltaOrigemPp * 10) / 10,
-    deltaDestinoPp: Math.round(deltaDestinoPp * 10) / 10,
+    deltaOrigemPp: deltaOrigemPp == null ? null : arredondar1(deltaOrigemPp),
+    deltaDestinoPp: deltaDestinoPp == null ? null : arredondar1(deltaDestinoPp),
     deltaCapacidade: capacidadeDepois == null ? null : capacidadeDepois - capacidadeAntes,
-    pecasAdicionaisDestino: Math.round(pecasAdicionais),
-    pecasPerdidasOrigem: Math.round(pecasPerdidasOrigem()),
+    pecasAdicionaisDestino: ponto.pecasAdicionaisDestino,
+    pecasPerdidasOrigem: ponto.pecasPerdidasOrigem,
+    minutosRetornoOrigem: disponivel - D,
+    duracoesComparadas: [...alternativas.values()].sort((a, b) => a.duracaoMinutos - b.duracaoMinutos),
     ...avisoOrigem,
     impactoEtapaPrioritaria:
-      etapaPrioritariaId != null && String(etapaPrioritariaId) === String(candidato.etapaDestinoId)
+      deltaDestinoPp != null && etapaPrioritariaId != null && String(etapaPrioritariaId) === String(candidato.etapaDestinoId)
         ? Math.round(deltaDestinoPp * 10) / 10
         : null,
     score: Math.round(score * 1000) / 1000,
@@ -1390,14 +1602,23 @@ function compararCenarios(simulacao) {
     {
       indicador: 'Eficiência da origem',
       atual: `${simulacao.antes.eficienciaOrigem}%`,
-      simulado: `${simulacao.depois.eficienciaOrigem}%`,
+      simulado: simulacao.depois.eficienciaOrigem == null ? '—' : `${simulacao.depois.eficienciaOrigem}%`,
       diferencaPp: simulacao.deltaOrigemPp,
     },
     {
       indicador: 'Eficiência do destino',
-      atual: `${simulacao.antes.eficienciaDestino}%`,
+      atual: simulacao.antes.eficienciaDestino == null ? '—' : `${simulacao.antes.eficienciaDestino}%`,
       simulado: `${simulacao.depois.eficienciaDestino}%`,
       diferencaPp: simulacao.deltaDestinoPp,
+    },
+    {
+      indicador: 'Produção final estimada',
+      unidade: 'pecas',
+      finalizadas: true,
+      atual: simulacao.antes.finalizadas,
+      simulado: simulacao.depois.finalizadas,
+      diferencaPp: null,
+      diferenca: simulacao.antes.finalizadas == null ? null : simulacao.depois.finalizadas - simulacao.antes.finalizadas,
     },
     {
       indicador: 'Capacidade estimada',
@@ -1422,7 +1643,8 @@ function gerarRecomendacao({ simulacoes = [], etapaPrioritaria = null, janela = 
     }
   }
 
-  const ordenadas = [...validas].sort((a, b) => b.score - a.score || b.deltaGeralPp - a.deltaGeralPp)
+  const ordenadas = [...validas].sort((a, b) =>
+    b.score - a.score || b.deltaGeralPp - a.deltaGeralPp)
   const melhor = ordenadas[0]
 
   const destino = etapaPrioritaria && String(etapaPrioritaria.idEtapa) === String(melhor.etapaDestinoId)
@@ -1435,15 +1657,13 @@ function gerarRecomendacao({ simulacoes = [], etapaPrioritaria = null, janela = 
   ]
 
   partes.push(
-    `O histórico indica eficiência de ${melhor.eficienciaDestino}% do profissional na etapa de destino ` +
-    `contra ${melhor.eficienciaOrigem}% na etapa de origem.`,
+    `A eficiência individual prevista é de ${melhor.eficienciaIndividualPrevistaDestino}% no destino ` +
+    `e ${melhor.eficienciaIndividualPrevistaOrigem}% na origem.`,
   )
 
   partes.push(
-    `A simulação estima ${melhor.deltaGeralPp >= 0 ? '+' : ''}${melhor.deltaGeralPp} p.p. na eficiência geral ` +
-    `(${melhor.antes.eficienciaGeral}% → ${melhor.depois.eficienciaGeral}%) ` +
-    `e ${melhor.deltaDestinoPp >= 0 ? '+' : ''}${melhor.deltaDestinoPp} p.p. na etapa de destino, ` +
-    `com variação de ${melhor.deltaOrigemPp >= 0 ? '+' : ''}${melhor.deltaOrigemPp} p.p. na origem.`,
+    `Para o mesmo período, a eficiência geral prevista é de ${melhor.antes.eficienciaGeral}% sem realocação ` +
+    `e ${melhor.depois.eficienciaGeral}% com realocação (+${melhor.deltaGeralPp} p.p.).`,
   )
 
   if (melhor.riscoGargalo) {
@@ -1508,6 +1728,91 @@ function analisarContexto(contexto, parametros = {}) {
   return concluirAnalise(prepararAnalise(contexto, parametros), contexto.producoesAnteriores)
 }
 
+// A escala cadastrada tem precedência sobre os horários inferidos da produção.
+function proximoTurno(turnos, hoje, agora) {
+  for (let offset = 0; offset <= 7; offset++) {
+    const dia = somarDias(hoje, offset)
+    const minuto = offset ? 0 : agora
+    const ativos = turnos.filter(t => t.dias.includes(diaDaSemana(dia)) && t.fim > minuto)
+      .sort((a, b) => a.inicio - b.inicio)
+    if (!ativos.length) continue
+    const aberturaMin = ativos[0].inicio
+    const dentroDoExpediente = !offset && aberturaMin <= agora
+    const inicio = dentroDoExpediente ? agora : aberturaMin
+    const equipe = ativos.filter(t => t.inicio <= inicio)
+    return {
+      conhecido: true, origem: 'escala', dia, diasAdiante: offset, dentroDoExpediente,
+      aberturaMin, fechamentoMin: Math.max(...equipe.map(t => t.fim)), equipe,
+    }
+  }
+}
+
+// Apenas a projeção usa a última etapa conhecida. Os totais realizados ficam intactos.
+function projetarPresencas({ contexto, estado, producoes, janela, expediente, agoraMinutos, hoje }) {
+  const dia = janela.diaConsiderado || hoje
+  const inicio = janela.foraDoExpediente ? janela.inicioTurno : agoraMinutos
+  const profissionais = new Map()
+  const motivos = new Map()
+  const ultimas = new Map()
+  for (const p of producoes) {
+    const data = diaDaProducao(p.data_inicio)
+    if (data > hoje || !(p.quantidade_pecas > 0) || p.id_da_funcao == null) continue
+    const anterior = ultimas.get(p.id_funcionario)
+    const hora = minutosDaProducao(p) ?? -1
+    if (!anterior || data > anterior.data || (data === anterior.data && hora >= anterior.hora)) {
+      ultimas.set(p.id_funcionario, { data, hora, etapa: p.id_da_funcao })
+    }
+  }
+  const reservados = new Set((contexto.reservas || []).map(r => r.funcionarioEmail))
+  const faltas = (contexto.faltas || []).filter(f => diaDaProducao(f.data) === dia)
+  const equipe = contexto.profissionaisCadastrados ?? [...ultimas.keys()].map(email => ({ email }))
+  for (const { email, status } of equipe) {
+    if (status && status !== 'ativo') continue
+    const registro = estado.profissionais.get(email)
+    const atual = !janela.foraDoExpediente && registro &&
+      (!expediente.equipe || registro.ultimaHora >= janela.inicioTurno) && registro
+    const ultima = ultimas.get(email)
+    if (!atual && !ultima) continue
+    let fim = janela.fimTurno
+    let motivo
+    if (expediente.equipe) {
+      const turnos = expediente.equipe.filter(t => !t.emails?.length || t.emails.includes(email))
+      if (!turnos.length) motivo = 'fora da escala do turno'
+      else {
+        fim = Math.max(...turnos.map(t => t.fim))
+        for (const t of turnos) {
+          for (const pausa of t.intervalos || []) {
+            const de = minutosDaHora(pausa.inicio)
+            if (de != null && minutosDaHora(pausa.fim) > inicio) fim = Math.min(fim, de)
+          }
+        }
+        if (fim <= inicio) motivo = 'em intervalo no turno'
+      }
+    }
+    for (const falta of faltas) {
+      if (falta.funcionarioId !== email) continue
+      const de = minutosDaHora(falta.horarioInicial)
+      const ate = minutosDaHora(falta.horarioFinal)
+      if (falta.tipo === 'parcial' && de != null && ate > de) {
+        if (ate <= inicio) continue
+        fim = Math.min(fim, de)
+        if (fim > inicio) continue
+      }
+      motivo = 'ausência registrada no período'
+    }
+    if (reservados.has(email) && !janela.foraDoExpediente) motivo = 'realocação em andamento'
+    if (motivo) {
+      motivos.set(email, motivo)
+      continue
+    }
+    profissionais.set(email, {
+      ...(atual || { etapas: [{ etapaId: ultima.etapa }], ultimaEtapaId: ultima.etapa, tempo: 0 }),
+      limiteMin: Math.max(0, fim - inicio),
+    })
+  }
+  return { ...estado, profissionais, motivos }
+}
+
 function prepararAnalise(contexto, parametros) {
   const {
     estabelecimento,
@@ -1547,14 +1852,6 @@ function prepararAnalise(contexto, parametros) {
     referenciasPorEtapa,
   })
 
-  const estado = calcularEstadoAtual({
-    producoesBase,
-    ordens: contexto.ordensPeriodo ?? ops,
-    etapas,
-    referenciasPorEtapa,
-    diaBase,
-  })
-
   // Início típico: menor hora dos apontamentos do mesmo dia da semana,
   // quando o dia-base não tem apontamento nenhum.
   const diaSemanaBase = new Date(`${diaBase}T00:00:00Z`).getUTCDay()
@@ -1566,7 +1863,10 @@ function prepararAnalise(contexto, parametros) {
   const inicioTipicoMin = horasTipicas.length ? Math.min(...horasTipicas) : null
 
   // Expediente de referência reconstruído do histórico + jornada cadastrada.
-  const expediente = resolverExpedienteReferencia({
+  const turnos = (Array.isArray(contexto.turnos) ? contexto.turnos : []).map(t => ({
+    ...t, inicio: minutosDaHora(t.inicio), fim: minutosDaHora(t.fim),
+  })).filter(t => Array.isArray(t.dias) && t.inicio != null && t.fim > t.inicio)
+  const expediente = proximoTurno(turnos, hoje, agoraMinutos) || resolverExpedienteReferencia({
     producoesHistorico,
     hoje,
     agoraMinutos,
@@ -1583,6 +1883,27 @@ function prepararAnalise(contexto, parametros) {
     intervaloMinutos: parametros.intervaloMinutos,
     expediente,
   })
+
+  // O realizado é informativo fora do expediente. Durante o turno, exclua
+  // apontamentos de jornadas anteriores do mesmo dia, inclusive da equipe.
+  const registrosAtuais = janela.dentroDoExpediente && expediente.equipe
+    ? producoesBase.filter(p => {
+        const hora = minutosDaProducao(p)
+        return hora != null && hora >= janela.inicioTurno && hora < janela.fimTurno
+      })
+    : producoesBase
+  const estado = calcularEstadoAtual({
+    producoesBase: registrosAtuais,
+    ordens: contexto.ordensPeriodo ?? ops,
+    etapas,
+    referenciasPorEtapa,
+    diaBase,
+  })
+  // Os dois cenários partem da mesma jornada. O histórico continua disponível
+  // para estimar ritmos, mas nunca acrescenta peças ou horas à próxima jornada.
+  const baseSimulacao = janela.dentroDoExpediente
+    ? estado
+    : calcularEstadoAtual({ etapas, diaBase: janela.diaConsiderado })
 
   const opsAtivas = ops.filter(op => op.status === STATUS_OP_EM_ANDAMENTO)
   const etapasEmAndamento = new Set(
@@ -1640,7 +1961,8 @@ function prepararAnalise(contexto, parametros) {
     hoje,
     base: {
       diaBase,
-      baseCalculo: producoesBase.length ? 'hoje' : 'sem_dados',
+      baseCalculo: registrosAtuais.length ? 'hoje' : 'sem_dados',
+      minutosRealizadosNaSimulacao: round2(baseSimulacao.tempoTotal),
       producaoTotal: estado.producaoTotal,
       registros: estado.registros,
       profissionaisPresentes: estado.profissionais.size,
@@ -1681,7 +2003,7 @@ function prepararAnalise(contexto, parametros) {
       hierarquiaAnalise: {
         previsao: janela.foraDoExpediente,
         simulacao: true,
-        producaoRealizada: false,
+        producaoRealizada: baseSimulacao.tempoTotal > 0,
       },
       duracaoRecomendadaMin: null,
       profissionaisAnalisados: estado.profissionais.size,
@@ -1707,9 +2029,16 @@ function prepararAnalise(contexto, parametros) {
     mensagem: null,
   }
 
-  if (!estado.profissionais.size) {
-    resultado.mensagem = 'Sem produção registrada hoje para confirmar a disponibilidade dos profissionais. ' +
-      'As etapas continuam sendo avaliadas pelo acumulado das OPs em andamento.'
+  const projecao = projetarPresencas({
+    contexto, estado: baseSimulacao, producoes: producoesValidas, janela, expediente, agoraMinutos, hoje,
+  })
+  resultado.resumo.profissionaisAnalisados = projecao.profissionais.size
+  if (expediente.equipe) resultado.expediente.observacao = 'Expediente conforme a escala cadastrada.'
+  if (!projecao.profissionais.size) {
+    resultado.profissionaisDescartados = profissionaisCadastrados.map(p => ({
+      funcionarioEmail: p.email, funcionario: p.nome, motivo: projecao.motivos.get(p.email) || 'sem histórico recente',
+    }))
+    resultado.mensagem = 'Nenhum profissional com histórico recente está disponível para este período. Confira a escala, as ausências e os registros de produção.'
     return { resultado }
   }
 
@@ -1723,7 +2052,12 @@ function prepararAnalise(contexto, parametros) {
     : prioridades.prioridade.idEtapa
 
   return {
-    resultado, contexto, estado, perfis, referenciasPorEtapa, destinoId, janela,
+    resultado, contexto, estado: projecao, perfis, referenciasPorEtapa, destinoId, janela,
+    dadosPecas: {
+      ordens: contexto.ordensPeriodo ?? ops, ativas: opsAtivas, etapas: estado.todasEtapas,
+      historico: producoesValidas, realizadas: janela.dentroDoExpediente ? registrosAtuais : [],
+      hoje, pecaFinal: estabelecimento?.peca_final, jornada: jornadaMinutos,
+    },
     jornadaMinutos, profissionaisCadastrados, prioridades, demanda, etapasEmAndamento,
   }
 }
@@ -1732,6 +2066,7 @@ function explicarSemElegiveis(etapa, descartados, total) {
   const motivos = new Map()
   for (const { motivo } of descartados) motivos.set(motivo, (motivos.get(motivo) || 0) + 1)
   const experiencia = motivos.get('sem produção válida registrada na etapa de destino')
+  const estimados = motivos.get('último registro na etapa de destino')
   const alocados = motivos.get('já está na etapa de destino')
   const tempo = motivos.get('sem tempo disponível no expediente')
   const origem = motivos.get('sem histórico suficiente na etapa de origem para estimar o impacto')
@@ -1743,6 +2078,9 @@ function explicarSemElegiveis(etapa, descartados, total) {
         : `${experiencia} dos ${total} profissionais analisados`
     motivosEquipe.push(`${grupo} não ${experiencia === 1 ? 'tem' : 'têm'} histórico nessa etapa`)
   }
+  if (estimados) motivosEquipe.push(estimados === 1
+    ? `${restante} tem o último registro nessa mesma etapa`
+    : `${estimados} têm o último registro nessa mesma etapa`)
   if (alocados) motivosEquipe.push(alocados === 1 ? `${restante} já trabalha nela` : `${alocados} já trabalham nela`)
   if (tempo) motivosEquipe.push(tempo === 1 ? `${restante} não está disponível no período` : `${tempo} não estão disponíveis no período`)
   if (origem) motivosEquipe.push(origem === 1 ? `${restante} tem histórico insuficiente na origem` : `${origem} têm histórico insuficiente na origem`)
@@ -1798,6 +2136,27 @@ function concluirAnalise(analise, producoesAnteriores = []) {
     return resultado
   }
 
+  const equipe = prepararEquipeProjecao({
+    estado, perfis, jornadaMinutos, modelo: contexto.modeloRitmo,
+    diaPrevisto: janela.diaConsiderado || resultado.hoje,
+    novoTurno: janela.foraDoExpediente,
+  })
+  const etapa = resultado.etapaPrioritaria
+  const demandaDestino = projetarDemandaDestino(
+    etapaDoEstado(estado, destinoId), equipe, etapa.metaPendente, janela.duracaoDisponivelMin,
+  )
+  resultado.demandaDestino = demandaDestino
+  if (demandaDestino.necessidadeAdicional === 0) {
+    const pecas = n => n === 1 ? '1 peça' : n.toLocaleString('pt-BR') + ' peças'
+    resultado.mensagem = etapa.metaPendente === 0
+      ? etapa.descricao + ' não tem peças pendentes nas OPs em andamento.'
+      : 'Em ' + etapa.descricao + ', a equipe prevista' +
+        ' pode produzir ' + pecas(demandaDestino.pecasEquipe) +
+        ' em ' + formatarDuracao(demandaDestino.periodoMinutos) + '. A previsão cobre o saldo de ' +
+        pecas(etapa.metaPendente) + ' sem realocação.'
+    return resultado
+  }
+
   if (!elegiveis.length) {
     resultado.explicacaoLocal = explicarSemElegiveis(resultado.etapaPrioritaria, descartados, resultado.resumo.profissionaisAnalisados)
     resultado.mensagem =
@@ -1806,14 +2165,21 @@ function concluirAnalise(analise, producoesAnteriores = []) {
     return resultado
   }
 
+  const previsaoPecas = prepararPrevisaoPecas({
+    ...analise.dadosPecas, demanda, periodo: janela.duracaoDisponivelMin, equipe,
+  })
+  resultado.previsaoPecas = previsaoPecas.resumo
   const simulacoes = elegiveis
     .map(candidato => simularRealocacao({
       estado,
-      perfis,
+      equipe,
       candidato,
+      demandaDestino,
       demandaOrigem: etapasEmAndamento.has(candidato.etapaOrigemId)
         ? demanda.get(candidato.etapaOrigemId)
         : { meta: 0, pendente: 0 },
+      otimizarDuracao: true,
+      previsaoPecas,
       duracaoMinutos: Math.min(candidato.duracaoMinutos, janela.duracaoDisponivelMin),
       etapaPrioritariaId: prioridades.prioridade.idEtapa,
     }))
@@ -1834,7 +2200,7 @@ function concluirAnalise(analise, producoesAnteriores = []) {
     resultado.resumo.diferencaPp = recomendacao.deltaGeralPp
     resultado.resumo.duracaoRecomendadaMin = recomendacao.duracaoMinutos
     resultado.comparativo = recomendacao.comparativo
-  } else {
+  } else if (estado.tempoTotal > 0) {
     resultado.resumo.eficienciaGeralEstimada = resultado.resumo.eficienciaGeralAtual
     resultado.resumo.diferencaPp = 0
     resultado.comparativo = [
@@ -1891,6 +2257,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     etapas,
     ordensPeriodo,
     producoesAtivasAnteriores,
+    faltas, reservas, escala,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
       where: { cnpj },
@@ -1954,6 +2321,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
         quantidade_pecas: true,
         status: true,
         etapas: {
+          orderBy: { id: 'asc' },
           select: { id_da_funcao: true, quantidade_meta: true, status: true },
         },
       },
@@ -1971,6 +2339,17 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
         producao_etapa: { select: { tempo_padrao: true } },
       },
     }),
+    prisma.faltas.findMany({
+      where: { estabelecimento: cnpj, data: { gte: new Date(hoje), lt: new Date(somarDias(hoje, 8)) } },
+      select: { data: true, funcionarioId: true, tipo: true, horarioInicial: true, horarioFinal: true },
+    }),
+    realocacoesEmAndamento(prisma, cnpj, new Date()),
+    // A coluna de monitoramento existe apenas nas instalações com o módulo de turnos.
+    prisma.$queryRaw`SELECT monitoramento FROM Estabelecimento WHERE cnpj = ${cnpj}`
+      .catch(err => {
+        if (err.code === 'P2010' && String(err.meta?.code) === '1054') return []
+        throw err
+      }),
   ])
 
   if (!estabelecimento) {
@@ -1983,6 +2362,8 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     cnpj,
     estabelecimento,
     producoesHistorico: producoes,
+    faltas, reservas,
+    turnos: escala[0]?.monitoramento?.ativo ? escala[0].monitoramento.turnos : [],
     inicioConsulta: gte,
     producoesAtivasAnteriores,
     referencias,
@@ -2363,6 +2744,7 @@ module.exports = {
 
   // Estado / prioridade / elegibilidade
   calcularEstadoAtual,
+  prepararPrevisaoPecas,
   calcularDemandaPorEtapa,
   identificarEtapaPrioritaria,
   identificarProfissionaisElegiveis,

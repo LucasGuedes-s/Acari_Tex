@@ -191,7 +191,67 @@ const AGORA_20H30 = new Date('2026-11-21T23:30:00.000Z')
 // CENÁRIOS
 // ══════════════════════════════════════════════════════════════════════════════
 
+function testarPrevisaoPecas() {
+  const etapas = [
+    { idEtapa: 1, descricao: 'Corte', tempoPadrao: 1 },
+    { idEtapa: 2, descricao: 'Revisão', tempoPadrao: 1 },
+  ]
+  const op = {
+    id_da_op: 1, tempo_padrao: 1,
+    etapas: [1, 2].map(id_da_funcao => ({ id_da_funcao, quantidade_meta: 500 })),
+  }
+  const registro = (dia, etapa, quantidade) => ({
+    data_inicio: new Date(dia), id_da_op: 1, id_da_funcao: etapa, quantidade_pecas: quantidade,
+  })
+  const hoje = '2026-12-20'
+  function prever({ ativas = [op], realizadas = [], ...outros } = {}) {
+    return service.prepararPrevisaoPecas({
+      hoje, ativas, ordens: ativas, etapas, jornada: 480, periodo: 300, realizadas,
+      demanda: service.calcularDemandaPorEtapa({ opsAtivas: ativas, producoesBase: realizadas }),
+      historico: [],
+      equipe: [{ id: 1, minutos: 300, ritmo: 1 }, { id: 2, minutos: 100, ritmo: 1 }],
+      ...outros,
+    })
+  }
+
+  {
+    const p = prever()
+    igual('Roteiro completo prevalece sobre tempo menor da OP', p.tempoMedio, 2)
+    igual('Gargalo antes da transferência', p.antes, 100)
+    igual('Reforço equilibra as etapas', p.estimar({ origem: 1, destino: 2, perda: 100, ganho: 100 }), 200)
+    igual('Saída excessiva cria gargalo na origem', p.estimar({ origem: 1, destino: 2, perda: 250, ganho: 250 }), 50)
+    igual('Sem histórico não inventa média', p.resumo.mediaDiaria, null)
+  }
+
+  {
+    const p = prever({ ativas: [op, { ...op, id_da_op: 2, tempo_padrao: 4 }] })
+    igual('Pondera tempos distintos das OPs', p.tempoMedio, 3)
+    igual('Compartilha minutos entre OPs sem duplicar a equipe', p.antes, 100)
+  }
+
+  {
+    const historico = [
+      registro('2026-12-18', 1, 4000), registro('2026-12-18', 2, 120),
+      registro('2026-12-19', 2, 200), registro(hoje, 2, 190),
+    ]
+    const p = prever({ historico, periodo: 240 })
+    igual('Média considera apenas peças finalizadas em dias anteriores', p.resumo.mediaDiaria, 160)
+    igual('Pico diário de peças prontas', p.resumo.picoDiario, 200)
+    igual('Ajusta a média às horas disponíveis', p.antes, 80)
+    const realizadas = [registro(hoje, 1, 190), registro(hoje, 2, 190)]
+    igual('Pico limita a previsão', prever({ historico, realizadas }).antes, 200)
+    igual('Pico não reduz o realizado', prever({ historico, realizadas: [registro(hoje, 2, 220)] }).antes, 220)
+  }
+
+  {
+    const realizadas = [registro(hoje, 1, 500), registro(hoje, 2, 490)]
+    igual('Limita entregas à meta', prever({ realizadas }).antes, 500)
+    igual('Sem etapa final não estima entregas', prever({ ativas: [{ ...op, etapas: [op.etapas[0]] }] }).antes, null)
+  }
+}
+
 function main() {
+  testarPrevisaoPecas()
   {
     const registro = producao({
       email: 'joao@x.com', etapa: 10, quantidade: 120, tempo: 100, dia: DIAS[6], hora: '08:00',
@@ -211,11 +271,13 @@ function main() {
     const simular = ritmoDestino => service.simularRealocacao({
       estado,
       candidato: {
+        funcionarioEmail: registro.id_funcionario,
         etapaOrigemId: 10, etapaDestinoId: 20, ritmoOrigem: 0.6, ritmoDestino, registrosDestino: 1,
       },
       duracaoMinutos: 150,
     })
-    igual('Mesma eficiência mantém capacidade mesmo com transferência longa', simular(0.6).depois.capacidade, 40)
+    igual('Capacidade inclui 40 peças realizadas e 60 projetadas', simular(0.6).antes.capacidade, 100)
+    igual('Mesmo ritmo mantém a mesma capacidade nos dois cenários', simular(0.6).depois.capacidade, 100)
     igual('Ganho de 30 minutos produtivos equivale a 20 peças', simular(0.8).deltaCapacidade, 20)
   }
   console.log('\n=== 1–5: JANELAS, ETAPA MANUAL E PRIORIDADE AUTOMÁTICA ===')
@@ -225,6 +287,8 @@ function main() {
   {
     const dias = Array.from({ length: 21 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0'))
     const ctx = historicoCompleto(dias)
+    // Os 21 dias de treinamento já superam a meta padrão de 1.000 peças.
+    ctx.opsAtivas[0].etapas.find(e => e.id_da_funcao === 20).quantidade_meta = 3000
     ctx.agora = AGORA_14H30
     for (const dia of dias.slice(0, -1)) {
       ctx.producoesHistorico.push(producao({
@@ -240,6 +304,17 @@ function main() {
     ctx.modeloRitmo = require('../Services/modeloRitmo').treinar(perfis, '2026-11-21')
     const ml = service.analisarContexto(ctx, params)
     igual('ML: aplica modelo aprovado', ml.recomendacao?.metodoPrevisao, 'ridge')
+    const previsao = ml.recomendacao
+    const pessoa = ml.profissionaisElegiveis.find(p => p.funcionarioEmail === previsao.funcionarioEmail)
+    for (const lado of ['Origem', 'Destino']) {
+      const campo = 'eficienciaIndividualPrevista' + lado
+      igual('ML: previsão individual usa ritmo da simulação na ' + lado,
+        previsao[campo], Math.round(pessoa['ritmo' + lado] * 100 * 10) / 10)
+      igual('ML: histórico preservado em ' + lado, previsao['eficiencia' + lado], pessoa['eficiencia' + lado])
+      igual('Sem modelo: usa a média histórica em ' + lado, base.recomendacao[campo], base.recomendacao['eficiencia' + lado])
+    }
+    verificar('ML: justificativa informa a previsão individual', previsao.justificativa.includes(
+      `${previsao.eficienciaIndividualPrevistaDestino}% no destino e ${previsao.eficienciaIndividualPrevistaOrigem}% na origem`))
     igual('ML: mantém eficiência medida', ml.resumo.eficienciaGeralAtual, base.resumo.eficienciaGeralAtual)
     verificar('ML: previsão altera peças adicionais', ml.recomendacao?.pecasAdicionaisDestino > base.recomendacao?.pecasAdicionaisDestino)
     ctx.modeloRitmo.ativo = false
@@ -267,6 +342,78 @@ function main() {
     igual('Seleção manual não inclui etapa fora das OPs em andamento', manual.etapaPrioritaria, null)
     const vazio = service.analisarContexto({ ...ctx, opsAtivas: [] })
     igual('Sem OP em andamento a lista fica vazia', vazio.etapasPrioritarias.length, 0)
+  }
+
+  {
+    const dia = '2026-11-22'
+    const turno = { dias: [0], inicio: '07:00', fim: '17:00', emails: [] }
+    const ctx = { ...contexto, agora: new Date(dia + 'T17:30:00Z'), turnos: [turno] }
+    const params = { etapaDestinoId: 20, modoTempo: 'personalizado', minutos: 60 }
+    const simular = extras => service.analisarContexto({ ...ctx, ...extras }, params)
+    const semHoje = simular()
+    igual('Recomenda pelo histórico sem produção no dia', semHoje.recomendacao?.funcionarioEmail, 'maria@x.com')
+    igual('Última origem conhecida', semHoje.recomendacao?.etapaOrigemId, 30)
+    igual('Não inventa presenças', semHoje.base.profissionaisPresentes, 0)
+    igual('Não inventa minutos trabalhados', semHoje.resumo.tempoTrabalhadoTotal, 0)
+    igual('Equipe prevista separada', semHoje.resumo.profissionaisAnalisados, 4)
+    const antes = simular({ agora: new Date(dia + 'T08:00:00Z') })
+    igual('Antes do turno considera a escala', antes.janela.inicioTurnoLabel, '07:00')
+    igual('Antes do turno usa o histórico', antes.recomendacao?.funcionarioEmail, 'maria@x.com')
+    const maria = 'maria@x.com'
+    const falta = { data: dia, funcionarioId: maria, tipo: 'dia_inteiro' }
+    igual('Falta impede sugestão', simular({ faltas: [falta] }).recomendacao, null)
+    igual('Escala impede sugestão', simular({ turnos: [{ ...turno, emails: ['ana@x.com'] }] }).recomendacao, null)
+    igual('Reserva impede sugestão', simular({ reservas: [{ funcionarioEmail: maria }] }).recomendacao, null)
+    const parcial = simular({ faltas: [{ ...falta, tipo: 'parcial', horarioInicial: '14:50', horarioFinal: '16:00' }] })
+    igual('Limita até o início da falta', parcial.profissionaisElegiveis[0]?.duracaoMinutos, 20)
+    const atual = producao({ email: maria, etapa: 30, quantidade: 40, tempo: 60, dia, hora: '09:00' })
+    const misto = simular({ producoesHistorico: [...ctx.producoesHistorico, atual] })
+    igual('Mantém a origem do registro atual', misto.recomendacao?.etapaOrigemId, 30)
+    igual('Mantém o restante da equipe na análise', misto.resumo.profissionaisAnalisados, 4)
+    igual('Presença real no turno', misto.base.profissionaisPresentes, 1)
+  }
+
+  // 32h24 de trabalho no sábado. Os ritmos históricos de 50% diferem
+  // dos 25% realizados, para detectar mistura nos dois cenários.
+  {
+    const equipe = [['maria@x.com', 30], ['ana@x.com', 20], ['joao@x.com', 10]]
+    const registros = (dia, quantidade) => equipe.map(([email, etapa]) =>
+      producao({ email, etapa, dia, quantidade, tempo: 648, hora: '17:48' }))
+    const ctx = montarContexto({ jornada: 960, producoes: [
+      producao({ email: 'maria@x.com', etapa: 20, dia: '2026-12-17', quantidade: 120, tempo: 60, hora: '08:00', op: 99 }),
+      ...registros('2026-12-18', 972), ...registros('2026-12-19', 324),
+    ] })
+    ctx.opsAtivas[0].etapas = [{ id_da_funcao: 20, quantidade_meta: 5000 }]
+    const turno = { dias: [0, 1, 6], inicio: '07:00', fim: '23:00' }
+    const analisar = (hora, turnos = [turno]) => service.analisarContexto({
+      ...ctx, agora: new Date(hora + ':00-03:00'), turnos,
+    }, { etapaDestinoId: 20 })
+    const atual = analisar('2026-12-19T18:00')
+    igual('Expediente aberto: soma 32h24 realizadas', atual.base.minutosRealizadosNaSimulacao, 1944)
+    igual('Expediente aberto: projeta 5h por pessoa', atual.recomendacao?.minutosProjetadosEquipe, 900)
+    igual('Expediente aberto: eficiência sem transferência', atual.recomendacao?.antes.eficienciaGeral, 32.9)
+    igual('Expediente aberto: eficiência com transferência', atual.recomendacao?.depois.eficienciaGeral, 38.2)
+    const fechado = analisar('2026-12-19T23:00')
+    igual('Encerramento: mantém 32h24 no cartão realizado', fechado.resumo.tempoTrabalhadoTotal, 1944)
+    igual('Encerramento: mantém eficiência realizada separada', fechado.resumo.eficienciaGeralAtual, 25)
+    for (const [nome, r, dia] of [
+      ['Fechamento', fechado, '2026-12-20'],
+      ['Antes da abertura', analisar('2026-12-20T06:59'), '2026-12-20'],
+      ['Domingo sem expediente', analisar('2026-12-20T12:00', [{ ...turno, dias: [1, 6] }]), '2026-12-21'],
+    ]) {
+      igual(nome + ': próximo expediente', r.janela.diaConsiderado, dia)
+      igual(nome + ': exclui minutos anteriores', r.base.minutosRealizadosNaSimulacao, 0)
+      igual(nome + ': 16h previstas por pessoa', r.recomendacao?.minutosProjetadosEquipe, 2880)
+      igual(nome + ': sem realocação', r.recomendacao?.antes.eficienciaGeral, 50)
+      igual(nome + ': com realocação', r.recomendacao?.depois.eficienciaGeral, 66.7)
+      igual(nome + ': preserva saldo acumulado da OP', r.etapaPrioritaria?.metaPendente, 3704)
+    }
+    const segundo = analisar('2026-12-19T19:00', [
+      { ...turno, fim: '18:00' }, { ...turno, inicio: '19:00' },
+    ])
+    igual('Segundo turno: reinicia minutos no mesmo dia', segundo.base.minutosRealizadosNaSimulacao, 0)
+    igual('Segundo turno: não confirma presença pelo turno anterior', segundo.base.profissionaisPresentes, 0)
+    igual('Segundo turno: usa só as quatro horas seguintes', segundo.recomendacao?.minutosProjetadosEquipe, 720)
   }
 
   // ── 1. Dia inteiro ──
@@ -510,11 +657,11 @@ function main() {
     igual('9: previsão aponta o próximo expediente', r.janela.diaConsiderado, '2026-11-22')
     igual('9: próximo expediente abre 07:00', r.janela.inicioTurnoLabel, '07:00')
     igual('9: até o fim do expediente = turno inteiro do próximo dia', r.janela.duracaoDisponivelMin, 600)
-    verificar(
-      '9: análise NÃO é bloqueada fora do expediente',
-      !!r.recomendacao,
-      r.mensagem || 'sem recomendação',
-    )
+    igual('9: equipe cobre o saldo no próximo turno', r.demandaDestino.pecasEquipe, 900)
+    igual('9: sem reforço desnecessário', r.recomendacao, null)
+    verificar('9: explica a cobertura ao gestor', /900 peças.*370 peças/.test(r.mensagem), r.mensagem)
+    const comSaldo = service.analisarContexto({ ...ctx, producaoAcumulada: [] }, { modoTempo: 'restante' })
+    verificar('9: recomenda fora do expediente se falta capacidade', !!comSaldo.recomendacao, comSaldo.mensagem)
     igual('9: hierarquia marca previsão', r.previsao.foraDoExpediente, true)
     igual('9: não há produção realizada na previsão', r.resumo.hierarquiaAnalise.producaoRealizada, false)
   }
@@ -761,6 +908,78 @@ function main() {
     igual('9l: seleção manual não recupera etapa oculta', manual.etapaPrioritaria, null)
   }
 
+  {
+    // Em 150 min a origem cai de 50% para 40%. Acima disso, a penalidade
+    // cresce mais rápido que o ganho geral, mesmo com demanda ilimitada.
+    const opcoes = {
+      estado: {
+        tempoTotal: 0, ponderadaTotal: 0,
+        todasEtapas: [1, 2].map(idEtapa => ({
+          idEtapa, tempoPadrao: 1, tempoTrabalhado: 0, producaoPonderada: 0,
+        })),
+      },
+      equipe: [{ email: 'ana', id: 1, ritmo: 0.2, minutos: 300 }],
+      candidato: {
+        funcionarioEmail: 'maria', etapaOrigemId: 1, etapaDestinoId: 2,
+        ritmoOrigem: 0.8, ritmoDestino: 1, registrosDestino: 1,
+      },
+      demandaDestino: { periodoMinutos: 300, pendente: 800, necessidadeAdicional: 800 },
+      duracaoMinutos: 300,
+    }
+    const completa = service.simularRealocacao(opcoes)
+    const melhor = service.simularRealocacao({ ...opcoes, otimizarDuracao: true })
+    igual('Duração: preserva o cenário de referência', melhor.antes, completa.antes)
+    igual('Duração: horizonte de cinco horas para dois profissionais', melhor.minutosProjetadosEquipe, 600)
+    igual('Duração: vence a opção intermediária', melhor.duracaoMinutos, 150)
+    igual('Duração: retorno por 150 min', melhor.minutosRetornoOrigem, 150)
+    igual('Duração: origem inclui retorno', melhor.depois.eficienciaOrigem, 40)
+    igual('Duração: ganho sobre todo o período', melhor.deltaGeralPp, 5)
+    verificar('Duração: ganho bruto maior pode ter pontuação menor', completa.deltaGeralPp > melhor.deltaGeralPp && completa.score < melhor.score)
+    igual('Duração: início, horas inteiras e ótimo sem repetição',
+      melhor.duracoesComparadas.map(d => d.duracaoMinutos).join(','), '30,60,120,150,180,240,300')
+    const curta = service.simularRealocacao({ ...opcoes, otimizarDuracao: true, duracaoMinutos: 17 })
+    igual('Duração: respeita disponibilidade inferior a meia hora', curta.duracaoMinutos, 17)
+    igual('Duração: mantém os demais por cinco horas', curta.minutosProjetadosEquipe, 317)
+  }
+
+  {
+    function analisarSaldo(saldo, etapaDestinoId, quantidade = 60) {
+      const ctx = montarContexto({ producoes: [
+        producao({ email: 'maria@x.com', etapa: 20, quantidade, tempo: 60, dia: DIAS[0], hora: '07:00', op: 99 }),
+        producao({ email: 'maria@x.com', etapa: 30, quantidade: 40, tempo: 60, dia: DIAS[6], hora: '07:00' }),
+        producao({ email: 'ana@x.com', etapa: 20, quantidade: 35, tempo: 60, dia: DIAS[6], hora: '07:00' }),
+      ] })
+      ctx.agora = AGORA_20H30
+      ctx.opsAtivas[0].etapas = [{ id_da_funcao: 20, quantidade_meta: 35 + saldo }]
+      return service.analisarContexto(ctx, { etapaDestinoId, modoTempo: 'restante' })
+    }
+    for (const id of [null, 20]) {
+      const r = analisarSaldo(500, id)
+      igual('Saldo: previsão de 350 peças em 10 horas', r.demandaDestino?.pecasEquipe, 350)
+      igual('Saldo: transfere por 2h30', r.recomendacao?.duracaoMinutos, 150)
+      const opcoes = r.recomendacao.duracoesComparadas
+      igual('Saldo: inclui o reforço mínimo para cobrir a demanda', opcoes.find(d => d.cobreSaldo)?.duracaoMinutos, 150)
+      igual('Saldo: avalia também a conclusão conjunta de 500 peças', opcoes.at(-1).duracaoMinutos, 316)
+      igual('Saldo: não duplica o ganho ao terminar antecipadamente', opcoes.at(-1).pecasAdicionaisDestino, 150)
+      igual('Saldo: não repete a pessoa entre alternativas', r.outrasOportunidades.length, 0)
+      igual('Saldo: atribui apenas as 150 peças restantes', r.recomendacao?.pecasAdicionaisDestino, 150)
+      igual('Saldo: desconta apenas 150 minutos da origem', r.recomendacao?.pecasPerdidasOrigem, 100)
+      igual('Saldo: preserva o período completo nos dois cenários', r.recomendacao?.minutosProjetadosEquipe, 1200)
+      igual('Saldo: mantém os 120 minutos já realizados no indicador de hoje', r.resumo.tempoTrabalhadoTotal, 120)
+      igual('Saldo: próximo turno considera apenas os 1200 minutos previstos', r.recomendacao?.deltaGeralPp, 2.1)
+      for (const saldo of [0, 1, 350]) {
+        const sem = analisarSaldo(saldo, id)
+        igual('Saldo coberto: bloqueia transferência', sem.recomendacao, null)
+        igual('Saldo coberto: bloqueia alternativas', sem.outrasOportunidades.length, 0)
+      }
+    }
+    verificar('Manual: explica saldo zerado', /não tem peças pendentes/.test(analisarSaldo(0, 20).mensagem))
+    const parcial = analisarSaldo(355, 20, 120).recomendacao
+    igual('Saldo: arredonda o tempo necessário para cima', parcial?.duracaoMinutos, 3)
+    igual('Saldo: último minuto não cria uma sexta peça', parcial?.pecasAdicionaisDestino, 5)
+    igual('Saldo: ganho limitado a cinco peças', parcial?.deltaGeralPp, 0.1)
+  }
+
   console.log('\n=== 10: DUAS FÁBRICAS ===')
 
   {
@@ -807,7 +1026,7 @@ function main() {
 
   console.log('\n=== 11–12: IMPACTO NA ORIGEM E AUSÊNCIA DE GANHO ===')
 
-  // ── 11. Realocação que piora a origem ──
+  // ── 11. A saída da única pessoa interrompe somente a produção futura ──
   {
     const estado = {
       eficienciaGeralExata: 50,
@@ -864,11 +1083,45 @@ function main() {
       duracaoMinutos: 60,
     })
 
-    verificar('11: a origem perde eficiência', sim.deltaOrigemPp < 0, `${sim.deltaOrigemPp}`)
-    igual('11: origem cai para 0%', sim.depois.eficienciaOrigem, 0)
+    igual('11: mantém a eficiência já realizada', sim.depois.eficienciaOrigem, 100)
+    igual('11: mesmo ritmo na origem mantém a média', sim.deltaOrigemPp, 0)
+    igual('11: interrupção da produção futura sinalizada', sim.origemSemEquipe, true)
+    igual('11: perde apenas a produção projetada', sim.pecasPerdidasOrigem, 60)
     igual('11: risco de gargalo sinalizado', sim.riscoGargalo, true)
     verificar('11: alerta textual presente', /gargalo|carga|origem/i.test(sim.alertaOrigem || ''))
-    igual('11: comparativo tem 4 indicadores', service.compararCenarios(sim).length, 4)
+    igual('11: separa capacidade e previsão de peças prontas', service.compararCenarios(sim).length, 5)
+  }
+
+  {
+    const etapa = (idEtapa, producaoPonderada, tempoTrabalhado) =>
+      ({ idEtapa, producaoPonderada, tempoTrabalhado, samMedio: 1 })
+    const estado = {
+      todasEtapas: [etapa(1, 134, 240), etapa(2, 66, 240), etapa(3, 60, 60)],
+      ponderadaTotal: 260, tempoTotal: 540,
+    }
+    const sim = service.simularRealocacao({
+      estado,
+      candidato: {
+        funcionarioEmail: 'sofia', etapaOrigemId: 1, etapaDestinoId: 2,
+        ritmoOrigem: 0.55, ritmoDestino: 1, registrosDestino: 1,
+      },
+      equipe: [
+        { email: 'sofia', id: 1, minutos: 960, ritmo: 0.55 },
+        { email: 'maria', id: 1, minutos: 960, ritmo: 0.6 },
+        { email: 'ana', id: 2, minutos: 960, ritmo: 0.25 },
+        { email: 'joao', id: 3, minutos: 60, ritmo: 1 },
+      ],
+      duracaoMinutos: 960,
+    })
+    const pct = (ponderada, tempo) => Math.round(ponderada * 1000 / tempo) / 10
+    igual('11b: origem com Sofia e Maria', sim.antes.eficienciaOrigem, pct(134 + 528 + 576, 2160))
+    igual('11b: origem preserva o realizado e acrescenta Maria', sim.depois.eficienciaOrigem, pct(134 + 576, 1200))
+    igual('11b: destino só com Ana', sim.antes.eficienciaDestino, pct(66 + 240, 1200))
+    igual('11b: destino com Ana e Sofia', sim.depois.eficienciaDestino, pct(66 + 240 + 960, 2160))
+    igual('11b: não conta Sofia duas vezes e respeita jornada de João', sim.minutosProjetadosEquipe, 2940)
+    igual('11b: fábrica sem transferência', sim.antes.eficienciaGeral, pct(260 + 528 + 576 + 240 + 60, 3480))
+    igual('11b: fábrica com transferência', sim.depois.eficienciaGeral, pct(260 + 960 + 576 + 240 + 60, 3480))
+    igual('11b: produção passada intacta', estado.ponderadaTotal, 260)
   }
 
   // ── 12. Realocação que não melhora a eficiência geral ──

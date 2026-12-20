@@ -3,11 +3,15 @@ const { GoogleGenAI } = require('@google/genai')
 function indicadoresCenario(r) {
   return {
     minutos: r.duracaoMinutos,
-    eficienciaAtualDaEtapaDeOrigem: r.antes?.eficienciaOrigem,
-    eficienciaAtualDaEtapaDeDestino: r.antes?.eficienciaDestino,
+    eficienciaOrigemSemRealocacao: r.antes?.eficienciaOrigem,
+    eficienciaDestinoSemRealocacao: r.antes?.eficienciaDestino,
+    eficienciaGeralSemRealocacao: r.antes?.eficienciaGeral,
+    origemSemEquipe: r.origemSemEquipe,
     pendenteOrigem: r.pendenteOrigem,
     historicoNaOrigem: r.eficienciaOrigem,
     historicoNoDestino: r.eficienciaDestino,
+    eficienciaIndividualPrevistaOrigem: r.eficienciaIndividualPrevistaOrigem,
+    eficienciaIndividualPrevistaDestino: r.eficienciaIndividualPrevistaDestino,
     eficienciaGeralEstimada: r.depois.eficienciaGeral,
     variacaoGeralPp: r.deltaGeralPp,
     variacaoOrigemPp: r.deltaOrigemPp,
@@ -30,7 +34,7 @@ function indicadores(resultado, cenarios) {
     motivos.set(descricao, (motivos.get(descricao) || 0) + 1)
   }
   return {
-    eficienciaGeralAtualDaFabrica: resumo.eficienciaGeralAtual,
+    eficienciaGeralAtualDaFabrica: resultado.previsao?.foraDoExpediente ? undefined : resumo.eficienciaGeralAtual,
     foraDoExpediente: resultado.previsao?.foraDoExpediente,
     situacao: resultado.prioridadeStatus.status,
     motivoSemRecomendacao: r ? undefined : resultado.mensagem,
@@ -57,7 +61,7 @@ async function consultarGemini(dados, apiKey) {
     config: {
       systemInstruction: codigos.length ? [
         'Escreva uma única frase em português brasileiro, com até 20 palavras, sem Markdown, sobre o impacto da transferência no fluxo.',
-        'Se há risco de gargalo, pendências na origem e ambas as eficiências atuais estão abaixo de 100%, explique que a troca pode apenas deslocar o gargalo.',
+        'Compare as projeções com e sem realocação no mesmo intervalo. Se houver saldo na origem e ela ficar sem equipe, destaque a interrupção da produção futura.',
         'Caso contrário, explique o principal benefício ou risco indicado pela simulação. Não comente a confiança, a seleção manual ou a confirmação.',
         'A escolha manual indica apenas a etapa de destino. Nenhuma transferência foi confirmada.',
         'Os nomes, as etapas, a duração e os números serão exibidos separadamente. Omita códigos, nomes e números no texto.',
