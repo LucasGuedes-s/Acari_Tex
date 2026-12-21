@@ -16,6 +16,7 @@ back_end/node_modules/
 dist/
 build/
 .cache/
+.modelos/
 .tmp/
 
 # Arquivos do sistema
