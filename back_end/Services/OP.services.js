@@ -380,57 +380,52 @@ async function postProducaoPecaLote(req, res) {
 async function getPecasOP(req) {
   const cnpj = req.cnpj;
 
-    // OTIMIZAÇÃO MEDIDA (payload 4,9 MB → bem menor; 9 consultas → 7):
-  // os consumidores de /pecas (DashboardView, ProducaoDia, RegistroDeProducao
-  // e o PDF do dashboard em utils/functions/PDFDashboard.js) usam apenas
-  // cnpj/nome/peca_final do estabelecimento, os campos abaixo de producao_peca
-  // e id_da_funcao/descricao/tempo_padrao da etapa. `select` evita trazer
-  // colunas e objetos repetidos em cada uma das 156 OPs (uma cópia do
-  // Estabelecimento inteiro por OP antes).
-  const pecasOp = await prisma.pecasOP.findMany({
-    where: {
-      id_Estabelecimento: cnpj,
-    },
-    include: {
-      Estabelecimento: {
-        select: {
-          cnpj: true,
-          nome: true,
-          peca_final: true,
-        },
+  // Queries independentes em paralelo (cada ida ao Aiven custa ~330 ms).
+  const [pecasOpBase, estabelecimento, producoes, pecasEtapas, etapas, usuarios, temposReferencia] = await Promise.all([
+    prisma.pecasOP.findMany({
+      where: { id_Estabelecimento: cnpj },
+    }),
+    prisma.estabelecimento.findUnique({
+      where: { cnpj },
+      select: { cnpj: true, nome: true, peca_final: true },
+    }),
+    prisma.producao.findMany({
+      where: { id_Estabelecimento: cnpj },
+      select: {
+        id_da_op: true,
+        id_da_funcao: true,
+        id_funcionario: true,
+        quantidade_pecas: true,
+        data_inicio: true,
+        hora_registro: true,
       },
-      producao_peca: {
-        select: {
-          quantidade_pecas: true,
-          data_inicio: true,
-          hora_registro: true,
-          producao_funcionario: {
-            select: {
-              nome: true,
-            },
-          },
-          producao_etapa: {
-            select: {
-              descricao: true,
-            },
-          },
-        },
+    }),
+    prisma.pecasEtapas.findMany({
+      where: { peca_op: { id_Estabelecimento: cnpj } },
+      orderBy: { id: 'asc' },
+    }),
+    prisma.etapa.findMany({
+      select: { id_da_funcao: true, descricao: true, tempo_padrao: true },
+    }),
+    prisma.usuarios.findMany({
+      select: { email: true, nome: true },
+    }),
+    prisma.tempoReferencia.findMany({
+      where: { estabelecimentoCnpj: cnpj },
+      select: {
+        id: true,
+        id_funcionario: true,
+        id_da_funcao: true,
+        tempo_minutos: true,
+        tempo_por_peca: true,
+        data_medicao: true,
+        criadoEm: true,
+        opId: true,
       },
-      etapas: {
-        include: {
-          etapa: {
-            select: {
-              id_da_funcao: true,
-              descricao: true,
-              tempo_padrao: true,
-            },
-          },
-        },
-      },
-    },
-  });
+    }),
+  ]);
 
-  if (!pecasOp.length) {
+  if (!pecasOpBase.length) {
     return {
       finalizado: [],
       em_progresso: [],
@@ -439,36 +434,58 @@ async function getPecasOP(req) {
     };
   }
 
-  // Busca todos os tempos de referência do estabelecimento.
-  // OTIMIZAÇÃO MEDIDA: o include de `usuario` custava uma query extra de ~1 s
-  // (usuarios.nome/email) e NENHUM consumidor de /pecas lê esse objeto — o
-  // nome do profissional vem de `funcionarios` (meta-dia) em
-  // producaoCompartilhada/RegistroDeProducao. `select` também descarta colunas
-  // pesadas/longas (observacoes etc.) que ninguém usa nesta rota.
-  const temposReferencia = await prisma.tempoReferencia.findMany({
-    where: {
-      estabelecimentoCnpj: cnpj,
-    },
-    select: {
-      id: true,
-      id_funcionario: true,
-      id_da_funcao: true,
-      tempo_minutos: true,
-      tempo_por_peca: true,
-      data_medicao: true,
-      criadoEm: true,
-      opId: true,
-    },
-  })
+  const etapaPorId = new Map(etapas.map(e => [e.id_da_funcao, e]));
+  const usuarioPorEmail = new Map(usuarios.map(u => [u.email, u]));
 
-  // Adiciona os tempos de referência em cada etapa
-  const pecasOpComTempo = pecasOp.map(op => ({
+  // producao_peca aninhada no mesmo formato do include anterior
+  const producaoPorOp = new Map();
+  for (const p of producoes) {
+    const usuario = usuarioPorEmail.get(p.id_funcionario);
+    const etapa = etapaPorId.get(p.id_da_funcao);
+    const item = {
+      quantidade_pecas: p.quantidade_pecas,
+      data_inicio: p.data_inicio,
+      hora_registro: p.hora_registro,
+      producao_funcionario: usuario ? { nome: usuario.nome } : null,
+      producao_etapa: etapa ? { descricao: etapa.descricao } : null,
+    };
+    let lista = producaoPorOp.get(p.id_da_op);
+    if (!lista) { lista = []; producaoPorOp.set(p.id_da_op, lista); }
+    lista.push(item);
+  }
+
+  const etapasPorOp = new Map();
+  for (const pe of pecasEtapas) {
+    const etapa = etapaPorId.get(pe.id_da_funcao);
+    const item = {
+      id: pe.id,
+      id_da_op: pe.id_da_op,
+      id_da_funcao: pe.id_da_funcao,
+      quantidade_meta: pe.quantidade_meta,
+      status: pe.status,
+      etapa: etapa
+        ? { id_da_funcao: etapa.id_da_funcao, descricao: etapa.descricao, tempo_padrao: etapa.tempo_padrao }
+        : null,
+    };
+    let lista = etapasPorOp.get(pe.id_da_op);
+    if (!lista) { lista = []; etapasPorOp.set(pe.id_da_op, lista); }
+    lista.push(item);
+  }
+
+  const temposPorEtapa = new Map();
+  for (const t of temposReferencia) {
+    let lista = temposPorEtapa.get(t.id_da_funcao);
+    if (!lista) { lista = []; temposPorEtapa.set(t.id_da_funcao, lista); }
+    lista.push(t);
+  }
+
+  const pecasOpComTempo = pecasOpBase.map(op => ({
     ...op,
-    etapas: op.etapas.map(etapa => ({
+    Estabelecimento: estabelecimento,
+    producao_peca: producaoPorOp.get(op.id_da_op) || [],
+    etapas: (etapasPorOp.get(op.id_da_op) || []).map(etapa => ({
       ...etapa,
-      tempo_referencia: temposReferencia.filter(
-        tempo => tempo.id_da_funcao === etapa.id_da_funcao
-      ),
+      tempo_referencia: temposPorEtapa.get(etapa.id_da_funcao) || [],
     })),
   }));
 
@@ -576,13 +593,70 @@ async function getProducaoEquipe(cnpj, filtrar) {
   try {
     const cnpjEstabelecimento = cnpj;
 
-    const estabelecimento = await prisma.estabelecimento.findUnique({
-      where: { cnpj: cnpjEstabelecimento },
-      select: {
-        tempo_de_producao: true,
-        peca_final: true,
-      },
-    });
+    const dataFiltro = filtrar;
+    if (!dataFiltro || !/^\d{4}-\d{2}-\d{2}$/.test(dataFiltro)) {
+      throw new Error("Data inválida. Use o formato YYYY-MM-DD.");
+    }
+    const [ano, mes, dia] = dataFiltro.split('-').map(Number);
+    const inicioDiaUTC = new Date(Date.UTC(ano, mes - 1, dia, 0, 0, 0));
+    const fimDiaUTC = new Date(Date.UTC(ano, mes - 1, dia, 23, 59, 59));
+
+    // Consultas independentes em paralelo (cada ida ao Aiven custa ~330 ms).
+    const [
+      estabelecimento,
+      producoesBase,
+      usuarios,
+      etapas,
+      temposRef,
+      opsBase,
+      pecasEtapasBase,
+    ] = await Promise.all([
+      prisma.estabelecimento.findUnique({
+        where: { cnpj: cnpjEstabelecimento },
+        select: { tempo_de_producao: true, peca_final: true },
+      }),
+      prisma.producao.findMany({
+        where: {
+          id_Estabelecimento: cnpjEstabelecimento,
+          data_inicio: { gte: inicioDiaUTC, lte: fimDiaUTC },
+        },
+        select: {
+          id_funcionario: true,
+          quantidade_pecas: true,
+          hora_registro: true,
+          id_da_op: true,
+          id_da_funcao: true,
+        },
+      }),
+      prisma.usuarios.findMany({
+        select: { email: true, nome: true, foto: true },
+      }),
+      prisma.etapa.findMany({
+        select: { id_da_funcao: true, descricao: true, tempo_padrao: true },
+      }),
+      prisma.tempoReferencia.findMany({
+        select: {
+          id: true,
+          id_da_funcao: true,
+          tempo_por_peca: true,
+          tempo_minutos: true,
+          fator_ritmo: true,
+          percentual_tolerancia: true,
+          criadoEm: true,
+          registradoPor: true,
+        },
+        orderBy: { criadoEm: "desc" },
+      }),
+      prisma.pecasOP.findMany({
+        where: { id_Estabelecimento: cnpjEstabelecimento },
+        select: { id_da_op: true, descricao: true, tempo_padrao: true },
+      }),
+      prisma.pecasEtapas.findMany({
+        where: { peca_op: { id_Estabelecimento: cnpjEstabelecimento } },
+        select: { id_da_op: true, id_da_funcao: true },
+        orderBy: { id: "asc" },
+      }),
+    ]);
 
     if (!estabelecimento) {
       return { mensagem: "Estabelecimento não encontrado." };
@@ -638,59 +712,73 @@ async function getProducaoEquipe(cnpj, filtrar) {
       );
     }
 
-    const dataFiltro = filtrar;
+    // Monta as relações aninhadas no mesmo formato do include anterior.
+    const usuarioPorEmail = new Map(usuarios.map(u => [u.email, u]));
+    const etapaPorId = new Map(etapas.map(e => [e.id_da_funcao, e]));
+    const opPorId = new Map(opsBase.map(o => [o.id_da_op, o]));
 
-    if (!dataFiltro || !/^\d{4}-\d{2}-\d{2}$/.test(dataFiltro)) {
-      throw new Error("Data inválida. Use o formato YYYY-MM-DD.");
+    const ultimaRefPorEtapa = new Map();
+    for (const t of temposRef) {
+      if (!ultimaRefPorEtapa.has(t.id_da_funcao)) {
+        ultimaRefPorEtapa.set(t.id_da_funcao, t);
+      }
     }
-    const [ano, mes, dia] = dataFiltro.split('-').map(Number);
-    const inicioDiaUTC = new Date(Date.UTC(ano, mes - 1, dia, 0, 0, 0));
-    const fimDiaUTC = new Date(Date.UTC(ano, mes - 1, dia, 23, 59, 59));
-    const producoesDia = await prisma.producao.findMany({
-      where: {
-        id_Estabelecimento: cnpjEstabelecimento,
-        data_inicio: { gte: inicioDiaUTC, lte: fimDiaUTC },
-      },
-      select: {
-        id_funcionario: true,
-        quantidade_pecas: true,
-        hora_registro: true,
-        id_da_op: true,
-        id_da_funcao: true,
-        producao_funcionario: { select: { nome: true, foto: true } },
-        producao_etapa: {
-          select: {
-            descricao: true,
-            tempo_padrao: true,
-            tempo_referencia: {
-              take: 1,
-              orderBy: { criadoEm: "desc" },
-              select: {
-                id: true,
-                tempo_por_peca: true,
-                tempo_minutos: true,
-                fator_ritmo: true,
-                percentual_tolerancia: true,
-                criadoEm: true,
-                registradoPor: true,
-              },
-            },
-          },
-        },
-        producao_peca: {
-          select: {
-            descricao: true,
-            tempo_padrao: true,
-            etapas: {
-              select: {
-                id_da_funcao: true,
-                etapa: { select: { tempo_padrao: true } },
-              },
-            },
-          },
-        },
-      },
+    const refParaEtapa = (idDaFuncao) => {
+      const t = ultimaRefPorEtapa.get(idDaFuncao);
+      if (!t) return [];
+      return [{
+        id: t.id,
+        tempo_por_peca: t.tempo_por_peca,
+        tempo_minutos: t.tempo_minutos,
+        fator_ritmo: t.fator_ritmo,
+        percentual_tolerancia: t.percentual_tolerancia,
+        criadoEm: t.criadoEm,
+        registradoPor: t.registradoPor,
+      }];
+    };
+
+    const etapasPorOp = new Map();
+    for (const pe of pecasEtapasBase) {
+      const etapa = etapaPorId.get(pe.id_da_funcao);
+      const item = {
+        id_da_funcao: pe.id_da_funcao,
+        etapa: { tempo_padrao: etapa ? etapa.tempo_padrao : null },
+      };
+      let lista = etapasPorOp.get(pe.id_da_op);
+      if (!lista) { lista = []; etapasPorOp.set(pe.id_da_op, lista); }
+      lista.push(item);
+    }
+
+    const producoesDia = producoesBase.map(p => {
+      const usuario = usuarioPorEmail.get(p.id_funcionario);
+      const etapa = etapaPorId.get(p.id_da_funcao);
+      const op = opPorId.get(p.id_da_op);
+      return {
+        id_funcionario: p.id_funcionario,
+        quantidade_pecas: p.quantidade_pecas,
+        hora_registro: p.hora_registro,
+        id_da_op: p.id_da_op,
+        id_da_funcao: p.id_da_funcao,
+        producao_funcionario: usuario
+          ? { nome: usuario.nome, foto: usuario.foto }
+          : null,
+        producao_etapa: etapa
+          ? {
+              descricao: etapa.descricao,
+              tempo_padrao: etapa.tempo_padrao,
+              tempo_referencia: refParaEtapa(etapa.id_da_funcao),
+            }
+          : null,
+        producao_peca: op
+          ? {
+              descricao: op.descricao,
+              tempo_padrao: op.tempo_padrao,
+              etapas: etapasPorOp.get(op.id_da_op) || [],
+            }
+          : null,
+      };
     });
+
     if (producoesDia.length === 0) {
       return { mensagem: "Nenhuma produção registrada no período." };
     }
@@ -1808,15 +1896,6 @@ async function getEficiencia(req, res) {
 async function getProducaoTodasPecas(req, res) {
   const cnpjEstabelecimento = req.user.cnpj;
 
-  // 0️⃣ Buscar etapa final do estabelecimento
-  const estabelecimento = await prisma.estabelecimento.findUnique({
-    where: { cnpj: cnpjEstabelecimento },
-    select: { peca_final: true }
-  });
-
-  const etapaFinal = estabelecimento?.peca_final;
-
-  // 1️⃣ Buscar as produções do estabelecimento.
   // Janela opcional `?dias=N` (otimização para o dashboard, que exibe apenas
   // os últimos 30 dias): sem o parâmetro o comportamento é o de antes
   // (histórico completo), preservando os demais consumidores da rota.
@@ -1825,23 +1904,43 @@ async function getProducaoTodasPecas(req, res) {
     ? { gte: new Date(Date.now() - dias * 24 * 60 * 60 * 1000) }
     : undefined;
 
-  const producoes = await prisma.producao.findMany({
-    where: {
-      id_Estabelecimento: cnpjEstabelecimento,
-      ...(janelaData ? { data_inicio: janelaData } : {}),
-    },
-    select: {
-      quantidade_pecas: true,
-      data_inicio: true,
-      id_da_op: true,
-      producao_peca: {
-        select: { descricao: true }
+  // Consultas independentes em paralelo (cada ida ao Aiven custa ~330 ms).
+  const [estabelecimento, producoes, linhasMeta] = await Promise.all([
+    prisma.estabelecimento.findUnique({
+      where: { cnpj: cnpjEstabelecimento },
+      select: { peca_final: true }
+    }),
+    prisma.producao.findMany({
+      where: {
+        id_Estabelecimento: cnpjEstabelecimento,
+        ...(janelaData ? { data_inicio: janelaData } : {}),
       },
-      producao_etapa: {
-        select: { descricao: true }
+      select: {
+        quantidade_pecas: true,
+        data_inicio: true,
+        id_da_op: true,
+        producao_peca: {
+          select: { descricao: true }
+        },
+        producao_etapa: {
+          select: { descricao: true }
+        }
       }
-    }
-  });
+    }),
+    prisma.pecasEtapas.findMany({
+      where: {
+        peca_op: { id_Estabelecimento: cnpjEstabelecimento }
+      },
+      select: {
+        id: true,
+        id_da_op: true,
+        quantidade_meta: true
+      },
+      orderBy: { id: 'asc' }
+    }),
+  ]);
+
+  const etapaFinal = estabelecimento?.peca_final;
 
   if (!producoes || producoes.length === 0) {
     // Correção de bug: `res` não existe aqui (o controlador chama a função só
@@ -1850,25 +1949,7 @@ async function getProducaoTodasPecas(req, res) {
     return {};
   }
 
-  // 2️⃣ Metas por OP — SOMENTE as OPs deste estabelecimento.
-  // Antes: findMany com `distinct: ["id_da_op"]` SEM ordenação — no MySQL a
-  // linha representative é ARBITRÁRIA (a OP 127 tem etapas com metas 2776 e
-  // 1388, e o valor exibido mudava entre execuções). Também varria as
-  // pecasEtapas de TODOS os estabelecimentos (leitura cross-tenant).
-  // Agora: uma única query simples e a escolha DETERMINÍSTICA em JS — a
-  // primeira linha de cada OP (menor id), que é o valor que a tela mostrava
-  // no plano de consulta usual.
-  const linhasMeta = await prisma.pecasEtapas.findMany({
-    where: {
-      peca_op: { id_Estabelecimento: cnpjEstabelecimento }
-    },
-    select: {
-      id: true,
-      id_da_op: true,
-      quantidade_meta: true
-    },
-    orderBy: { id: 'asc' }
-  });
+  // 2️⃣ Metas por OP: já carregadas em paralelo acima.
 
   // 3️⃣ Criar mapa: OP → Meta
   const metasPorOP = {};

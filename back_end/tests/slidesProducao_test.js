@@ -165,6 +165,7 @@ const prismaStub = {
   producao: { findMany: async () => PRODUCOES },
   tempoReferencia: { findMany: async () => REFERENCIAS },
   metaDia: { findMany: async () => [] },
+  metaDiaPeca: { findMany: async () => [] },
   usuarios: {
     // calcularRelatorio consulta a lista (findMany) para contar os ativos.
     findMany: async () => [
@@ -177,6 +178,16 @@ const prismaStub = {
     count: async () => 5,
   },
   pecasOP: { findMany: async () => OPS },
+  pecasEtapas: {
+    findMany: async () => OPS.flatMap(op =>
+      (op.etapas || []).map(e => ({
+        id_da_op: op.id_da_op,
+        id_da_funcao: e.id_da_funcao,
+        quantidade_meta: e.quantidade_meta,
+        status: e.status,
+      }))
+    ),
+  },
 }
 
 const prismaPath = require.resolve('@prisma/client')
@@ -594,6 +605,11 @@ async function main() {
 
   // ── OPs sem nenhuma etapa final no fluxo: o painel avisa em vez de chutar ──
   const originalOps = prismaStub.pecasOP.findMany
+  const originalPecasEtapas = prismaStub.pecasEtapas.findMany
+  prismaStub.pecasEtapas.findMany = async () => [
+    { id_da_op: 300, id_da_funcao: 10 },
+    { id_da_op: 300, id_da_funcao: 20 },
+  ]
   prismaStub.pecasOP.findMany = async () => [
     {
       id_da_op: 300, descricao: 'Camiseta', quantidade_pecas: 500, tempo_padrao: 1,
@@ -606,6 +622,7 @@ async function main() {
   ]
   const semEtapaFinal = await slidesService.obterPainelProducao(CNPJ, { data: '2026-03-06' })
   prismaStub.pecasOP.findMany = originalOps
+  prismaStub.pecasEtapas.findMany = originalPecasEtapas
 
   verificar('sem etapa final identificável — painel avisa', semEtapaFinal.finalizacao.disponivel, false)
   verificar('sem etapa final identificável — motivo', semEtapaFinal.finalizacao.motivo, 'sem_etapa_final')

@@ -865,14 +865,19 @@ async function obterPainelProducao(cnpj, params) {
 
   const periodo = resolverPeriodo({ tipo: 'diario', dataInicial: data })
 
-  const {
+  const [{
     estabelecimento,
     consolidado,
     duplicadosRemovidos,
     funcionariosAtivos,
-  } = await calcularRelatorio(cnpj, periodo, { incluirDetalhes: true })
+  }, etapasCadastradas] = await Promise.all([
+    calcularRelatorio(cnpj, periodo, { incluirDetalhes: true }),
+    carregarEtapasCadastradas(cnpj),
+  ])
 
   const { resumo, funcionarios, porEtapa, detalhes, ops } = consolidado
+  // Metadados das OPs em paralelo com a montagem dos números em memória.
+  const opsDetalhePromise = carregarOpsDetalhe(cnpj, ops.map(op => op.idOp))
   
   // Eficiência oficial de cada profissional, separada por OP.
   // Reutiliza exatamente a consolidação dos relatórios.
@@ -986,10 +991,7 @@ async function obterPainelProducao(cnpj, params) {
   const naMeta = profissionais.filter(p => p.bateuMeta)
 
   // ═══ Módulos por OP (etapas do fluxo, entrega, status) ═══
-  const opsDetalhe = await carregarOpsDetalhe(
-    cnpj,
-    ops.map(op => op.idOp)
-  )
+  const opsDetalhe = await opsDetalhePromise
   const porOp = montarPorOp(ops, detalhes, {
     opsDetalhe,
     hoje: dateToSP(new Date()),
@@ -1008,7 +1010,6 @@ async function obterPainelProducao(cnpj, params) {
   }
 
   // ═══ Etapas cadastradas (para o zero aparecer no painel) ═══
-  const etapasCadastradas = await carregarEtapasCadastradas(cnpj)
   const porEtapaCompleto = montarEtapasCompletas(etapas, etapasCadastradas, etapasDoDia)
   const totalEtapasCadastradas = porEtapaCompleto.filter(e => e.cadastrada).length
 

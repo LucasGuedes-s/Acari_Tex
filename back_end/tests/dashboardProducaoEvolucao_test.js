@@ -124,6 +124,7 @@ const prismaStub = {
   producao: { findMany: contar(async () => PRODUCOES) },
   tempoReferencia: { findMany: contar(async () => REFERENCIAS) },
   metaDia: { findMany: contar(async () => []) },
+  metaDiaPeca: { findMany: async () => [] },
   usuarios: {
     // calcularRelatorio consulta a lista (findMany) para contar os ativos.
     findMany: contar(async () => [
@@ -134,6 +135,32 @@ const prismaStub = {
     count: contar(async () => 3),
   },
   pecasOP: { findMany: contar(async () => OPS) },
+  pecasEtapas: {
+    findMany: async () => OPS.flatMap(op =>
+      (op.etapas || []).map(e => ({
+        id_da_op: op.id_da_op,
+        id_da_funcao: e.id_da_funcao,
+        quantidade_meta: e.quantidade_meta,
+        status: e.status,
+      }))
+    ),
+  },
+  etapa: {
+    findMany: async () => {
+      const mapa = new Map()
+      for (const p of PRODUCOES) {
+        const e = p.producao_etapa
+        if (e && !mapa.has(e.id_da_funcao)) {
+          mapa.set(e.id_da_funcao, {
+            id_da_funcao: e.id_da_funcao,
+            descricao: e.descricao,
+            tempo_padrao: e.tempo_padrao,
+          })
+        }
+      }
+      return [...mapa.values()]
+    },
+  },
 }
 
 const prismaPath = require.resolve('@prisma/client')
