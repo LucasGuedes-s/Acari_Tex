@@ -608,7 +608,7 @@
             <div class="grupo-geral">
               <div>
                 <span>EFICIÊNCIA GERAL DA TURMA</span>
-                <small>Eficiência Geral (oficial), igual ao dashboard</small>
+                <small>Eficiência Geral (oficial)</small>
               </div>
               <strong :class="`faixa-${faixa(eficienciaGeralTurma)}`">{{ formatarPercentual(eficienciaGeralTurma) }}</strong>
             </div>
