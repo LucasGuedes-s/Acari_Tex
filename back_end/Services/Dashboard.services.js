@@ -1,5 +1,5 @@
-// Cliente compartilhado: um único pool de conexões (ver config/prisma.js).
 const prisma = require('../config/prisma');
+const notificacoesStore = require('./notificacoesStore');
 
 async function getNotificacoes(req) {
   const cnpj = req.user.cnpj;
@@ -32,12 +32,8 @@ async function getNotificacoes(req) {
   // 1️⃣+3️⃣+4️⃣+5️⃣ Consultas independentes → paralelas (antes: sequenciais;
   // cada ida ao Aiven cobra ~300 ms só de rede).
   const [notificacoes, producaoHoje, topFuncionarioHoje, producaoOntem] = await Promise.all([
-    // 1️⃣ Busca notificações não lidas
-    prisma.notificacoes.findMany({
-      where: { lida: false, estabelecimentoCnpj: cnpj },
-      orderBy: { criadaEm: 'desc' },
-      take: 50
-    }),
+    // 1️⃣ Notificações não lidas (em memória; não são gravadas no banco)
+    notificacoesStore.listar(cnpj),
     // 3️⃣ Produção do dia atual (somente "Revisão Final")
     prisma.producao.aggregate({
       _sum: { quantidade_pecas: true },
@@ -115,10 +111,7 @@ async function getNotificacoes(req) {
 async function putNotificacaoLida(req) {
     const { id } = req.params;
     const cnpj = req.user.cnpj;
-    await prisma.notificacoes.updateMany({
-        where: { id: parseInt(id), estabelecimentoCnpj: cnpj },
-        data: { lida: true }
-    });
+    notificacoesStore.marcarLida(parseInt(id), cnpj);
     return 'Notificação marcada como lida com sucesso.';
 }
 async function getEmpresa(req) {
@@ -188,48 +181,20 @@ async function registrarAlertaProdutividade(dados) {
   partes.push(`Tempo utilizado: ${tempoUtilizado} min`);
   partes.push(`Quantidade produzida: ${quantidadeProduzida}`);
 
-  try {
-    return await prisma.notificacoes.create({
-      data: {
-        estabelecimentoCnpj,
-        chaveEvento,
-        titulo: altaProdutividade
-          ? 'Produtividade acima da meta'
-          : 'Baixa produtividade detectada',
-        mensagem: partes.join(' · '),
-        etapa: etapaNome || 'Coletiva',
-      },
-    });
-  } catch (err) {
-    // P2002: a chave única já foi registrada.
-    if (err.code === 'P2002') {
-      return prisma.notificacoes.findUnique({
-        where: { chaveEvento },
-      });
-    }
-
-    throw err;
-  }
+  // Guarda em memória (não grava no banco).
+  return notificacoesStore.criar({
+    estabelecimentoCnpj,
+    chaveEvento,
+    titulo: altaProdutividade
+      ? 'Produtividade acima da meta'
+      : 'Baixa produtividade detectada',
+    mensagem: partes.join(' · '),
+    etapa: etapaNome || 'Coletiva',
+  });
 }
 
 async function limparNotificacoesAntigas(estabelecimentoCnpj) {
-  const limite = new Date()
-  limite.setDate(limite.getDate() - 1)
-
-  const resultado = await prisma.notificacoes.updateMany({
-    where: {
-      estabelecimentoCnpj,
-      lida: false,
-      criadaEm: {
-        lt: limite
-      }
-    },
-    data: {
-      lida: true
-    }
-  })
-
-  return resultado.count
+  return notificacoesStore.limparAntigas(estabelecimentoCnpj)
 }
 module.exports = {
     getNotificacoes,

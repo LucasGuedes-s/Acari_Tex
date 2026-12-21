@@ -1,4 +1,5 @@
 const { isEtapaFinal } = require('./utils/etapaFinal')
+const prisma = require('./config/prisma')
 
 async function atualizarStatusOps() {
 

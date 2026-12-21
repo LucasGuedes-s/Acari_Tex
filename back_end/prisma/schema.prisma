@@ -62,7 +62,6 @@ model Estabelecimento {
   Financeiro         Financeiro[]
   GrupoEtapas        GrupoEtapas[]
   Intercorrencias    Intercorrencias[]
-  notificacoes       Notificacoes[]
   PecasOP            PecasOP[]
   Producao           Producao[]
   tarefas            Tarefas[]
@@ -164,6 +163,8 @@ model Faltas {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([estabelecimento, data])
 }
 
 model Producao {
@@ -191,6 +192,9 @@ model Producao {
   @@index([id_da_funcao])
   @@index([id_Estabelecimento])
   @@index([id_funcionario])
+  @@index([id_Estabelecimento, data_inicio])
+  @@index([id_da_op, id_da_funcao])
+  @@index([id_funcionario, data_inicio])
 }
 
 model Tarefas {
@@ -280,20 +284,6 @@ model TempoReferencia {
   @@index([id_funcionario])
 }
 
-model Notificacoes {
-  id                  Int             @id @default(autoincrement())
-  estabelecimentoCnpj String
-  titulo              String
-  mensagem            String
-  lida                Boolean         @default(false)
-  criadaEm            DateTime        @default(now())
-  etapa               String?         @default("Coletiva")
-  chaveEvento         String?         @unique @db.VarChar(64)
-  estabelecimento     Estabelecimento @relation(fields: [estabelecimentoCnpj], references: [cnpj])
-
-  @@index([estabelecimentoCnpj], map: "Notificacoes_estabelecimentoCnpj_fkey")
-}
-
 model Intercorrencias {
   id                  Int             @id @default(autoincrement())
   estabelecimentoCnpj String
@@ -307,6 +297,7 @@ model Intercorrencias {
   estabelecimento     Estabelecimento @relation(fields: [estabelecimentoCnpj], references: [cnpj])
 
   @@index([estabelecimentoCnpj], map: "Intercorrencias_estabelecimentoCnpj_fkey")
+  @@index([estabelecimentoCnpj, data_ocorrencia])
 }
 
 model metaDia {
@@ -378,6 +369,7 @@ model Financeiro {
   estabelecimento     Estabelecimento @relation(fields: [estabelecimentoCnpj], references: [cnpj])
 
   @@index([estabelecimentoCnpj], map: "Financeiro_estabelecimentoCnpj_fkey")
+  @@index([estabelecimentoCnpj, data])
 }
 
 /// Estação (máquina de costura) com placa ESP32 de sensor de vibração.
@@ -522,6 +514,8 @@ model Leads {
   contatoTelefone String?  @map("contato_telefone") @db.VarChar(30)
   contatoIdade    Int?
   senhaAdministradorHash String?
+  tamanhoEquipe   String?  @map("tamanho_equipe") @db.VarChar(60)
+  origem          String?  @db.VarChar(40)
   status          String   @default("não contatado") @db.VarChar(40)
 
   createdAt       DateTime @default(now()) @map("created_at")

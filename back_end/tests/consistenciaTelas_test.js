@@ -110,6 +110,7 @@ const prismaStub = {
   producao: { findMany: async () => PRODUCOES },
   tempoReferencia: { findMany: async () => REFERENCIAS },
   metaDia: { findMany: async () => [] },
+  metaDiaPeca: { findMany: async () => [] },
   usuarios: {
     // calcularRelatorio (relatórios/dashboard/slides) usa findMany;
     // o resumo antigo usava count.
@@ -121,6 +122,16 @@ const prismaStub = {
     count: async () => 3,
   },
   pecasOP: { findMany: async () => OPS },
+  pecasEtapas: {
+    findMany: async () => OPS.flatMap(op =>
+      (op.etapas || []).map(e => ({
+        id_da_op: op.id_da_op,
+        id_da_funcao: e.id_da_funcao,
+        quantidade_meta: e.quantidade_meta,
+        status: e.status,
+      }))
+    ),
+  },
   etapa: {
     findMany: async () => [
       { id_da_funcao: 10, descricao: 'Costura', tempo_padrao: 0.8, grupoEtapa: null },

@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../config/prisma');
 
 async function postIntercorrencia(req) {
     const { descricao, registradaPor, tempo_perda, data_ocorrencia, notas, classificacao } = req.body;

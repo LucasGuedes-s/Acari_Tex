@@ -1,7 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from '../config/prisma.js';
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY

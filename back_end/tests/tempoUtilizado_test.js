@@ -119,6 +119,7 @@ const prismaStub = {
   producao: { findMany: async () => PRODUCOES },
   tempoReferencia: { findMany: async () => REFERENCIAS },
   metaDia: { findMany: async () => [] },
+  metaDiaPeca: { findMany: async () => [] },
   usuarios: {
     // calcularRelatorio consulta a lista (findMany) para contar os ativos.
     findMany: async () => [
@@ -129,6 +130,32 @@ const prismaStub = {
     count: async () => 3,
   },
   pecasOP: { findMany: async () => OPS },
+  pecasEtapas: {
+    findMany: async () => OPS.flatMap(op =>
+      (op.etapas || []).map(e => ({
+        id_da_op: op.id_da_op,
+        id_da_funcao: e.id_da_funcao,
+        quantidade_meta: e.quantidade_meta,
+        status: e.status,
+      }))
+    ),
+  },
+  etapa: {
+    findMany: async () => {
+      const mapa = new Map()
+      for (const p of PRODUCOES) {
+        const e = p.producao_etapa
+        if (e && !mapa.has(e.id_da_funcao)) {
+          mapa.set(e.id_da_funcao, {
+            id_da_funcao: e.id_da_funcao,
+            descricao: e.descricao,
+            tempo_padrao: e.tempo_padrao,
+          })
+        }
+      }
+      return [...mapa.values()]
+    },
+  },
 }
 
 const prismaPath = require.resolve('@prisma/client')
@@ -286,7 +313,7 @@ async function main() {
 
     // Mesmos números nos dois formatos (mesma consolidação).
     verificar('9: eficiência igual', pdf.dados.eficienciaGeral, json.resumo.eficiencia)
-    verificar('9: Tempo Utilizado igual', pdf.dados.tempoReferenciaTotal, json.resumo.tempoReferencia)
+    verificar('9: Tempo Utilizado igual', pdf.dados.tempoProdutivoTotal, json.resumo.tempoReferencia)
     verificar('9: Tempo Ficha igual', pdf.dados.tempoFichaTotal, json.resumo.tempoFicha)
     verificar('9: tempo trabalhado igual', pdf.dados.tempoTrabalhadoTotal, json.resumo.tempoTrabalhado)
     verificar('9: produção registrada igual', pdf.dados.producaoRegistradaTotal, json.resumo.producaoRegistrada)

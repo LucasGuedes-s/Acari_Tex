@@ -50,19 +50,20 @@
           <div v-else-if="leadsFiltrados.length" class="tabela-container">
             <table>
               <thead><tr>
-                <th>Empresa</th><th>CNPJ</th><th>Contato</th><th>E-mail</th><th>Status</th>
+                <th>Empresa</th><th>CNPJ</th><th>Contato</th><th>E-mail</th><th>Equipe</th><th>Status</th>
               </tr></thead>
               <tbody>
                 <tr v-for="lead in leadsFiltrados" :key="lead.id">
                   <td>
                     <div class="empresa-info">
                       <div class="empresa-avatar">{{ lead.nome?.charAt(0)?.toUpperCase() || 'L' }}</div>
-                      <div><strong>{{ lead.nome }}</strong><small>{{ lead.telefone || 'Telefone não informado' }}</small></div>
+                      <div><strong>{{ lead.nome }}</strong><small>{{ lead.telefone || lead.contatoTelefone || lead.contato_telefone || 'Telefone não informado' }}</small></div>
                     </div>
                   </td>
                   <td>{{ lead.cnpj || 'Não informado' }}</td>
-                  <td>{{ lead.contato_nome || lead.nome_contato || 'Não informado' }}</td>
-                  <td>{{ lead.contato_email || lead.email_contato || lead.email || 'Não informado' }}</td>
+                  <td>{{ lead.contatoNome || lead.contato_nome || lead.nome_contato || 'Não informado' }}</td>
+                  <td>{{ lead.contatoEmail || lead.contato_email || lead.email_contato || lead.email || 'Não informado' }}</td>
+                  <td>{{ lead.tamanhoEquipe || lead.tamanho_equipe || 'Não informado' }}</td>
                   <td>
                     <select class="status-select" :class="`status-${normalizarStatus(lead.status)}`"
                       :value="normalizarStatus(lead.status)" :disabled="atualizandoStatus === lead.id"

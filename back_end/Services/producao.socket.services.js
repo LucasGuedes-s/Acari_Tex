@@ -12,10 +12,7 @@
  * que chama este arquivo (ajuste o import abaixo conforme seu projeto).
  */
 
-const { PrismaClient } = require('@prisma/client');
-
-
-prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 // ---------------------------------------------------------------------------
 // Erros de domínio

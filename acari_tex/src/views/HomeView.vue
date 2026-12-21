@@ -7,8 +7,7 @@
           <img src="/img/logo-branca.jpeg" alt="Linha Tex" class="brand-logo" />
         </router-link>
         <nav class="header-nav" aria-label="Navegação da página">
-          <a href="#inicio">Início</a>
-          <a href="#funcionalidades">Funcionalidades</a>
+          <a href="#funcionalidades">Recursos</a>
           <a href="#planos">Planos</a>
           <a href="#contato">Contato</a>
         </nav>
@@ -26,18 +25,20 @@
         </p>
       </div>
 
-      <!-- Notebook -->
-      <div class="laptop-wrap fade-in-right">
+      <!-- Notebook com a tela de dashboard no lado direito do hero -->
+      <div class="hero-figure">
         <img
-          src="/img/notebook-linhatex.png"
+          src="@/assets/notebook-hero.png"
           alt="Notebook com o painel de acompanhamento de produção do LinhaTex"
-          class="laptop-mockup"
+          class="hero-laptop"
         />
       </div>
+
     </div>
 
     <!-- Funcionalidades -->
     <div class="features" id="funcionalidades" data-reveal="fade">
+
       <div class="features-head">
         <span class="features-brand">LinhaTex</span>
         <h2>
@@ -156,6 +157,101 @@
       </div>
     </div>
 
+    <!-- Comparativo: sem LinhaTex x com LinhaTex -->
+    <section class="compare" id="comparativo" data-reveal="fade" aria-labelledby="compare-title">
+      <div
+        class="compare-grid"
+        :class="[
+          compareFront === 'after' ? 'front-after' : 'front-before',
+          'phase-' + comparePhase,
+          { 'is-swapping': comparePhase > 0 }
+        ]"
+      >
+        <!-- Sem LinhaTex -->
+        <div class="compare-side compare-before">
+          <span class="compare-tag"><i class="bi bi-x-lg" aria-hidden="true"></i> Sem LinhaTex</span>
+          <div class="paper-stack" aria-hidden="true">
+            <div class="paper paper-a">
+              <span class="paper-line" style="width: 62%"></span>
+              <span class="paper-line" style="width: 84%"></span>
+              <span class="paper-line" style="width: 48%"></span>
+              <span class="paper-line" style="width: 72%"></span>
+              <span class="paper-line" style="width: 36%"></span>
+            </div>
+            <div class="paper paper-b">
+              <span class="paper-line" style="width: 54%"></span>
+              <span class="paper-line" style="width: 76%"></span>
+              <span class="paper-line" style="width: 88%"></span>
+              <span class="paper-line" style="width: 40%"></span>
+              <span class="paper-line" style="width: 60%"></span>
+            </div>
+            <div class="paper paper-c">
+              <span class="paper-line" style="width: 70%"></span>
+              <span class="paper-line" style="width: 44%"></span>
+              <span class="paper-line" style="width: 80%"></span>
+              <span class="paper-line" style="width: 58%"></span>
+              <span class="paper-line" style="width: 32%"></span>
+            </div>
+          </div>
+          <p class="compare-text">
+            Planilhas espalhadas, anotações no papel e números que nunca fecham.
+          </p>
+        </div>
+
+        <div class="compare-divider" aria-hidden="true">
+          <i class="bi bi-arrow-right"></i>
+        </div>
+
+        <!-- Com LinhaTex -->
+        <div class="compare-side compare-after">
+          <span class="compare-tag"><i class="bi bi-check2" aria-hidden="true"></i> Com LinhaTex</span>
+          <div class="dash-stack" aria-hidden="true">
+            <div class="mini-dash mini-bars">
+              <span class="mini-dash-title">Produção por etapa</span>
+              <div class="bars">
+                <span style="--h: 58%"></span>
+                <span style="--h: 82%"></span>
+                <span style="--h: 46%"></span>
+                <span style="--h: 94%"></span>
+                <span style="--h: 68%"></span>
+                <span style="--h: 76%"></span>
+              </div>
+            </div>
+            <div class="mini-dash mini-line">
+              <span class="mini-dash-title">Eficiência</span>
+              <svg viewBox="0 0 180 64" preserveAspectRatio="none">
+                <polyline
+                  class="line-path"
+                  points="2,54 30,42 58,48 88,26 118,32 148,12 178,18"
+                />
+              </svg>
+            </div>
+            <div class="mini-dash mini-kpi">
+              <span class="mini-dash-title">Eficiência geral</span>
+              <strong>64,77%</strong>
+              <svg class="donut" viewBox="0 0 42 42">
+                <circle class="donut-bg" cx="21" cy="21" r="16" />
+                <circle class="donut-fg" cx="21" cy="21" r="16" />
+              </svg>
+            </div>
+            <div class="mini-dash mini-sheet">
+              <span class="mini-dash-title">Apontamentos</span>
+              <span class="sheet-row"><i style="--w: 78%"></i></span>
+              <span class="sheet-row"><i style="--w: 54%"></i></span>
+              <span class="sheet-row"><i style="--w: 90%"></i></span>
+            </div>
+          </div>
+          <p class="compare-text">
+            Indicadores em tempo real, gráficos e relatórios prontos para decidir.
+          </p>
+        </div>
+      </div>
+
+      <p class="compare-foot" id="compare-title">
+        O <span class="hl">futuro</span> da sua fábrica têxtil está aqui.
+      </p>
+    </section>
+
     <section class="ai-section" id="inteligencia" data-reveal="fade">
       <div class="ai-container">
         <!-- Texto -->
@@ -242,10 +338,28 @@
       <h2>Perguntas frequentes</h2>
       <p class="section-sub">O que as confecções mais perguntam antes de começar.</p>
       <div class="faq-list">
-        <details v-for="(item, i) in faqs" :key="i" class="faq-item">
-          <summary>{{ item.q }}</summary>
-          <p>{{ item.a }}</p>
-        </details>
+        <div
+          v-for="(item, i) in faqs"
+          :key="i"
+          class="faq-item"
+          :class="{ open: faqAberta === i }"
+        >
+          <button
+            type="button"
+            class="faq-question"
+            :aria-expanded="faqAberta === i"
+            :aria-controls="`faq-resposta-${i}`"
+            @click="toggleFaq(i)"
+          >
+            <span>{{ item.q }}</span>
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          </button>
+          <div :id="`faq-resposta-${i}`" class="faq-answer" role="region">
+            <div class="faq-answer-inner">
+              <p>{{ item.a }}</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -294,7 +408,9 @@
           <p v-if="leadEnviado" class="lead-ok" role="status">
             Abrimos o WhatsApp com os seus dados preenchidos. Se a janela não abrir, use o botão abaixo.
           </p>
-          <button type="submit" class="lead-submit">Começar teste grátis de 30 dias</button>
+          <button type="submit" class="lead-submit" :disabled="leadEnviando">
+            {{ leadEnviando ? "Salvando..." : "Começar teste grátis de 30 dias" }}
+          </button>
           <a class="lead-whats" :href="linkWhatsappTeste" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
             Prefiro falar agora no WhatsApp
@@ -303,7 +419,7 @@
         </form>
       </div>
     </section>
-    <!-- Camada decorativa: agulha, fio e carretel -->
+    <!-- Camada decorativa: agulha, fio e carretel (comentado por enquanto)
     <div
       v-if="threadHeight"
       class="thread-layer"
@@ -332,7 +448,7 @@
             <ellipse cx="28" cy="62" rx="3" ry="22" fill="#000" />
           </mask>
 
-                    <!-- Fio: escurece na saída do furo e clareia devagar -->
+                    Fio: escurece na saída do furo e clareia devagar
           <linearGradient id="seamFade" gradientUnits="userSpaceOnUse" x1="0" y1="78" x2="0" y2="94">
             <stop offset="0%" stop-color="#fff" />
             <stop offset="100%" stop-color="#000" />
@@ -341,7 +457,7 @@
             <rect x="0" y="70" width="60" height="32" fill="url(#seamFade)" />
           </mask>
 
-          <!-- Sombra do fio no carretel: clareia na junção para não dar mancha -->
+          Sombra do fio no carretel: clareia na junção para não dar mancha
           <linearGradient id="spoolSeamFade" gradientUnits="userSpaceOnUse" x1="0" y1="5" x2="0" y2="13">
             <stop offset="0%" stop-color="#000" />
             <stop offset="100%" stop-color="#fff" />
@@ -350,7 +466,7 @@
             <rect x="0" y="0" width="60" height="40" fill="url(#spoolSeamFade)" />
           </mask>
 
-          <!-- Fio: entra suave no topo da camada -->
+          Fio: entra suave no topo da camada
           <linearGradient id="threadFadeGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="34">
             <stop offset="0%" stop-color="#000" />
             <stop offset="100%" stop-color="#fff" />
@@ -359,7 +475,7 @@
             <rect x="-30" y="0" width="140" :height="threadHeight" fill="url(#threadFadeGrad)" />
           </mask>
 
-          <!-- Carretel: gradientes do fio, do aro e do sombreado -->
+          Carretel: gradientes do fio, do aro e do sombreado
           <linearGradient id="spoolThread" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stop-color="#c9d2c2" />
             <stop offset="12%" stop-color="#f4f8ee" />
@@ -381,16 +497,16 @@
             <stop offset="100%" stop-color="#97a63a" />
           </linearGradient>
 
-          <!-- Modelo do carretel em pé (usado também deitado) -->
+          Modelo do carretel em pé (usado também deitado)
           <g id="spoolUnit">
-            <!-- base: parede lateral (espessura do aro) -->
+            base: parede lateral (espessura do aro)
             <path
               d="M 6.5 76 A 25.5 7.5 0 0 0 57.5 76 V 81.5 A 25.5 7.5 0 0 1 6.5 81.5 Z"
               fill="url(#spoolRim)"
               stroke="rgba(120,130,50,0.5)"
               stroke-width="0.5"
             />
-            <!-- base: face superior -->
+            base: face superior
             <ellipse cx="32" cy="76" rx="25.5" ry="7.5" fill="url(#spoolRim)" stroke="rgba(120,130,50,0.45)" stroke-width="0.5" />
             <path
               d="M 12 12 V 76 A 20 7 0 0 0 52 76 V 12 Z"
@@ -402,7 +518,7 @@
               <path v-for="wy in spoolWinds" :key="wy" :d="`M 12.2 ${wy} Q 32 ${wy + 5.5} 51.8 ${wy}`" />
             </g>
             <path d="M 12 12 V 76 A 20 7 0 0 0 52 76 V 12 Z" fill="url(#spoolShade)" />
-            <!-- brilho na borda da base -->
+            brilho na borda da base
             <path
               d="M 6.5 76 A 25.5 7.5 0 0 0 57.5 76"
               fill="none"
@@ -419,51 +535,51 @@
         </defs>
 
         <g transform="translate(12 0)">
-        <!-- fio pelo lado de trás: desce atrás do metal e entra no furo -->
+        fio pelo lado de trás: desce atrás do metal e entra no furo
         <path
           class="thread-line thread-thin"
           d="M 24 0 C 34 12 16 26 24 40 L 25.3 56 L 25.5 78"
           mask="url(#threadFade)"
         />
 
-        <!-- Agulha em 3D, levemente inclinada -->
+        Agulha em 3D, levemente inclinada
         <g transform="rotate(-6 28 90)">
-          <!-- corpo: parte que fica acima do fundo -->
+          corpo: parte que fica acima do fundo
           <path
             class="needle"
             d="M 23 32 a 5 5 0 0 1 10 0 V 196 L 23 196 Z"
             fill="url(#needleGrad)"
             mask="url(#needleEye)"
           />
-          <!-- brilhos do metal (sem cobrir o furo) -->
+          brilhos do metal (sem cobrir o furo)
           <g mask="url(#needleEye)">
             <path d="M 25.3 44 V 190" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="2.2" stroke-linecap="butt" opacity="0.55" />
             <path d="M 31.3 48 V 192" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.8" stroke-linecap="butt" />
             <path d="M 27.9 60 V 196" fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="1.6" stroke-linecap="butt" />
           </g>
-          <!-- contorno para dar acabamento -->
+          contorno para dar acabamento
           <path
             d="M 23 32 a 5 5 0 0 1 10 0 V 196 L 23 196 Z"
             fill="none"
             stroke="rgba(34,42,46,0.45)"
             stroke-width="0.6"
           />
-          <!-- sombra onde a agulha entra no fundo -->
+          sombra onde a agulha entra no fundo
           <ellipse cx="26" cy="198" rx="13" ry="4.5" fill="rgba(0,0,0,0.34)" filter="url(#needleBlur)" />
           <ellipse cx="27" cy="197" rx="7" ry="2.4" fill="rgba(0,0,0,0.45)" filter="url(#needleBlur)" />
-          <!-- ponta: reaparece do outro lado do fundo -->
+          ponta: reaparece do outro lado do fundo
           <ellipse cx="28" cy="217" rx="10" ry="3.2" fill="rgba(0,0,0,0.3)" filter="url(#needleBlur)" />
           <path d="M 24.8 216 L 28 302 L 31.2 216 Z" fill="url(#needleGrad)" />
           <path d="M 27.4 221 L 28 296" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1" stroke-linecap="butt" />
           <path d="M 24.8 216 L 28 302 L 31.2 216 Z" fill="none" stroke="rgba(34,42,46,0.45)" stroke-width="0.5" />
-          <!-- furo da agulha: borda e sombra interna -->
+          furo da agulha: borda e sombra interna
           <ellipse cx="28" cy="62" rx="3" ry="22" fill="none" stroke="rgba(45,54,58,0.65)" stroke-width="0.9" />
                       <ellipse cx="28" cy="63" rx="2.3" ry="18" fill="rgba(8,18,14,0.26)" />
         </g>
 
-        <!-- fio saindo do furo para a frente da agulha -->
+        fio saindo do furo para a frente da agulha
         <path class="thread-line thread-thin" :d="threadPath" />
-        <!-- sombra na saída do furo, para a cor não dar salto -->
+        sombra na saída do furo, para a cor não dar salto
         <path
           d="M 25.5 78 V 90"
           fill="none"
@@ -473,19 +589,19 @@
           mask="url(#seamMask)"
         />
 
-        <!-- Carretéis no fim da linha, na transição para o rodapé -->
+        Carretéis no fim da linha, na transição para o rodapé
         <g :transform="`translate(-2 ${threadHeight - 8})`">
-          <!-- sombra do carretel de trás -->
+          sombra do carretel de trás
           <g transform="translate(24 -6) rotate(-2 32 72) scale(0.88)">
             <ellipse cx="30" cy="90" rx="27" ry="5.5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
           </g>
-          <!-- carretel de trás -->
+          carretel de trás
           <use href="#spoolUnit" transform="translate(24 -6) rotate(-2 32 72) scale(0.88)" />
-                    <!-- sombra do carretel da frente -->
+                    sombra do carretel da frente
           <ellipse cx="30" cy="88" rx="27" ry="5" fill="rgba(0,0,0,0.32)" filter="url(#needleBlur)" />
-          <!-- carretel da frente, onde o fio termina -->
+          carretel da frente, onde o fio termina
           <use href="#spoolUnit" />
-          <!-- fim do fio: uma volta no corpo do carretel (emenda contínua com o fio principal) -->
+          fim do fio: uma volta no corpo do carretel (emenda contínua com o fio principal)
           <path
             :d="spoolWrapPath"
             fill="none"
@@ -498,14 +614,15 @@
             class="thread-line thread-thin"
             :d="spoolWrapPath"
           />
-                    <!-- sombra do carretel deitado (no chão, não na base) -->
+                    sombra do carretel deitado (no chão, não na base)
           <ellipse cx="46" cy="106" rx="30" ry="4.5" fill="rgba(0,0,0,0.28)" filter="url(#needleBlur)" />
-          <!-- carretel deitado, na frente -->
+          carretel deitado, na frente
           <use href="#spoolUnit" transform="translate(48 82) rotate(88) translate(-32 -42)" />
         </g>
         </g>
       </svg>
     </div>
+    -->
 
     <AddFooter />
   </section>
@@ -513,6 +630,7 @@
 
 <script>
 import { useHead } from '@vueuse/head'
+import api from '@/Axios'
 import AddFooter from '@/components/Footer.vue'
 
 export default {
@@ -585,9 +703,16 @@ export default {
       lead: { nome: "", email: "", whatsapp: "", equipe: "" },
       leadErro: "",
       leadEnviado: false,
+      leadEnviando: false,
+      faqAberta: null,
+      compareFront: "before",
+      comparePhase: 0,
+      compareTimer: null,
+      /* Código da agulha, fio e carretéis comentado por enquanto
       threadTop: 0,
       threadHeight: 0,
       spoolWinds: [16, 19.5, 23, 26.5, 30, 33.5, 37, 40.5, 44, 47.5, 51, 54.5, 58, 61.5, 65, 68.5, 72],
+      */
       caracteristicas: [
         { nome: "Controle de produção", valores: [true, true] },
         { nome: "Gestão de equipes", valores: [true, true] },
@@ -601,6 +726,7 @@ export default {
   },
   mounted() {
     this.setupReveal()
+    /* Código da agulha, fio e carretéis comentado por enquanto
     this.measureThread()
     this.handleResize = () => this.measureThread()
     window.addEventListener("resize", this.handleResize)
@@ -612,12 +738,16 @@ export default {
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => this.measureThread())
     }
+    */
   },
   beforeUnmount() {
+    /* Código da agulha, fio e carretéis comentado por enquanto
     window.removeEventListener("resize", this.handleResize)
     window.removeEventListener("load", this.handleResize)
     if (this.resizeObserver) this.resizeObserver.disconnect()
+    */
     if (this.revealObserver) this.revealObserver.disconnect()
+    this.stopCompareCycle()
   },
   computed: {
     linkWhatsapp() {
@@ -626,6 +756,7 @@ export default {
     linkWhatsappTeste() {
       return this.whatsappUrl("Olá! Quero começar o teste grátis de 30 dias do LinhaTex.")
     },
+    /* Código da agulha, fio e carretéis comentado por enquanto
     threadInfo() {
       const H = this.threadHeight
       if (!H || H < 460) return { d: "", endX: 0, endY: 0, tanX: 0, tanY: 1 }
@@ -694,8 +825,38 @@ export default {
         `C ${f(20)} ${f(36)} ${f(15.5)} ${f(38.4)} ${f(11.6)} ${f(39.6)}`
       )
     }
+    */
   },
   methods: {
+    // ciclo dos cards sem/com LinhaTex: 10s de animação interna e depois 0,9s de troca
+    startCompareCycle() {
+      this.stopCompareCycle()
+      this.compareFront = "before"
+      this.comparePhase = 0
+      this.compareTimer = setTimeout(() => this.swapCompareCard(), 10000)
+    },
+    swapCompareCard() {
+      // fase 1: card da frente sobe, card de trás desce
+      this.comparePhase = 1
+      this.compareTimer = setTimeout(() => {
+        // fase 2: eles trocam de lugar
+        this.compareFront = this.compareFront === "before" ? "after" : "before"
+        this.comparePhase = 2
+        this.compareTimer = setTimeout(() => {
+          // fase 3: voltam para o centro
+          this.comparePhase = 3
+          this.compareTimer = setTimeout(() => {
+            // troca concluída: começa a animação interna do card da frente
+            this.comparePhase = 0
+            this.compareTimer = setTimeout(() => this.swapCompareCard(), 10000)
+          }, 450)
+        }, 450)
+      }, 450)
+    },
+    stopCompareCycle() {
+      if (this.compareTimer) clearTimeout(this.compareTimer)
+      this.compareTimer = null
+    },
     // blocos aparecem conforme entram na tela
     setupReveal() {
       const root = this.$el
@@ -714,6 +875,9 @@ export default {
             if (!entry.isIntersecting) return
             entry.target.classList.add("reveal-in")
             io.unobserve(entry.target)
+            if (entry.target.classList && entry.target.classList.contains("compare")) {
+              this.startCompareCycle()
+            }
           })
         },
         { threshold: 0, rootMargin: "0px 0px -10% 0px" }
@@ -722,6 +886,7 @@ export default {
       items.forEach((el) => io.observe(el))
       this.revealObserver = io
     },
+    /* Código da agulha, fio e carretéis comentado por enquanto
     measureThread() {
       const root = this.$el
       if (!root || !root.querySelector) return
@@ -742,8 +907,11 @@ export default {
       this.threadTop = top
       this.threadHeight = height
     },
-    enviarLead() {
+    */
+    async enviarLead() {
+      if (this.leadEnviando) return;
       this.leadErro = "";
+      this.leadEnviado = false;
       const nome = this.lead.nome.trim();
       const email = this.lead.email.trim();
       const whatsapp = this.lead.whatsapp.trim();
@@ -759,6 +927,25 @@ export default {
         this.leadErro = "Informe um WhatsApp com DDD.";
         return;
       }
+
+      this.leadEnviando = true;
+      try {
+        await api.post("/site/leads", {
+          nome,
+          email,
+          whatsapp,
+          equipe: this.lead.equipe
+        });
+      } catch (error) {
+        this.leadErro =
+          error?.response?.data?.erro ||
+          error?.response?.data?.message ||
+          "Não foi possível salvar seus dados. Tente novamente.";
+        this.leadEnviando = false;
+        return;
+      }
+      this.leadEnviando = false;
+
       const texto =
         "Olá! Quero começar o teste grátis de 30 dias do LinhaTex.\n" +
         `Nome: ${nome}\n` +
@@ -772,6 +959,9 @@ export default {
     whatsappUrl(texto) {
       return `https://wa.me/5584994280599?text=${encodeURIComponent(texto)}`;
     },
+    toggleFaq(i) {
+      this.faqAberta = this.faqAberta === i ? null : i
+    },
     celula(valor) {
       if (valor === true) return "✓"
       if (valor === false || valor === "" || valor == null) return "—"
@@ -784,14 +974,18 @@ export default {
 <style scoped>
 .landing-root {
   position: relative;
+  max-width: 100%;
+  overflow-x: hidden;
   background: #0e3b2a;
   --verde-escuro: #0d3927;
   --verde-claro: #145a32;
+  --lilas: #e5defc;
+  --creme: #f3efe6;
+  --lima: #dcf58c;
 }
-/* Camada decorativa */
+/* Camada decorativa: agulha, fio e carretéis (comentado por enquanto)
 .thread-layer {
   position: absolute;
-  /* centralizado na margem verde entre a borda da página e os blocos */
   left: max(0px, calc(25% - 356px));
   width: 80px;
   z-index: 1;
@@ -825,19 +1019,21 @@ export default {
     display: none;
   }
 }
+*/
 
 .ai-section,
 .lead-section {
   width: calc(100% - 48px);
   max-width: 1240px;
   padding: 56px 40px;
-  background: #f2f5f3;
+  background: var(--creme);
   border-radius: 24px;
   box-shadow: 0 18px 40px rgba(13, 57, 39, 0.14);
 }
 
 .ai-section {
   margin: 32px auto 56px;
+  background: var(--lilas);
 }
 
 .ai-container {
@@ -861,7 +1057,7 @@ export default {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #145a32;
-  background: #dcebe1;
+  background: var(--lima);
   border-radius: 999px;
   padding: 6px 14px;
   margin-bottom: 14px;
@@ -922,7 +1118,7 @@ export default {
   font-size: 0.88rem;
   line-height: 1.55;
   color: #33423a;
-  background: #e3ede7;
+  background: var(--creme);
   border-left: 4px solid #145a32;
   border-radius: 0 10px 10px 0;
   padding: 12px 14px;
@@ -981,7 +1177,7 @@ export default {
 }
 
 .ai-demo-metrics div {
-  background: #f4f7f5;
+  background: var(--creme);
   border-radius: 9px;
   padding: 10px 8px;
   text-align: center;
@@ -1005,7 +1201,7 @@ export default {
 }
 
 .ai-demo-rec {
-  background: #f8fbf9;
+  background: var(--creme);
   border: 1px solid #dbe7df;
   border-radius: 12px;
   padding: 14px;
@@ -1080,7 +1276,7 @@ export default {
   margin: 10px 0 0;
 }
 .login-btn {
-  background: #fff;
+  background: var(--lima);
   color: var(--verde-escuro);
   border: none;
   border-radius: 999px;
@@ -1110,17 +1306,19 @@ export default {
 .site-header {
   position: relative;
   background: #0e3b2a;
-  padding: 16px 24px 0;
+  padding: 16px 0 0;
 }
 
 .header-inner {
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
+  padding: 0 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  box-sizing: border-box;
 }
 
 .header-nav {
@@ -1199,6 +1397,7 @@ export default {
   .header-inner {
     flex-wrap: nowrap;
     gap: 8px;
+    padding: 0 16px;
   }
 
   .header-nav {
@@ -1224,17 +1423,17 @@ export default {
 
 .landing-inner {
   position: relative;
-  width: calc(100% - 48px);
-  max-width: 1240px;
-  min-height: calc(100vh - 140px);
+  width: 100%;
+  max-width: 1400px;
+  min-height: clamp(640px, calc(100vh - 170px), 880px);
   box-sizing: border-box;
-  margin: 12px auto 0;
+  margin: 56px auto 0;
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 40px;
-  padding: 20px 36px;
+  justify-content: flex-start;
+  gap: 32px;
+  padding: 20px 56px;
   flex-wrap: wrap;
   border-radius: 24px;
   z-index: 2;
@@ -1243,9 +1442,12 @@ export default {
 /* Texto */
 .content {
   position: relative;
-  top: -36px;
-  max-width: 540px;
-  flex-shrink: 0;
+  top: -64px;
+  max-width: 620px;
+  flex: 0 1 620px;
+  /* Alinha o texto com a parte visível da logo (a imagem tem margem interna à esquerda) */
+  padding-left: 20px;
+  box-sizing: border-box;
   text-align: left;
 }
 
@@ -1264,19 +1466,22 @@ export default {
   margin-bottom: 15px;
 }
 
-/* Notebook */
-.laptop-wrap {
-  position: relative;
-  width: 560px;
-  max-width: 100%;
-  flex: 0 1 560px;
+/* Notebook com a tela de dashboard no hero */
+.hero-figure {
+  position: absolute;
+  top: calc(50% - 64px);
+  right: 48px;
+  width: min(560px, 44%);
+  transform: translateY(-50%);
+  z-index: 0;
+  pointer-events: none;
 }
 
-.laptop-mockup {
+.hero-laptop {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 22px 32px rgba(0, 0, 0, 0.28));
 }
 
 /* Animações */
@@ -1314,15 +1519,18 @@ export default {
 
 /* Funcionalidades */
 .features {
+  position: relative;
   width: calc(100% - 48px);
   max-width: 1240px;
-  margin: 32px auto 0;
-  padding: 48px 0 0;
+  margin: 0 auto;
+  padding: 24px 0 0;
   color: #fff;
   text-align: left;
 }
 
 .features-head {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: 110px 1fr;
   gap: 24px;
@@ -1343,15 +1551,15 @@ export default {
   height: 8px;
   margin-right: 8px;
   border-radius: 50%;
-  background: #145a32;
+  background: var(--lima);
   vertical-align: middle;
 }
 
 .features-head h2 {
-  max-width: 820px;
+  max-width: 900px;
   margin: 0;
   font-size: clamp(1.6rem, 2.6vw, 2.35rem);
-  line-height: 1.2;
+  line-height: 1.4;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -1360,12 +1568,14 @@ export default {
   display: inline-block;
   padding: 0 0.25em;
   border-radius: 8px;
-  background: #d9f58a;
+  background: #dcf58c;
   color: #0d3927;
   line-height: 1.2;
 }
 
 .bento-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-areas:
@@ -1480,6 +1690,10 @@ export default {
   gap: 6px;
 }
 
+.bento-chips {
+  align-items: center;
+}
+
 .bento-chips span,
 .bento-tags span {
   display: inline-flex;
@@ -1499,12 +1713,22 @@ export default {
 }
 
 .bento-chips .bento-chip-icon {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  flex: 0 0 26px;
   width: 26px;
   height: 26px;
   padding: 0;
+  line-height: 1;
   background: #e4f5ea;
   color: #145a32;
+}
+
+.bento-chips .bento-chip-icon i {
+  display: block;
+  font-size: 0.9rem;
+  line-height: 1;
 }
 
 .bento-tags {
@@ -1522,7 +1746,7 @@ export default {
 }
 
 .bento-tags i {
-  color: #d9f58a;
+  color: #dcf58c;
 }
 
 @media (max-width: 900px) {
@@ -1592,7 +1816,7 @@ export default {
   max-width: 1240px;
   margin: 32px auto 0;
   padding: 56px 40px;
-  background: #fff;
+  background: var(--creme);
   border-radius: 24px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
   text-align: center;
@@ -1676,7 +1900,7 @@ export default {
 }
 
 .plans-table tbody tr:nth-child(even) {
-  background: #f6f7f6;
+  background: var(--lilas);
 }
 
 .plans-table tbody tr + tr th,
@@ -1795,51 +2019,94 @@ export default {
 
 .faq-item {
   overflow: hidden;
-  background: #fff;
+  background: var(--creme);
   color: #0d3927;
   border-radius: 14px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+  transition: box-shadow 0.35s ease;
 }
 
-.faq-item summary {
+.faq-item.open {
+  background: var(--lilas);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2);
+}
+
+.faq-question {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  list-style: none;
-  cursor: pointer;
+  width: 100%;
   padding: 18px 22px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 1rem;
   font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.3s ease;
 }
 
-.faq-item summary::-webkit-details-marker {
-  display: none;
+.faq-question:focus-visible {
+  outline: 2px solid #145a32;
+  outline-offset: -2px;
 }
 
-.faq-item summary::after {
-  content: '+';
+.faq-question i {
   flex-shrink: 0;
-  font-size: 1.4rem;
-  font-weight: 500;
+  font-size: 1.1rem;
   line-height: 1;
   color: #145a32;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.faq-item[open] summary {
+.faq-item.open .faq-question {
   color: #145a32;
 }
 
-.faq-item[open] summary::after {
-  content: '−';
+.faq-item.open .faq-question i {
+  transform: rotate(45deg);
 }
 
-.faq-item p {
+.faq-answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.faq-item.open .faq-answer {
+  grid-template-rows: 1fr;
+}
+
+.faq-answer-inner {
+  overflow: hidden;
+}
+
+.faq-answer p {
   margin: 0;
-  padding: 0 22px 20px;
+  padding: 0 22px;
   font-size: 0.93rem;
   line-height: 1.6;
   color: #3f4d45;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.3s ease, transform 0.4s ease, padding 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.faq-item.open .faq-answer p {
+  padding-bottom: 20px;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-answer,
+  .faq-question i,
+  .faq-answer p {
+    transition: none;
+  }
 }
 
 /* CTA e captura de leads */
@@ -1963,8 +2230,8 @@ export default {
   margin: 0 0 10px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #e4f5ea;
-  color: #1b7a43;
+  background: var(--lima);
+  color: #145a32;
   font-size: 0.84rem;
   line-height: 1.45;
 }
@@ -1987,6 +2254,12 @@ export default {
 .lead-submit:hover {
   background: #0d3927;
   transform: translateY(-2px);
+}
+
+.lead-submit:disabled {
+  opacity: 0.7;
+  cursor: wait;
+  transform: none;
 }
 
 .lead-whats {
@@ -2074,6 +2347,616 @@ export default {
   }
 }
 
+/* Comparativo: sem LinhaTex x com LinhaTex */
+.compare {
+  width: calc(100% - 48px);
+  max-width: 1240px;
+  margin: 40px auto 0;
+  padding: 44px 40px 48px;
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: transparent;
+  color: #fff;
+  box-shadow: none;
+}
+
+/* Cards no mesmo lugar (sobrepostos), trocando de camada pelo z-index */
+.compare-grid {
+  position: relative;
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr;
+  perspective: 1400px;
+}
+
+.compare-side {
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  border-radius: 20px;
+  box-sizing: border-box;
+  opacity: 0;
+  z-index: 1;
+  transform: translateY(0) scale(0.96);
+  transform-origin: 50% 55%;
+  backface-visibility: hidden;
+  transition: transform 0.45s cubic-bezier(0.45, 0.05, 0.55, 0.95), opacity 0.45s ease-in-out, z-index 0.45s linear;
+  will-change: transform, opacity;
+}
+
+.compare-before {
+  z-index: 6;
+  background: var(--creme);
+  border: 1px dashed #c9bfae;
+  box-shadow: 0 18px 36px rgba(13, 57, 39, 0.16);
+}
+
+.compare-after {
+  z-index: 1;
+  background: #196443;
+  color: #f7faf4;
+  box-shadow: 0 18px 36px rgba(13, 57, 39, 0.28);
+}
+
+.compare-divider {
+  display: none;
+}
+
+.compare-tag {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.compare-before .compare-tag {
+  background: #fff;
+  color: #66736a;
+  border: 1px solid #cfd8d1;
+}
+
+.compare-after .compare-tag {
+  background: #dcf58c;
+  color: #0d3927;
+}
+
+.compare-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #4a554d;
+}
+
+.compare-after .compare-text {
+  color: #cfe2d5;
+}
+
+/* Troca em 3 fases: frente sobe, de trás desce; trocam de lugar; voltam ao centro */
+.compare-grid.front-before .compare-before,
+.compare-grid.front-after .compare-after {
+  z-index: 7;
+  opacity: 1;
+  transform: translateY(0) scale(1) rotate(0deg);
+}
+
+.compare-grid.front-before .compare-after,
+.compare-grid.front-after .compare-before {
+  z-index: 1;
+  opacity: 0;
+  transform: translateY(0) scale(0.96);
+}
+
+/* fases 1 e 2: a frente levanta e a de trás abaixa; na fase 2 as classes já trocaram,
+   então o mesmo par de regras faz os dois inverterem de posição */
+.compare-grid.front-before:is(.phase-1, .phase-2) .compare-before,
+.compare-grid.front-after:is(.phase-1, .phase-2) .compare-after {
+  z-index: 7;
+  opacity: 1;
+  transform: translateY(-58px) scale(1.02) rotate(-0.8deg);
+}
+
+.compare-grid.front-before:is(.phase-1, .phase-2) .compare-after,
+.compare-grid.front-after:is(.phase-1, .phase-2) .compare-before {
+  z-index: 1;
+  opacity: 1;
+  transform: translateY(54px) scale(0.96) rotate(1.5deg);
+}
+
+.compare-grid.front-after:is(.phase-1, .phase-2) .compare-after {
+  transform: translateY(-58px) scale(1.02) rotate(0.8deg);
+}
+
+.compare-grid.front-after:is(.phase-1, .phase-2) .compare-before {
+  transform: translateY(54px) scale(0.96) rotate(-1.5deg);
+}
+
+/* Animações internas rodam só no card da frente, depois da troca terminar */
+.compare-grid.front-before:not(.is-swapping) .compare-before .paper {
+  animation-name: paperScatter;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .mini-dash {
+  animation-name: tileRise;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .bars span {
+  animation-name: barGrow;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .line-path {
+  animation-name: lineDraw;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .donut-fg {
+  animation-name: donutFill;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .sheet-row i {
+  animation-name: sheetFill;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  transform-origin: left center;
+}
+
+/* Movimento lento dos gráficos enquanto o card está na frente */
+.compare-grid.front-after:not(.is-swapping) .compare-after .bars span:nth-child(odd) {
+  --k: 0.07;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .bars span:nth-child(even) {
+  --k: 0.05;
+  animation-name: barGrow2;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .mini-line svg {
+  animation-name: lineSway;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  transform-origin: 50% 100%;
+}
+
+.compare-grid.front-after:not(.is-swapping) .compare-after .donut {
+  animation-name: donutSpin;
+  animation-duration: 10s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Animações internas só começam quando a seção aparece, junto com o primeiro card */
+.reveal-root .compare:not(.reveal-in) .paper,
+.reveal-root .compare:not(.reveal-in) .mini-dash,
+.reveal-root .compare:not(.reveal-in) .bars span,
+.reveal-root .compare:not(.reveal-in) .line-path,
+.reveal-root .compare:not(.reveal-in) .donut-fg,
+.reveal-root .compare:not(.reveal-in) .sheet-row i {
+  animation-play-state: paused;
+}
+
+/* Páginas quadriculadas: começam juntas, se espalham e voltam a se juntar */
+.paper-stack {
+  position: relative;
+  flex: 1;
+  min-height: 250px;
+}
+
+.paper {
+  position: absolute;
+  inset: 10px 7%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 20px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid #d8d5c4;
+  background-color: var(--creme);
+  background-image:
+    linear-gradient(rgba(20, 90, 50, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 90, 50, 0.13) 1px, transparent 1px);
+  background-size: 18px 18px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+  transform: translate(var(--tx), var(--ty)) rotate(var(--tr)) scale(1);
+  transform-origin: center;
+  backface-visibility: hidden;
+}
+
+.paper-a {
+  --tx: 4px;
+  --ty: 6px;
+  --tr: -5deg;
+  --sx: -72px;
+  --sy: -24px;
+  --sr: -15deg;
+  z-index: 1;
+}
+
+.paper-b {
+  --tx: -4px;
+  --ty: -2px;
+  --tr: 3deg;
+  --sx: 70px;
+  --sy: -30px;
+  --sr: 13deg;
+  z-index: 2;
+}
+
+.paper-c {
+  --tx: 0px;
+  --ty: 2px;
+  --tr: -1deg;
+  --sx: 6px;
+  --sy: 18px;
+  --sr: -4deg;
+  z-index: 3;
+}
+
+.paper-line {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #8b948b 0 14px, transparent 14px 20px);
+  opacity: 0.65;
+}
+
+@keyframes paperScatter {
+  0% {
+    transform: translate(var(--tx), var(--ty)) rotate(var(--tr)) scale(1);
+  }
+
+  34%,
+  58% {
+    transform: translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(0.82);
+  }
+
+  100% {
+    transform: translate(var(--tx), var(--ty)) rotate(var(--tr)) scale(1);
+  }
+}
+
+/* Mini gráficos do dashboard */
+.dash-stack {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 12px;
+  perspective: 900px;
+}
+
+.mini-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
+  transform-origin: center;
+}
+
+
+
+.mini-kpi {
+  position: relative;
+}
+
+
+.mini-dash-title {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9fc4aa;
+}
+
+@keyframes tileRise {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotateX(0deg) scale(1);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-5px) rotateX(5deg) scale(1.01);
+  }
+
+  65% {
+    opacity: 1;
+    transform: translateY(3px) rotateX(-3deg) scale(0.995);
+  }
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 64px;
+}
+
+.bars span {
+  flex: 1;
+  height: var(--h);
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #dcf58c, #5fbf7e);
+  transform-origin: bottom;
+}
+
+
+
+
+
+
+@keyframes barGrow {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  30% {
+    transform: scaleY(calc(1 - var(--k, 0.06)));
+  }
+
+  46% {
+    transform: scaleY(calc(1 + var(--k, 0.06)));
+  }
+
+  62% {
+    transform: scaleY(calc(1 - var(--k, 0.06)));
+  }
+
+  78% {
+    transform: scaleY(calc(1 + var(--k, 0.06)));
+  }
+}
+
+@keyframes barGrow2 {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  34% {
+    transform: scaleY(calc(1 + var(--k, 0.06)));
+  }
+
+  50% {
+    transform: scaleY(calc(1 - var(--k, 0.06)));
+  }
+
+  66% {
+    transform: scaleY(calc(1 + var(--k, 0.06)));
+  }
+
+  82% {
+    transform: scaleY(calc(1 - var(--k, 0.06)));
+  }
+}
+
+
+
+.mini-line svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+
+.line-path {
+  fill: none;
+  stroke: #dcf58c;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 260;
+}
+
+@keyframes lineDraw {
+  0%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.mini-kpi strong {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #dcf58c;
+}
+
+.donut {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 46px;
+  height: 46px;
+  transform: rotate(-90deg);
+}
+
+.donut-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.15);
+  stroke-width: 4;
+}
+
+.donut-fg {
+  fill: none;
+  stroke: #dcf58c;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 100.5;
+  stroke-dashoffset: 35.4;
+}
+
+@keyframes donutFill {
+  0%,
+  100% {
+    stroke-dashoffset: 35.4;
+  }
+}
+
+.sheet-row {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.sheet-row i {
+  display: block;
+  height: 100%;
+  width: var(--w);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5fbf7e, #dcf58c);
+  transform-origin: left center;
+}
+
+@keyframes sheetFill {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+
+  38% {
+    transform: scaleX(0.93);
+  }
+
+  58% {
+    transform: scaleX(1.02);
+  }
+
+  78% {
+    transform: scaleX(0.95);
+  }
+}
+
+@keyframes lineSway {
+  0%,
+  12% {
+    transform: translateY(0) scaleY(1);
+  }
+
+  30% {
+    transform: translateY(-2px) scaleY(1.05);
+  }
+
+  52% {
+    transform: translateY(1px) scaleY(0.97);
+  }
+
+  74% {
+    transform: translateY(-1px) scaleY(1.03);
+  }
+
+  90%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+@keyframes donutSpin {
+  0% {
+    transform: rotate(-90deg);
+  }
+
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
+
+
+.compare-foot {
+  margin: 34px 0 0;
+  text-align: center;
+  font-size: clamp(1.5rem, 3vw, 2.3rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.compare-foot .hl {
+  color: #0d3927;
+}
+
+@media (max-width: 900px) {
+  .compare {
+    margin-top: 32px;
+    padding: 28px 20px 34px;
+    border-radius: 18px;
+  }
+
+  .compare-side {
+    padding: 20px;
+  }
+
+  .paper-stack {
+    min-height: 220px;
+  }
+
+  .compare-foot {
+    margin-top: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper,
+  .mini-dash,
+  .bars span,
+  .line-path,
+  .donut-fg,
+  .sheet-row i,
+  .compare-side {
+    animation: none !important;
+  }
+
+  .reveal-root .compare .compare-side {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .line-path {
+    stroke-dashoffset: 0;
+  }
+
+  .sheet-row i {
+    width: var(--w);
+  }
+}
+
 /* Blocos que aparecem conforme a rolagem */
 .reveal-root [data-reveal] {
   opacity: 0;
@@ -2100,23 +2983,24 @@ export default {
 
 @media (max-width: 768px) {
   .landing-inner {
-    width: calc(100% - 32px);
-    min-height: calc(100vh - 120px);
+    width: 100%;
+    min-height: 0;
     flex-direction: column;
     margin-top: 20px;
-    padding: 28px 18px;
+    padding: 28px 32px;
     border-radius: 18px;
     text-align: center;
     gap: 20px;
   }
 
   .features {
-    margin-top: 24px;
-    padding: 36px 0 0;
+    margin-top: 0;
+    padding: 20px 0 0;
   }
 
   .content {
     top: -12px;
+    padding-left: 14px;
     text-align: left;
   }
 
@@ -2127,12 +3011,21 @@ export default {
   .lead {
     font-size: 1.15rem;
   }
+}
 
-  .laptop-wrap {
+@media (max-width: 1023px) {
+  .hero-figure {
+    position: relative;
+    top: auto;
+    right: auto;
     width: 100%;
-    max-width: 360px;
-    flex: 0 1 auto;
-    margin: 0 auto;
+    max-width: 380px;
+    margin: 0 0 24px auto;
+    transform: none;
+  }
+
+  .features-head h2 {
+    max-width: 820px;
   }
 }
 </style>

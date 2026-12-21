@@ -6,7 +6,7 @@
         <h3>Links Rápidos</h3>
         <ul>
           <li><a href="#inicio">Início</a></li>
-          <li><a href="#funcionalidades">Funcionalidades</a></li>
+          <li><a href="#funcionalidades">Recursos</a></li>
           <li><a href="#planos">Planos</a></li>
           <li><a href="#inteligencia">Inteligência Artificial</a></li>
           <li><a href="#faq">Perguntas frequentes</a></li>
@@ -27,6 +27,15 @@
         <h3>Siga-nos</h3>
         <div class="icons">
           <a href="https://www.instagram.com/linha.tex?igsh=MWdmM2VhdGZscTJicg%3D%3D&utm_source=qr" aria-label="Instagram"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg></a>
+        </div>
+      </div>
+
+      <!-- Parceiros -->
+      <div class="footer-partners">
+        <h3>Parceiros</h3>
+        <div class="partner-logos">
+          <img src="/img/logo-centelha.png" alt="Centelha" class="partner-logo partner-logo-centelha" />
+          <img src="/img/logo-inovativa.png" alt="Inovativa" class="partner-logo partner-logo-inovativa" />
         </div>
       </div>
     </div>
@@ -63,7 +72,7 @@ export default {
 
 .footer-container {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 30px;
   max-width: 1200px;
   margin: 0 auto;
@@ -85,7 +94,8 @@ export default {
 /* Links */
 .footer-links h3,
 .footer-contact h3,
-.footer-social h3 {
+.footer-social h3,
+.footer-partners h3 {
   font-size: 1.2rem;
   margin-bottom: 12px;
   display: flex;
@@ -147,6 +157,26 @@ export default {
 .footer-social .icons a:hover {
   transform: scale(1.1);
   background: #0f4d2a;
+}
+
+/* Parceiros */
+.footer-partners .partner-logos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.footer-partners .partner-logo {
+  display: block;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 0 0.7px rgba(255, 255, 255, 0.9));
+}
+.footer-partners .partner-logo-inovativa {
+  height: 28px;
+}
+.footer-partners .partner-logo-centelha {
+  height: 80px;
 }
 
 /* Sobre */

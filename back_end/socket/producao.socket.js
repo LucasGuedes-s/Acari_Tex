@@ -1,8 +1,6 @@
 const producaoService = require('../Services/producao.socket.services')
 const meta = require('../Services/metaDia.service')
-const { PrismaClient } = require('@prisma/client');
-
-prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 module.exports = (io, socket) => {
 

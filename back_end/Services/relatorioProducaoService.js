@@ -8,7 +8,6 @@
  *   - utils/etapaFinal.js       → regra única de "etapa final"
  */
 
-const { PrismaClient } = require('@prisma/client')
 const PDFDocument = require('pdfkit')
 
 const {
@@ -31,7 +30,7 @@ const {
   analisarLancamentos,
 } = require('../utils/producaoCalculos')
 
-const prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES VISUAIS E DE DOMÍNIO
@@ -202,12 +201,19 @@ function montarNomeArquivo(tipo, params) {
 async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}) {
   const { gte, lt } = rangeConsultaAmpliada(periodo.dataInicio, periodo.dataFim)
 
+  // Consultas base em paralelo (cada ida ao Aiven custa ~330 ms).
+  // As relações de Producao e metaDia são montadas em memória a partir das
+  // tabelas simples, evitando as consultas em série que o include gera.
   const [
     estabelecimento,
-    producoes,
+    producoesBase,
     todosTempoRef,
-    metas,
+    metasBase,
+    metasPecas,
     listaFuncionariosAtivos,
+    usuariosBase,
+    etapasBase,
+    opsBase,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
       where: { cnpj },
@@ -226,23 +232,6 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
       where: {
         id_Estabelecimento: cnpj,
         data_inicio: { gte, lt },
-      },
-      include: {
-        producao_funcionario: { select: { email: true, nome: true, foto: true } },
-        producao_etapa: {
-          select: {
-            id_da_funcao: true,
-            descricao: true,
-            tempo_padrao: true,
-          },
-        },
-        producao_peca: {
-          select: {
-            id_da_op: true,
-            descricao: true,
-            tempo_padrao: true,
-          },
-        },
       },
       orderBy: [
         { data_inicio: 'asc' },
@@ -271,15 +260,45 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
         estabelecimentoCnpj: cnpj,
         data: { gte, lt },
       },
-      include: {
-        pecas: { select: { id_da_op: true, meta: true } },
+    }),
+
+    prisma.metaDiaPeca.findMany({
+      where: {
+        metaDia: {
+          estabelecimentoCnpj: cnpj,
+          data: { gte, lt },
+        },
       },
+      select: { metaDiaId: true, id_da_op: true, meta: true },
     }),
 
     prisma.usuarios.findMany({
       where: { estabelecimentoCnpj: cnpj, status: 'ativo' },
       select: { email: true, nome: true, funcoes: true, permissoes: true },
       orderBy: { nome: 'asc' },
+    }),
+
+    prisma.usuarios.findMany({
+      where: { estabelecimentoCnpj: cnpj },
+      select: { email: true, nome: true, foto: true },
+    }),
+
+    prisma.etapa.findMany({
+      select: { id_da_funcao: true, descricao: true, tempo_padrao: true },
+    }),
+
+    prisma.pecasOP.findMany({
+      where: { id_Estabelecimento: cnpj },
+      select: {
+        id_da_op: true,
+        descricao: true,
+        quantidade_pecas: true,
+        tempo_padrao: true,
+        pedido_por: true,
+        status: true,
+        data_do_pedido: true,
+        data_de_entrega: true,
+      },
     }),
   ])
 
@@ -288,6 +307,37 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
     err.statusCode = 404
     throw err
   }
+
+  const usuariosPorEmail = new Map(usuariosBase.map(u => [u.email, u]))
+  const etapasPorId = new Map(etapasBase.map(e => [e.id_da_funcao, e]))
+  const opsPorId = new Map(opsBase.map(o => [o.id_da_op, o]))
+
+  // Mesmo formato das relações que o include devolvia.
+  const producoes = producoesBase.map(prod => {
+    const usuario = usuariosPorEmail.get(prod.id_funcionario)
+    const etapa = etapasPorId.get(prod.id_da_funcao)
+    const op = opsPorId.get(prod.id_da_op)
+    return {
+      ...prod,
+      producao_funcionario: prod.producao_funcionario || (usuario
+        ? { email: usuario.email, nome: usuario.nome, foto: usuario.foto ?? null }
+        : null),
+      producao_etapa: prod.producao_etapa || (etapa
+        ? { id_da_funcao: etapa.id_da_funcao, descricao: etapa.descricao, tempo_padrao: etapa.tempo_padrao }
+        : null),
+      producao_peca: prod.producao_peca || (op
+        ? { id_da_op: op.id_da_op, descricao: op.descricao, tempo_padrao: op.tempo_padrao }
+        : null),
+    }
+  })
+
+  const pecasPorMeta = new Map()
+  for (const peca of metasPecas) {
+    let lista = pecasPorMeta.get(peca.metaDiaId)
+    if (!lista) { lista = []; pecasPorMeta.set(peca.metaDiaId, lista) }
+    lista.push({ id_da_op: peca.id_da_op, meta: peca.meta })
+  }
+  const metas = metasBase.map(m => ({ ...m, pecas: pecasPorMeta.get(m.id) || [] }))
 
   const producoesNoPeriodo = producoes.filter(p =>
     noPeriodo(diaDaProducao(p.data_inicio), periodo.dataInicio, periodo.dataFim)
@@ -314,37 +364,41 @@ async function calcularRelatorio(cnpj, periodo, { incluirDetalhes = false } = {}
   let etapasFinaisPorOp = new Map()
 
   if (opIds.length) {
-    const [ops, opsComEtapas] = await Promise.all([
-      prisma.pecasOP.findMany({
-        where: { id_Estabelecimento: cnpj, id_da_op: { in: opIds } },
-        select: {
-          id_da_op: true,
-          descricao: true,
-          quantidade_pecas: true,
-          tempo_padrao: true,
-          pedido_por: true,
-          status: true,
-          data_do_pedido: true,
-          data_de_entrega: true,
-        },
-      }),
-      prisma.pecasOP.findMany({
-        where: { id_Estabelecimento: cnpj, id_da_op: { in: opIds } },
-        select: {
-          id_da_op: true,
-          etapas: {
-            select: {
-              id_da_funcao: true,
-              quantidade_meta: true,
-              status: true,
-              etapa: { select: { descricao: true } },
-            },
-          },
-        },
-      }),
-    ])
+    const linhasEtapas = await prisma.pecasEtapas.findMany({
+      where: { id_da_op: { in: opIds } },
+      select: {
+        id_da_op: true,
+        id_da_funcao: true,
+        quantidade_meta: true,
+        status: true,
+      },
+      orderBy: { id: 'asc' },
+    })
 
-    opsMap = new Map(ops.map(o => [o.id_da_op, o]))
+    const etapasPorOp = new Map()
+    for (const linha of linhasEtapas) {
+      const etapa = etapasPorId.get(linha.id_da_funcao)
+      const item = {
+        id_da_funcao: linha.id_da_funcao,
+        quantidade_meta: linha.quantidade_meta,
+        status: linha.status,
+        etapa: etapa ? { descricao: etapa.descricao } : null,
+      }
+      let lista = etapasPorOp.get(linha.id_da_op)
+      if (!lista) { lista = []; etapasPorOp.set(linha.id_da_op, lista) }
+      lista.push(item)
+    }
+
+    const opsComEtapas = opIds.map(id => ({
+      id_da_op: id,
+      etapas: etapasPorOp.get(id) || [],
+    }))
+
+    opsMap = new Map(
+      opIds
+        .filter(id => opsPorId.has(id))
+        .map(id => [id, opsPorId.get(id)])
+    )
     etapasFinaisPorOp = montarEtapasFinaisPorOp({
       opsComEtapas,
       pecaFinalConfigurada: estabelecimento.peca_final,
