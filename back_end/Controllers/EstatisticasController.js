@@ -1,9 +1,6 @@
 const estatisticas = require('../Services/Estatisticas.services');
-// Cliente compartilhado: antes este arquivo usava sem saber a variável GLOBAL
-// `prisma` criada sem `const` em Relatorios.services.js — qualquer mudança ali
-// quebraria os alertas de produtividade em silêncio (ReferenceError engolido
-// pelo .catch de PecasOpController).
-const prisma = require('../config/prisma');
+// Notificações em memória: são exibidas, mas não são gravadas no banco.
+const notificacoesStore = require('../Services/notificacoesStore');
 async function estatisticasEquipe(req, usuario, res) {
   try {
     const resultado = await estatisticas.analisarProducaoFuncionarioDia(req, usuario);
@@ -13,8 +10,6 @@ async function estatisticasEquipe(req, usuario, res) {
       return res?.status(200).json({ mensagem: "Sem dados de desempenho para hoje." });
     }
     for (const etapa of resultado.desempenho) {
-      const promises = [];
-  
       if (etapa.abaixoDaMeta) {
         const titulo = `Atenção: ${resultado.funcionario} abaixo da média`;
         const mensagem = `🚨 Verifique o que está acontecendo! O funcionário(a) ${resultado.funcionario} está abaixo da média na etapa "${etapa.etapa}" com ${etapa.producao} peças/h, às ${etapa.hora} (Eficiência: ${etapa.eficiencia}/h).`;
@@ -24,41 +19,13 @@ async function estatisticasEquipe(req, usuario, res) {
           mensagem,
         });
 
-        promises.push(
-          (async () => {
-            const existente = await prisma.notificacoes.findFirst({
-              where: {
-                estabelecimentoCnpj: cnpj,
-                titulo,
-                etapa: etapa.etapa, 
-              },
-            });
-
-            if (existente) {
-              await prisma.notificacoes.update({
-                where: { id: existente.id },
-                data: {
-                  mensagem,
-                  criadaEm: new Date(),
-                },
-              });
-            } else {
-              await prisma.notificacoes.create({
-                data: {
-                  estabelecimentoCnpj: cnpj,
-                  titulo,
-                  mensagem,
-                  etapa: etapa.etapa, 
-                  lida: false,
-                  criadaEm: new Date(),
-                },
-              });
-            }
-          })()
-        );
+        notificacoesStore.atualizarOuCriar({
+          estabelecimentoCnpj: cnpj,
+          titulo,
+          mensagem,
+          etapa: etapa.etapa,
+        });
       }
-
-      await Promise.all(promises);
     }
 
     if (res) res.status(200).json({ resultado });

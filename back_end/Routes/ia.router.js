@@ -3,8 +3,7 @@ const router = express.Router();
 const { gerarAnaliseProducao } = require("../Services/index");
 const { gerarAnaliseAlocacaoEtapas } = require("../Services/index");
 const { perguntarIA } = require("../Services/index");
-const { PrismaClient } = require('@prisma/client');
-prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 const jwtMiddleware = require('../middlewares/auth')
 const { getProducaoEquipe } = require('../Services/OP.services');
 

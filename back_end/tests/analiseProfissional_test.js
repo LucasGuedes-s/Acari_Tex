@@ -83,14 +83,16 @@ verificar('outro estabelecimento não afeta (filtro vem do where)', escolherUsua
 
 // ─────────────────────────────────────────────────────────────
 // 3. agregarProducoes — SAM e eficiências
-//    OP 100: TR individual 0.5; OP 200: sem TR de OP → 0.6 (etapa);
+//    OP 100: TR individual 0.5, padrão 0.4 → menor 0.4;
+//    OP 200: sem TR de OP → TR da etapa 0.6, padrão 0.4 → menor 0.4;
 //    OP 300: sem TR nenhum → padrão da etapa 1.0
 // ─────────────────────────────────────────────────────────────
 // Padrão da etapa 10 = 0.4 (< referências 0.5/0.6) e etapa 20 = 1.0.
-// Regra desta rota: MAIOR tempo válido (padrão × referência).
+// Regra desta rota: MENOR tempo válido (padrão × referência), igual às
+// demais telas e aos relatórios.
 const producoes = [
-  producaoBase({ op: 100, etapa: 10, qtd: 100, tempo: 60, data: dia(2026, 9, 10), id: 1, padrao: 0.4 }), // max(0.4, 0.5) = 0.5 → 50
-  producaoBase({ op: 200, etapa: 10, qtd: 50, tempo: 45, data: dia(2026, 9, 11), id: 2, padrao: 0.4 }),  // max(0.4, 0.6) = 0.6 → 30
+  producaoBase({ op: 100, etapa: 10, qtd: 100, tempo: 60, data: dia(2026, 9, 10), id: 1, padrao: 0.4 }), // min(0.4, 0.5) = 0.4 → 40
+  producaoBase({ op: 200, etapa: 10, qtd: 50, tempo: 45, data: dia(2026, 9, 11), id: 2, padrao: 0.4 }),  // min(0.4, 0.6) = 0.4 → 20
   producaoBase({ op: 300, etapa: 20, qtd: 10, tempo: 30, data: dia(2026, 9, 12), id: 3, padrao: 1 }),    // sem referência → padrão 1.0 → 10
 ]
 
@@ -107,34 +109,34 @@ verificar('opsTrabalhadas', agregado.resumo.opsTrabalhadas, 3)
 verificar('etapasTrabalhadas', agregado.resumo.etapasTrabalhadas, 2)
 verificar('horasTrabalhadas (135min)', agregado.resumo.horasTrabalhadas, 2.25)
 
-// tempoReferencia total = 100×0.5 + 50×0.6 + 10×1.0 = 90 → 90/135 = 66.67 → 1 casa = 66.7
-verificar('eficiência Tempo Fábrica (66.7)', agregado.resumo.eficienciaReferencia, 66.7)
+// tempoReferencia total = 100×0.4 + 50×0.4 + 10×1.0 = 70 → 70/135 = 51.85 → 1 casa = 51.9
+verificar('eficiência Tempo Fábrica (51.9)', agregado.resumo.eficienciaReferencia, 51.9)
 // tempoFicha total = 100×0.4 + 50×0.4 + 10×1 = 70 → 70/135 = 51.85 → 1 casa = 51.9
 verificar('eficiência Ficha (51.9)', agregado.resumo.eficienciaFicha, 51.9)
 // tempo médio = 135/160 = 0.84
 verificar('tempoMedioPorPeca (0.84)', agregado.resumo.tempoMedioPorPeca, 0.84)
-// TR médio ponderado = 90/160 = 0.56
-verificar('tempoReferenciaMedio (0.56)', agregado.resumo.tempoReferenciaMedio, 0.56)
+// TR médio ponderado = 70/160 = 0.4375 → 0.44
+verificar('tempoReferenciaMedio (0.44)', agregado.resumo.tempoReferenciaMedio, 0.44)
 // padrão médio ponderado = 70/160 = 0.4375 → 0.44
 verificar('tempoPadraoMedio (0.44)', agregado.resumo.tempoPadraoMedio, 0.44)
-// Tempo necessário total = Σ(qtd × tempo considerado) = 90 (sem arredondar)
-verificar('tempoNecessario (90)', agregado.resumo.tempoNecessario, 90)
+// Tempo necessário total = Σ(qtd × tempo considerado) = 70 (sem arredondar)
+verificar('tempoNecessario (70)', agregado.resumo.tempoNecessario, 70)
 verificar('tempoTrabalhadoMin (135)', agregado.resumo.tempoTrabalhadoMin, 135)
 
 const op100 = agregado.porOp.find(r => r.idOp === 100)
 verificar('porOp OP100: descrição do opsMap', op100.descricaoOp, 'Camiseta branca')
-verificar('porOp OP100: TR individual (0.5)', op100.tempoReferenciaIndividual, 0.5)
+verificar('porOp OP100: TR individual original (0.5)', op100.tempoReferenciaOriginalIndividual, 0.5)
 verificar('porOp OP100: origem TR = peca', op100.origemTempoReferencia, 'peca')
 verificar('porOp OP100: padrão da etapa (0.4)', op100.tempoPadrao, 0.4)
-verificar('porOp OP100: tempo considerado = maior (0.5)', op100.tempoUtilizado, 0.5)
-verificar('porOp OP100: tempo necessário (50)', op100.tempoNecessario, 50)
+verificar('porOp OP100: tempo considerado = menor (0.4)', op100.tempoUtilizado, 0.4)
+verificar('porOp OP100: tempo necessário (40)', op100.tempoNecessario, 40)
 verificar('porOp OP100: realizado/peça (0.6)', op100.tempoRealizadoPorPeca, 0.6)
-verificar('porOp OP100: eficiência Tempo Fábrica (83.3)', op100.eficienciaReferencia, 83.3)
-// capacidade = floor(60 / 0.5) = 120
-verificar('porOp OP100: capacidade (120)', op100.capacidade, 120)
+verificar('porOp OP100: eficiência Tempo Fábrica (66.7)', op100.eficienciaReferencia, 66.7)
+// capacidade = floor(60 / 0.4) = 150
+verificar('porOp OP100: capacidade (150)', op100.capacidade, 150)
 
 const op200 = agregado.porOp.find(r => r.idOp === 200)
-verificar('porOp OP200: TR cai na referência da etapa (0.6)', op200.tempoReferenciaIndividual, 0.6)
+verificar('porOp OP200: TR cai na referência da etapa (0.6)', op200.tempoReferenciaOriginalIndividual, 0.6)
 verificar('porOp OP200: origem TR = ultimo_registrado', op200.origemTempoReferencia, 'ultimo_registrado')
 
 const op300 = agregado.porOp.find(r => r.idOp === 300)
@@ -147,7 +149,7 @@ verificar('porOp ordenado por produção desc', agregado.porOp.map(r => r.idOp),
 // no dia 10, sem deslocamento de fuso.
 verificar('porDia: dias presentes (dia gravado preservado)', agregado.porDia.map(d => d.data),
   ['2026-09-10', '2026-09-11', '2026-09-12'])
-verificar('porDia dia1: eficiência (83.3)', agregado.porDia[0].eficienciaReferencia, 83.3)
+verificar('porDia dia1: eficiência (66.7)', agregado.porDia[0].eficienciaReferencia, 66.7)
 
 // ─────────────────────────────────────────────────────────────
 // 3b. Dedupe + estorno integrados à agregação

@@ -1,7 +1,7 @@
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../config/prisma');
+const notificacoesStore = require('./notificacoesStore');
 const jwt = require('jsonwebtoken')
 const config = require('../config/app.config.js');
-prisma = new PrismaClient()
 const { enviarEmailAlteracaoSenha } = require('./Email.services.js')
 const bcrypt = require('bcrypt');
 const permissoes = require('../config/permissions.config.js');
@@ -135,22 +135,15 @@ async function enviarNotificacaoParaTodos({
       };
     }
 
-    // Monta os registros
-    const notificacoes = estabelecimentos.map((estabelecimento) => ({
-      estabelecimentoCnpj: estabelecimento.cnpj,
-      titulo,
-      mensagem,
-      etapa,
-    }));
-
-    // Cria todas de uma vez
-    await prisma.notificacoes.createMany({
-      data: notificacoes,
-    });
+    // Guarda em memória (não grava no banco)
+    const total = notificacoesStore.criarParaTodos(
+      estabelecimentos.map((estabelecimento) => estabelecimento.cnpj),
+      { titulo, mensagem, etapa }
+    );
 
     return {
       sucesso: true,
-      mensagem: `${notificacoes.length} notificações enviadas com sucesso.`,
+      mensagem: `${total} notificações enviadas com sucesso.`,
     };
   } catch (error) {
     console.error("Erro ao enviar notificações:", error);

@@ -27,7 +27,6 @@
  * Σ(produção ponderada) × 100 ÷ Σ(tempo trabalhado), agregada por totais.
  */
 
-const { PrismaClient } = require('@prisma/client')
 
 const {
   dateToSP,
@@ -43,7 +42,7 @@ const {
   rangeConsultaAmpliada,
 } = require('../utils/producaoCalculos')
 
-const prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES

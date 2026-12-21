@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 async function postCaixa(req) {
   const { notaFiscal, tipo, categoria, valor, data, descricao } = req.body

@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 async function getEstoque() {
     const produtos = await prisma.Estoque_Agulhas.findMany({

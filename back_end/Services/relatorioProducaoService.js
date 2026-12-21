@@ -8,7 +8,6 @@
  *   - utils/etapaFinal.js       → regra única de "etapa final"
  */
 
-const { PrismaClient } = require('@prisma/client')
 const PDFDocument = require('pdfkit')
 
 const {
@@ -31,7 +30,7 @@ const {
   analisarLancamentos,
 } = require('../utils/producaoCalculos')
 
-const prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES VISUAIS E DE DOMÍNIO

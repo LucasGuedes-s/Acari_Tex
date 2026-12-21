@@ -1,5 +1,3 @@
-// Cliente compartilhado: um único pool de conexões (ver config/prisma.js).
-// Nota: antes aqui `prisma` era atribuído sem `const` (variável global).
 const prisma = require('../config/prisma');
 
 const {

@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../config/prisma');
 const { subDays } = require("date-fns");
 
 async function analisarProducaoFuncionarioDia(req, idFuncionario) {
@@ -204,14 +203,43 @@ function calcularProdutividade(registros) {
   return { media, tempo: `${media.toFixed(2)} peças/h` };
 }
 
+const DIAS_PADRAO = 30;
+const DIAS_MAX = 365;
+const LIMITE_PADRAO = 50;
+const LIMITE_MAX = 200;
+
+function lerInteiro(valor, padrao, min, max) {
+  const n = parseInt(valor, 10);
+  if (!Number.isFinite(n)) return padrao;
+  return Math.min(Math.max(n, min), max);
+}
+
 async function projetarTodasProducoes(req) {
+    const cnpj = req.user?.cnpj;
+    if (!cnpj) {
+      throw new Error('Estabelecimento não identificado no token.');
+    }
+
+    // Janela de dias (padrão 30) e paginação das OPs.
+    // Antes: carregava o histórico completo de produção de todos os estabelecimentos.
+    const dias = lerInteiro(req.query?.dias, DIAS_PADRAO, 1, DIAS_MAX);
+    const pagina = lerInteiro(req.query?.pagina, 1, 1, 100000);
+    const limite = lerInteiro(req.query?.limite, LIMITE_PADRAO, 1, LIMITE_MAX);
+    const dataInicial = subDays(new Date(), dias);
+
     const ops = await prisma.pecasOP.findMany({
+      where: { id_Estabelecimento: cnpj },
+      orderBy: { id_da_op: 'desc' },
+      skip: (pagina - 1) * limite,
+      take: limite,
       include: {
         producao_peca: {
+          where: { data_inicio: { gte: dataInicial } },
+          orderBy: { data_inicio: 'asc' },
           include: {
             producao_funcionario: true,
             producao_etapa: true
-          }        
+          }
         }
       }
     });

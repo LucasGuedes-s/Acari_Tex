@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const { PrismaClient } = require('@prisma/client');
 const {
   agruparReferenciasPorEtapa,
   escolherReferenciaPorData,
@@ -11,7 +10,7 @@ const {
 } = require('../utils/producaoCalculos');
 const { isEtapaFinal } = require('../utils/etapaFinal');
 
-const prisma = new PrismaClient();
+const prisma = require('../config/prisma');
 
 // Autenticação exclusiva das integrações externas
 function validarChaveIntegracao(req, res, next) {

@@ -27,7 +27,6 @@
  *   - tempos ausentes não são inventados.
  */
 
-const { PrismaClient } = require('@prisma/client')
 
 const {
   calcularRelatorio,
@@ -43,7 +42,7 @@ const {
   montarEtapasFinaisPorOp,
 } = require('../utils/producaoCalculos')
 
-const prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 const DATA_REGEX = /^\d{4}-\d{2}-\d{2}$/
 

@@ -1,4 +1,3 @@
-// Cliente compartilhado: um único pool de conexões (ver config/prisma.js).
 const prisma = require('../config/prisma');
 const tz = require('date-fns-tz');
 

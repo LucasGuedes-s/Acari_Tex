@@ -1,6 +1,5 @@
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../config/prisma');
 const { get } = require('../Routes/EstoqueTecido.router');
-prisma = new PrismaClient()
 function getData() {
     const agora = new Date();
     const offsetBrasil = -3;

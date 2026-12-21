@@ -131,7 +131,6 @@
  *   - eficiência final com 1 casa decimal (os relatórios usam inteiro).
  */
 
-const { PrismaClient } = require('@prisma/client')
 
 const {
   // Datas / fuso
@@ -164,7 +163,7 @@ const {
   removerProducoesDuplicadas,
 } = require('../utils/producaoCalculos')
 
-const prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 const MS_DIA = 24 * 60 * 60 * 1000
 

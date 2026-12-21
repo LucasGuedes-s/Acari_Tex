@@ -286,7 +286,7 @@ async function main() {
 
     // Mesmos números nos dois formatos (mesma consolidação).
     verificar('9: eficiência igual', pdf.dados.eficienciaGeral, json.resumo.eficiencia)
-    verificar('9: Tempo Utilizado igual', pdf.dados.tempoReferenciaTotal, json.resumo.tempoReferencia)
+    verificar('9: Tempo Utilizado igual', pdf.dados.tempoProdutivoTotal, json.resumo.tempoReferencia)
     verificar('9: Tempo Ficha igual', pdf.dados.tempoFichaTotal, json.resumo.tempoFicha)
     verificar('9: tempo trabalhado igual', pdf.dados.tempoTrabalhadoTotal, json.resumo.tempoTrabalhado)
     verificar('9: produção registrada igual', pdf.dados.producaoRegistradaTotal, json.resumo.producaoRegistrada)

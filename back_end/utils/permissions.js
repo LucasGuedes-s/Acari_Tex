@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient()
+const prisma = require('../config/prisma')
 
 async function verificarPermissions(usuario, permission_id) {
     for(let i in permission_id){
