@@ -28,6 +28,7 @@ router.get('/inteligencia-produtiva/etapas-prioritarias', autorizado, controller
 router.get('/inteligencia-produtiva/profissionais-elegiveis', autorizado, controller.getProfissionaisElegiveis)
 router.post('/inteligencia-produtiva/simular-realocacao', autorizado, controller.postSimularRealocacao)
 router.post('/inteligencia-produtiva/confirmar-realocacao', autorizado, controller.postConfirmarRealocacao)
+router.post('/inteligencia-produtiva/reverter-realocacao', autorizado, controller.postReverterRealocacao)
 router.get('/inteligencia-produtiva/historico', autorizado, controller.getHistorico)
 
 module.exports = router
