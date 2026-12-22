@@ -6,6 +6,7 @@ require('./opStatusCron')
 const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
 const multer = require("multer");
 const { limparNotificacoesAntigas } = require('./Services/Dashboard.services');
+const cacheResposta = require('./utils/cacheResposta');
 const cron = require('node-cron');
 const { concluirOpsAutomaticamente } = require('./Services/OP.services');
 cron.schedule("0 19 * * 1-5", async () => {
@@ -15,6 +16,7 @@ cron.schedule("0 19 * * 1-5", async () => {
     try {
 
         const quantidade = await concluirOpsAutomaticamente();
+        cacheResposta.invalidarTudo();
         const notificacoes = await limparNotificacoesAntigas(); // Limpa notificações antigas
         console.log(`✅ ${quantidade} OP(s) concluída(s) automaticamente.`);
         console.log(`✅ ${notificacoes} notificação(ões) limpa(s).`);
@@ -52,6 +54,14 @@ app.use(cors({
 }));
 
 app.set('trust proxy', 1);
+
+// Qualquer escrita HTTP (POST/PUT/PATCH/DELETE) limpa o cache de respostas.
+app.use((req, res, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    cacheResposta.invalidarTudo();
+  }
+  next();
+});
 
 // Socket.IO
 const http = require('http');
@@ -171,4 +181,9 @@ app.use(
 const PORT = process.env.PORT || 3333;
 server.listen(PORT, () => {
   console.log(`Servidor iniciado em http://localhost:${PORT}`);
+
+  const prisma = require('./config/prisma');
+  prisma.aquecerPool()
+    .then((ms) => console.log(`Pool Prisma aquecido em ${ms} ms`))
+    .catch((err) => console.error('Falha ao aquecer o pool Prisma:', err.message));
 });

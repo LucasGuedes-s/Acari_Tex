@@ -33,12 +33,13 @@ const express = require('express')
 const router = express.Router()
 const relatorioController = require('../Controllers/relatorioProducaoController')
 const jwtMiddleware = require('../middlewares/auth')
+const cacheResposta = require('../utils/cacheResposta')
 
-router.get('/relatorios/producao/dados', jwtMiddleware, relatorioController.obterRelatorioDados)
+router.get('/relatorios/producao/dados', jwtMiddleware, cacheResposta.middleware, relatorioController.obterRelatorioDados)
 
 // Relatórios separados (14 partes) — grid da página de relatórios
 router.get('/relatorios/producao/partes', jwtMiddleware, relatorioController.listarPartes)
-router.get('/relatorios/producao/partes/:parte', jwtMiddleware, relatorioController.gerarParte)
+router.get('/relatorios/producao/partes/:parte', jwtMiddleware, cacheResposta.middleware, relatorioController.gerarParte)
 
 router.get('/relatorios/producao', jwtMiddleware, relatorioController.gerarRelatorio)
 
