@@ -1,6 +1,7 @@
 const producaoService = require('../Services/producao.socket.services')
 const meta = require('../Services/metaDia.service')
 const prisma = require('../config/prisma')
+const cacheResposta = require('../utils/cacheResposta')
 
 module.exports = (io, socket) => {
 
@@ -9,6 +10,7 @@ module.exports = (io, socket) => {
   async (payload, callback) => {
     try {
       const producao = await producaoService.salvarProducao(payload)
+      cacheResposta.invalidarTudo()
       io.emit(
         `nova_atualizacao_${payload.cnpj}`,
         producao
@@ -47,6 +49,7 @@ module.exports = (io, socket) => {
       try {
 
         const resultado = await meta.salvarMetaDia(payload)
+        cacheResposta.invalidarTudo()
         socket.emit(
           'meta-dia-salva',
           resultado
@@ -217,6 +220,8 @@ socket.on("transferir-producao", async (dados, callback) => {
 
       }
     })
+
+    cacheResposta.invalidarTudo()
 
     callback({
       sucesso: true,

@@ -3430,6 +3430,7 @@ if (ehRegistroTarde && ehMomentoManha) {
         const eficiencia = this.calcularEficienciaParaAlerta(real, linha)
         const { esperadoPorHora, registradoPorHora, quantidade, tempoTrabalhado } =
           this.calcularPecasPorHoraLinha(linha, real)
+        const tempoUtilizado = this.resolverTempoUtilizado(real, linha)
 
         this.monitorProdutividade.verificar({
           funcionario: real,
@@ -3439,6 +3440,7 @@ if (ehRegistroTarde && ehMomentoManha) {
           registradoPorHora,
           quantidade,
           tempoTrabalhado,
+          tempoUtilizado,
           opNome: this.nomeDaOp(linha.opId),
           empresaId: this.store.pegar_usuario?.cnpj,
           tempoPadrao: this.resolverTempoPadrao(linha),

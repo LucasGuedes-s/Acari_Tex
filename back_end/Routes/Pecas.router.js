@@ -3,6 +3,7 @@ const router = express.Router();
 const ControllerOp = require('../Controllers/PecasOpController')
 const PdfImportController = require('../Controllers/PdfImportController')
 const jwtMiddleware = require('../middlewares/auth')
+const cacheResposta = require('../utils/cacheResposta')
 //const permissao = require('../Services/permissoes.services.js')
 
 router.post('/adicionar/peca', [jwtMiddleware], ControllerOp.postOP);
@@ -10,14 +11,14 @@ router.post('/adicionar/peca', [jwtMiddleware], ControllerOp.postOP);
 // extraídos para conferência. A OP só é criada em /adicionar/peca.
 router.post('/pecas/importar/pdf', [jwtMiddleware, PdfImportController.receberPdf], PdfImportController.postImportarPdf);
 router.post('/duplicar/op/:id', [jwtMiddleware], ControllerOp.duplicarOPController);
-router.get('/pecas', [jwtMiddleware], ControllerOp.getOPs);
+router.get('/pecas', [jwtMiddleware, cacheResposta.middleware], ControllerOp.getOPs);
 router.get('/producao', [jwtMiddleware], ControllerOp.getProducao);
-router.get('/producao/equipe', [jwtMiddleware],  ControllerOp.getProducaoEquipe);
+router.get('/producao/equipe', [jwtMiddleware, cacheResposta.middleware],  ControllerOp.getProducaoEquipe);
 // Painel (TV) da fábrica: produção do dia com a consolidação oficial dos relatórios.
-router.get('/producao/painel', [jwtMiddleware],  ControllerOp.getPainelProducao);
+router.get('/producao/painel', [jwtMiddleware, cacheResposta.middleware],  ControllerOp.getPainelProducao);
 router.get('/producao/pecas', [jwtMiddleware],  ControllerOp.getProducaoPorPeca);
 router.post('/producao/lote', [jwtMiddleware],  ControllerOp.postProducaoPecaLote);
-router.get('/producao/estabelecimento', [jwtMiddleware],  ControllerOp.getProducaoEstabelecimento);
+router.get('/producao/estabelecimento', [jwtMiddleware, cacheResposta.middleware],  ControllerOp.getProducaoEstabelecimento);
 router.get('/producao/meta', [jwtMiddleware],  ControllerOp.getMetaProducao);
 
 router.post('/adicionar/etapa/grupo', [jwtMiddleware], ControllerOp.postGrupoEtapa);
