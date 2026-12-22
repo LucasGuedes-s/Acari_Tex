@@ -87,11 +87,13 @@ const MARGEM_FUSO_MS = 3 * 60 * 60 * 1000
  *
  * Usado para definir o DIA da produção, das metas e dos agrupamentos.
  */
+const formatadorDiaSP = new Intl.DateTimeFormat('sv-SE', { timeZone: FUSO_SP })
+
 function dateToSP(date) {
   if (!date) return ''
   const d = date instanceof Date ? date : new Date(date)
   if (isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: FUSO_SP }).format(d)
+  return formatadorDiaSP.format(d)
 }
 
 /**

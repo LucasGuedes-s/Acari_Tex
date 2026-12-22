@@ -1,4 +1,5 @@
 const express = require('express');
+const zlib = require('zlib');
 const app = express();
 const cors = require('cors');
 require('dotenv').config();
@@ -34,6 +35,31 @@ cron.schedule("0 19 * * 1-5", async () => {
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Compressão gzip das respostas (sem dependência externa).
+// Reduz o tamanho de /pecas e /producao/estabelecimento.
+app.use((req, res, next) => {
+  if (!String(req.headers['accept-encoding'] || '').includes('gzip')) return next();
+  const sendOriginal = res.send.bind(res);
+  res.send = function (body) {
+    if (body == null || req.method === 'HEAD' || res.getHeader('Content-Encoding')) {
+      return sendOriginal(body);
+    }
+    const ehBuffer = Buffer.isBuffer(body);
+    const ehTexto = typeof body === 'string';
+    if (!ehBuffer && !ehTexto) return sendOriginal(body);
+    const buf = ehBuffer ? body : Buffer.from(body);
+    if (buf.length < 1024) return sendOriginal(body);
+    zlib.gzip(buf, (err, gz) => {
+      if (err) return sendOriginal(body);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.removeHeader('Content-Length');
+      sendOriginal(gz);
+    });
+  };
+  next();
+});
 
 const allowedOrigins = [
   "http://localhost:8080",

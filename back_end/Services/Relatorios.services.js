@@ -211,8 +211,19 @@ async function relatorioProducaoResumo(req) {
     dataFinal: fimISO,
   });
 
-  // ── Consolidação OFICIAL (a mesma dos 15 relatórios) ──
-  const { consolidado, funcionariosAtivos } = await calcularRelatorio(cnpj, periodo);
+  // ── Consolidação OFICIAL + intercorrências em paralelo ──
+  const [{ consolidado, funcionariosAtivos }, intercorrencias] = await Promise.all([
+    calcularRelatorio(cnpj, periodo),
+    prisma.intercorrencias.findMany({
+      where: {
+        estabelecimentoCnpj: cnpj,
+        data_ocorrencia: {
+          gte: periodo.inicio,
+          lte: periodo.fim,
+        },
+      },
+    }),
+  ]);
   const { resumo, porDia, funcionarios, porEtapa } = consolidado;
 
   // Peças CONCLUÍDAS por dia (só a etapa final da OP, com saldo líquido).
@@ -248,15 +259,6 @@ async function relatorioProducaoResumo(req) {
   }
 
   // ================= INTERCORRÊNCIAS (tempo perdido) =================
-  const intercorrencias = await prisma.intercorrencias.findMany({
-    where: {
-      estabelecimentoCnpj: cnpj,
-      data_ocorrencia: {
-        gte: periodo.inicio,
-        lte: periodo.fim,
-      },
-    },
-  });
 
   let tempoPerdidoTotal = 0;
   const tempoPerdidoPorMotivo = {};
