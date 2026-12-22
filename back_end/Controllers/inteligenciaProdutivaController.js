@@ -12,6 +12,7 @@
  */
 
 const service = require('../Services/inteligenciaProdutivaService')
+const { explicar } = require('../Services/explicacaoProdutiva')
 
 const MODOS_VALIDOS = Object.values(service.MODOS_TEMPO)
 
@@ -175,6 +176,9 @@ async function postSimularRealocacao(req, res) {
     }
 
     const resultado = await service.analisar(cnpj, validacao.params)
+    if (req.body.explicarComIA === true && !resultado.explicacaoLocal) {
+      resultado.explicacaoIA = await explicar(cnpj, resultado)
+    }
     return res.status(200).json(resultado)
   } catch (error) {
     return responderErro(error, res, 'simular realocação')
@@ -201,6 +205,19 @@ async function postConfirmarRealocacao(req, res) {
     return res.status(201).json(resultado)
   } catch (error) {
     return responderErro(error, res, 'confirmar realocação')
+  }
+}
+
+/** POST /inteligencia-produtiva/reverter-realocacao */
+async function postReverterRealocacao(req, res) {
+  try {
+    const cnpj = cnpjDaRequisicao(req, res)
+    if (!cnpj) return
+    const id = req.body?.id ?? req.params?.id
+    const resultado = await service.reverterRealocacao(cnpj, id)
+    return res.status(200).json(resultado)
+  } catch (error) {
+    return responderErro(error, res, 'reverter realocação')
   }
 }
 
@@ -237,6 +254,7 @@ module.exports = {
   getProfissionaisElegiveis,
   postSimularRealocacao,
   postConfirmarRealocacao,
+  postReverterRealocacao,
   getHistorico,
   // Exportado para testes
   validarParametrosAnalise,

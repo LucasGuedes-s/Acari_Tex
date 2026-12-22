@@ -30,12 +30,11 @@ async function aquecerPool(quantidade) {
   const total = Math.max(1, Number(quantidade || process.env.PRISMA_WARMUP_CONEXOES || 10));
   const inicio = Date.now();
   await prisma.$connect();
-  // Duas ondas em paralelo para garantir que o pool abra todas as conexões.
-  for (let onda = 0; onda < 2; onda++) {
-    await Promise.all(
-      Array.from({ length: total }, () => prisma.$queryRawUnsafe('SELECT 1 AS x'))
-    );
-  }
+  // Uma única onda: menos handshakes TLS em bancos remotos (Aiven), mantendo
+  // o pool aquecido sem atrasar o boot com uma segunda rodada redundante.
+  await Promise.all(
+    Array.from({ length: total }, () => prisma.$queryRawUnsafe('SELECT 1 AS x'))
+  );
   return Date.now() - inicio;
 }
 
