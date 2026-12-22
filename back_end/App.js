@@ -159,8 +159,6 @@ app.post('/upload/foto', upload.single('file'), async (req, res) => {
 
 
 // ===== Rotas existentes =====
-const routerEstoque = require('./Routes/EstoqueTecido.router.js');
-const routerEstoqueAgulhas = require('./Routes/EstoqueAgulhas.router.js');
 const routerFuncionarios = require('./Routes/Funcionarios.router.js');
 const routerDashboard = require('./Routes/Dashboard.router.js');
 const routerPecas = require('./Routes/Pecas.router.js');
@@ -183,8 +181,6 @@ app.get('/teste', (req, res) => {
 })
 
 app.use(
-  routerEstoque,
-  routerEstoqueAgulhas,
   routerFuncionarios,
   routerDashboard,
   routerPecas,
