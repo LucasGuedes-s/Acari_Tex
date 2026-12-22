@@ -208,6 +208,19 @@ async function postConfirmarRealocacao(req, res) {
   }
 }
 
+/** POST /inteligencia-produtiva/reverter-realocacao */
+async function postReverterRealocacao(req, res) {
+  try {
+    const cnpj = cnpjDaRequisicao(req, res)
+    if (!cnpj) return
+    const id = req.body?.id ?? req.params?.id
+    const resultado = await service.reverterRealocacao(cnpj, id)
+    return res.status(200).json(resultado)
+  } catch (error) {
+    return responderErro(error, res, 'reverter realocação')
+  }
+}
+
 /** GET /inteligencia-produtiva/historico */
 async function getHistorico(req, res) {
   try {
@@ -241,6 +254,7 @@ module.exports = {
   getProfissionaisElegiveis,
   postSimularRealocacao,
   postConfirmarRealocacao,
+  postReverterRealocacao,
   getHistorico,
   // Exportado para testes
   validarParametrosAnalise,

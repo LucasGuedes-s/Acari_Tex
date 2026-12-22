@@ -228,8 +228,29 @@
           </section>
 
           <p v-if="avisoIA || resultado.explicacaoIA?.aviso" class="medio" role="status">
-            {{ avisoIA || resultado.explicacaoIA.aviso }}
+            {{ avisoIA || resultado.explicacaoIA?.aviso }}
           </p>
+          <p v-if="resultado.explicacaoIA?.texto" class="medio">
+            {{ resultado.explicacaoIA.texto }}
+          </p>
+          <div v-if="resultado && etapasBaixaEficiencia.length" class="medio" role="alert" style="margin-bottom:1rem;color:#b00020">
+            Atenção: {{ etapasBaixaEficiencia.map(e => e.descricao || e.idEtapa).join(', ') }} abaixo do limite de eficiência.
+          </div>
+
+          <div v-if="resultado" class="medio" style="margin-bottom:1rem">
+            <button type="button" class="btn-secundario" @click="exportarCSV">Exportar CSV</button>
+            <button type="button" class="btn-secundario" style="margin-left:.5rem" @click="exportarPDF">Exportar PDF</button>
+          </div>
+
+          <div v-if="resultado.explicacaoIA?.opcoes?.length" class="medio">
+            <div v-for="(opcao, i) in resultado.explicacaoIA.opcoes" :key="i" class="card-padrao" style="margin-bottom:.75rem">
+              <strong>{{ opcao.funcionario }}</strong>
+              <span> · {{ opcao.origem }} → {{ opcao.destino }} · {{ opcao.minutos }} min</span>
+              <p>Ganho geral: {{ opcao.ganho }} pp · Origem: {{ opcao.impactoOrigem }} pp · Destino: {{ opcao.impactoDestino }} pp</p>
+              <p>Confiança: {{ opcao.confianca }}<span v-if="opcao.riscoGargalo"> · Risco de gargalo na origem</span></p>
+              <p>{{ opcao.motivo }}</p>
+            </div>
+          </div>
 
           <!-- ── Recomendação principal ── -->
           <section v-if="recomendacao" v-show="mostrarRecomendacao" id="analise-realocacao" class="card-padrao recomendacao">
@@ -414,7 +435,7 @@
           </section>
 
           <!-- ── Classificação das etapas ── -->
-          <section v-if="resultado.etapasPrioritarias?.length" class="card-padrao">
+          <section v-if="etapasAnalisadas.length" class="card-padrao">
             <h2 class="titulo-secao"><i class="bi bi-list-check"></i> Etapas analisadas</h2>
             <p class="legenda-classificacao">
               A produção e a eficiência acumulam os lançamentos desde o início de cada OP em andamento.
@@ -438,7 +459,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="etapa in resultado.etapasPrioritarias" :key="etapa.idEtapa">
+                  <tr v-for="etapa in etapasAnalisadas" :key="etapa.idEtapa">
                     <td>{{ etapa.descricao }}</td>
                     <td class="num">{{ etapa.producao }}</td>
                     <td class="num">
@@ -562,8 +583,9 @@
                     <td>{{ item.etapaOrigem || item.etapaOrigemId }} → {{ item.etapaDestino || item.etapaDestinoId }}</td>
                     <td>
                       <span :class="['badge-confianca', { alta: emAndamento(item) }]">
-                        {{ emAndamento(item) ? 'Em andamento' : 'Período encerrado' }}
+                        {{ emAndamento(item) ? 'Em andamento' : (item.status === 'revertida' ? 'Revertida' : 'Período encerrado') }}
                       </span>
+                      <button v-if="item.reversivel" type="button" class="btn-secundario" style="margin-left:.5rem" @click="reverter(item)">Desfazer</button>
                     </td>
                     <td class="num">{{ fmtDuracao(item.duracaoMinutos) }}</td>
                     <td>{{ fmtData(item.terminoPrevisto) }}</td>
@@ -591,12 +613,16 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { io } from 'socket.io-client'
 import Swal from 'sweetalert2'
 import Chart from 'chart.js/auto'
 
 import SidebarNav from '@/components/Sidebar.vue'
 import api from '@/Axios'
 import { useAuthStore } from '@/store/store'
+import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
+import { saveAs } from 'file-saver'
 
 const store = useAuthStore()
 
@@ -629,6 +655,13 @@ function emAndamento(item) {
   return item.status === 'confirmada' && agoraHistorico.value < Date.parse(item.terminoPrevisto)
 }
 const confirmando = ref(false)
+
+const etapasAnalisadas = computed(() => (resultado.value?.etapasPrioritarias || []).filter(e => e.classificacao !== 'sem_producao'))
+
+const etapasBaixaEficiencia = computed(() => {
+  const etapas = etapasAnalisadas.value
+  return etapas.filter(e => e.classificacao === 'baixa_eficiencia' || (e.eficienciaAtual != null && e.eficienciaAtual < 70))
+})
 const mostrarDetalhes = ref(false)
 const mostrarRecomendacao = ref(false)
 const graficoCanvas = ref(null)
@@ -761,7 +794,6 @@ async function analisar(comIA = false, manterAberta = false) {
       { ...paramsAnalise(), explicarComIA: gerandoIA.value },
       { headers: authHeaders(), timeout: 30000 },
     )
-    if (gerandoIA.value && !data.explicacaoIA && !data.explicacaoLocal) avisoIA.value = 'A análise por IA está indisponível.'
     if (!manterAberta || data.etapaPrioritaria?.idEtapa !== etapaEmDestaque.value?.idEtapa) {
       mostrarRecomendacao.value = comIA === true
       mostrarDetalhes.value = false
@@ -781,6 +813,82 @@ async function analisar(comIA = false, manterAberta = false) {
     gerandoIA.value = false
     await atualizarHistorico
     carregando.value = false
+  }
+}
+
+function exportarCSV() {
+  if (!resultado.value) return
+  const r = resultado.value
+  const linhas = []
+  linhas.push(['Campo', 'Valor'])
+  linhas.push(['Etapa prioritária', r.etapaPrioritaria?.descricao || ''])
+  linhas.push(['Situação', r.prioridadeStatus?.status || ''])
+  linhas.push(['Eficiência geral atual', r.resumo?.eficienciaGeralAtual ?? ''])
+  if (r.recomendacao) {
+    linhas.push(['', ''])
+    linhas.push(['Recomendação', r.recomendacao.funcionario])
+    linhas.push(['Origem', r.recomendacao.etapaOrigem])
+    linhas.push(['Destino', r.recomendacao.etapaDestino])
+    linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
+    linhas.push(['Confiança', r.recomendacao.confianca])
+    linhas.push(['Ganho geral (pp)', r.recomendacao.deltaGeralPp])
+  }
+  if (r.explicacaoIA?.opcoes?.length) {
+    linhas.push(['', ''])
+    linhas.push(['Opções IA', ''])
+    for (const o of r.explicacaoIA.opcoes) {
+      linhas.push([o.funcionario, `${o.origem} -> ${o.destino} | ${o.minutos}min | ganho ${o.ganho}pp | ${o.motivo}`])
+    }
+  }
+  if (r.explicacaoIA?.texto) {
+    linhas.push(['', ''])
+    linhas.push(['Explicação IA', r.explicacaoIA.texto])
+  }
+  const csv = linhas.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n')
+  saveAs(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'inteligencia-produtiva.csv')
+}
+
+function exportarPDF() {
+  if (!resultado.value) return
+  const r = resultado.value
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  doc.text('Inteligência Produtiva', 14, 16)
+  const linhas = [
+    ['Etapa prioritária', r.etapaPrioritaria?.descricao || '—'],
+    ['Situação', r.prioridadeStatus?.status || '—'],
+    ['Eficiência geral atual', r.resumo?.eficienciaGeralAtual ?? '—'],
+  ]
+  if (r.recomendacao) {
+    linhas.push(['Recomendação', r.recomendacao.funcionario])
+    linhas.push(['Trajeto', `${r.recomendacao.etapaOrigem} -> ${r.recomendacao.etapaDestino}`])
+    linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
+    linhas.push(['Confiança', r.recomendacao.confianca])
+  }
+  autoTable(doc, { head: [['Campo', 'Valor']], body: linhas, startY: 22 })
+  let y = doc.lastAutoTable.finalY + 8
+  if (r.explicacaoIA?.opcoes?.length) {
+    doc.text('Opções (IA)', 14, y)
+    y += 4
+    autoTable(doc, {
+      head: [['Profissional', 'Trajeto', 'Min', 'Ganho (pp)', 'Motivo']],
+      body: r.explicacaoIA.opcoes.map(o => [o.funcionario, `${o.origem} -> ${o.destino}`, o.minutos, o.ganho, o.motivo]),
+      startY: y,
+    })
+    y = doc.lastAutoTable.finalY + 8
+  }
+  if (r.explicacaoIA?.texto) {
+    doc.text('Explicação (IA)', 14, y)
+    doc.text(doc.splitTextToSize(r.explicacaoIA.texto, 180), 14, y + 6)
+  }
+  doc.save('inteligencia-produtiva.pdf')
+}
+
+async function reverter(item) {
+  try {
+    await api.post('/inteligencia-produtiva/reverter-realocacao', { id: item.id }, { headers: authHeaders() })
+    await carregarHistorico()
+  } catch (e) {
+    erroHistorico.value = true
   }
 }
 
@@ -1001,10 +1109,32 @@ function fmtData(valor) {
   })
 }
 
-onMounted(analisar)
+let socket = null
+let atualizarTimer = null
+
+function agendarAtualizacao() {
+  if (atualizarTimer) clearTimeout(atualizarTimer)
+  atualizarTimer = setTimeout(() => {
+    analisar(false, true)
+  }, 800)
+}
+
+onMounted(() => {
+  analisar()
+  const cnpj = store.pegar_usuario?.cnpj
+  if (cnpj) {
+    socket = io('https://linhatex.cloud', { transports: ['websocket'] })
+    socket.on(`nova_atualizacao_${cnpj}`, agendarAtualizacao)
+  }
+})
 
 onBeforeUnmount(() => {
   clearInterval(atualizarPeriodo)
+  if (atualizarTimer) clearTimeout(atualizarTimer)
+  if (socket) {
+    socket.disconnect()
+    socket = null
+  }
   if (grafico) grafico.destroy()
 })
 </script>

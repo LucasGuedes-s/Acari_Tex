@@ -67,6 +67,8 @@ const DURACOES_SUGERIDAS = [30, 60, 120, 180]
 
 /** Ganho mínimo (pontos percentuais) para considerar a realocação vantajosa. */
 const GANHO_MINIMO_PP = 0.05
+/** Janela (ms) em que uma realocação confirmada pode ser revertida. */
+const JANELA_REVERSAO_MS = 24 * 60 * 60 * 1000
 /** Queda tolerada na etapa de origem antes de penalizar a recomendação. */
 const QUEDA_TOLERADA_ORIGEM_PP = 10
 /** Pesos da priorização de etapas (documentados na resposta da API). */
@@ -2703,11 +2705,56 @@ async function obterHistorico(cnpj, { limite = 20, diasHistorico = DIAS_HISTORIC
     }
   })
 
+  for (const item of avaliados) {
+    const criado = item.criadoEm ? new Date(item.criadoEm).getTime() : 0
+    item.reversivel = item.status === 'confirmada' && (agora.getTime() - criado) <= JANELA_REVERSAO_MS
+  }
+
   return {
     registros: avaliados,
     agora,
     observacao:
       'Previsão é estimativa. A coluna realizada usa somente produção posterior à confirmação na etapa de destino.',
+  }
+}
+
+async function reverterRealocacao(cnpj, id) {
+  const registroId = Number(id)
+  if (!Number.isInteger(registroId) || registroId <= 0) {
+    const err = new Error('id da realocação inválido.')
+    err.statusCode = 400
+    throw err
+  }
+
+  const registro = await prisma.realocacaoInteligente.findFirst({
+    where: { id: registroId, estabelecimentoCnpj: cnpj },
+  })
+  if (!registro) {
+    const err = new Error('Realocação não encontrada.')
+    err.statusCode = 404
+    throw err
+  }
+  if (registro.status !== 'confirmada') {
+    const err = new Error('Esta realocação não pode ser revertida (status: ' + registro.status + ').')
+    err.statusCode = 409
+    throw err
+  }
+
+  const agora = new Date()
+  if (agora.getTime() - registro.criadoEm.getTime() > JANELA_REVERSAO_MS) {
+    const err = new Error('Janela de reversão expirada (24 horas após a confirmação).')
+    err.statusCode = 409
+    throw err
+  }
+
+  await prisma.realocacaoInteligente.update({
+    where: { id: registro.id },
+    data: { status: 'revertida' },
+  })
+
+  return {
+    id: registro.id,
+    mensagem: 'Realocação revertida. O histórico foi atualizado.',
   }
 }
 
@@ -2766,4 +2813,5 @@ module.exports = {
   obterProfissionaisElegiveis,
   confirmarRealocacao,
   obterHistorico,
+  reverterRealocacao,
 }
