@@ -228,8 +228,16 @@
           </section>
 
           <p v-if="avisoIA || resultado.explicacaoIA?.aviso" class="medio" role="status">
-            {{ avisoIA || resultado.explicacaoIA.aviso }}
+            {{ avisoIA || resultado.explicacaoIA?.aviso }}
           </p>
+          <p v-if="resultado.explicacaoIA?.texto" class="medio">
+            {{ resultado.explicacaoIA.texto }}
+          </p>
+          <ul v-if="resultado.explicacaoIA?.opcoes?.length" class="medio">
+            <li v-for="(opcao, i) in resultado.explicacaoIA.opcoes" :key="i">
+              {{ opcao.motivo }}
+            </li>
+          </ul>
 
           <!-- ── Recomendação principal ── -->
           <section v-if="recomendacao" v-show="mostrarRecomendacao" id="analise-realocacao" class="card-padrao recomendacao">
