@@ -824,6 +824,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { io } from 'socket.io-client'
 import api from '@/Axios'
 import { useAuthStore } from '@/store/store'
+import { agrupar } from '@/utils/requestControl'
 
 const socket = io('https://linhatex.cloud')
 
@@ -1360,7 +1361,17 @@ async function carregarMediaProducao() {
   }
 }
 
+let painelAbortController = null
+let painelEmAndamento = false
+
 async function carregarPainel({ silencioso = false } = {}) {
+  // Evita requisições sobrepostas (polling + socket + manual).
+  if (painelEmAndamento) return
+  painelEmAndamento = true
+  // Cancela requisição anterior obsoleta, se houver.
+  if (painelAbortController) painelAbortController.abort()
+  painelAbortController = new AbortController()
+  const signal = painelAbortController.signal
   try {
     if (!silencioso) carregando.value = true
     erro.value = null
@@ -1368,8 +1379,10 @@ async function carregarPainel({ silencioso = false } = {}) {
     const token = useAuthStore().pegar_token
     const resposta = await api.get('/producao/painel', {
       headers: { Authorization: token },
+      signal,
     })
 
+    if (signal.aborted) return
     painel.value = resposta.data
     ultimaAtualizacao.value = new Date()
     carregando.value = false
@@ -1381,11 +1394,13 @@ async function carregarPainel({ silencioso = false } = {}) {
       carregarMediaProducao(),
     ])
   } catch (err) {
+    if (signal.aborted) return
     if (!silencioso || !painel.value) {
       erro.value = err?.response?.data?.mensagem || err.message || 'Erro ao carregar dados.'
     }
     console.error('Erro ao carregar painel de produção:', err)
   } finally {
+    painelEmAndamento = false
     carregando.value = false
   }
 }
@@ -1419,10 +1434,12 @@ onMounted(() => {
   carregarConfiguracoes()
 
   timerRelogio = setInterval(() => {
+    if (document.hidden) return
     agora.value = new Date()
   }, 1000)
 
   timerSlides = setInterval(() => {
+    if (document.hidden) return
     if (pausado.value || vazio.value || !paginas.value.length) return
 
     decorrido += 1
@@ -1442,7 +1459,8 @@ onMounted(() => {
     socketConectado.value = true
   })
   socket.on('disconnect', () => (socketConectado.value = false))
-  socket.on(`nova_atualizacao_${cnpj}`, () => carregarPainel({ silencioso: true }))
+  const atualizarDebounced = agrupar(() => carregarPainel({ silencioso: true }), 800)
+  socket.on(`nova_atualizacao_${cnpj}`, atualizarDebounced)
 
   window.addEventListener('keydown', aoTeclar)
 })
@@ -1450,6 +1468,8 @@ onMounted(() => {
 onUnmounted(() => {
   clearInterval(timerRelogio)
   clearInterval(timerSlides)
+  if (painelAbortController) painelAbortController.abort()
+
   clearInterval(timerAtualizacao)
 
   window.removeEventListener('keydown', aoTeclar)

@@ -137,32 +137,21 @@ async function excluirSeExistir(where) {
   }
 }
 async function criarOuAtualizar({ where, dadosCreate, dadosUpdate }) {
-
-  console.log('WHERE:', JSON.stringify(where, null, 2))
-
-  const existente = await prisma.producao.findUnique({ where })
-
-  console.log('EXISTENTE:', JSON.stringify(existente, null, 2))
-
-  console.log('CREATE:', JSON.stringify(dadosCreate, null, 2))
-
-  console.log('UPDATE:', JSON.stringify(dadosUpdate, null, 2))
-
-
-  if (existente) {
-    console.log('➡️ Fazendo UPDATE')
-    return prisma.producao.update({
+  // Um único round trip ao banco (upsert) em vez de findUnique + create/update.
+  // Em corrida de concorrência o upsert pode falhar com P2002 (unique); nesse
+  // caso recaímos para update, preservando a robustez anterior.
+  try {
+    return await prisma.producao.upsert({
       where,
-      data: dadosUpdate
+      create: dadosCreate,
+      update: dadosUpdate,
     })
+  } catch (err) {
+    if (err && err.code === 'P2002') {
+      return prisma.producao.update({ where, data: dadosUpdate })
+    }
+    throw err
   }
-
-
-  console.log('➡️ Fazendo CREATE')
-
-  return prisma.producao.create({
-    data: dadosCreate
-  })
 }
 // ---------------------------------------------------------------------------
 // Função pública
