@@ -453,6 +453,24 @@ function main() {
     const r = service.analisarContexto(contexto, { modoTempo: 'personalizado', minutos: 60 })
     igual('3: duração recomendada = 60 min', r.recomendacao?.duracaoMinutos, 60)
     igual('3: modo registrado', r.parametros.modoTempo, 'personalizado')
+    const simular = minutos => service.analisarContexto(contexto, {
+      modoTempo: 'personalizado', minutos, duracaoFixa: true,
+    })
+    for (const minutos of [30, 60, 120]) {
+      const fixa = simular(minutos)
+      igual('Atalho respeita ' + minutos + ' minutos', fixa.recomendacao?.duracaoMinutos, minutos)
+      igual('Indicador acompanha o atalho', fixa.resumo.duracaoRecomendadaMin, minutos)
+    }
+    const fimTurno = { ...contexto, agora: new Date('2026-11-21T16:29:00-03:00') }
+    for (const minutos of [60, 120]) {
+      const longa = service.analisarContexto(fimTurno, { modoTempo: 'personalizado', minutos, duracaoFixa: true })
+      igual('Preserva os 31 minutos reais', longa.janela.duracaoDisponivelMin, 31)
+      igual('Projeta o período completo', longa.recomendacao?.duracaoMinutos, minutos)
+      igual('Usa o período na demanda', longa.demandaDestino?.periodoMinutos, minutos)
+      verificar('Explica o limite de confirmação', longa.recomendacao?.avisoSimulacao.includes('31min'))
+      verificar('Exibe comparação e projeção', longa.comparativo.length > 1 && longa.resumo.eficienciaGeralEstimada != null)
+    }
+    verificar('Automático preserva o expediente', service.analisarContexto(fimTurno).recomendacao?.duracaoMinutos <= 31)
   }
 
   // ── 4. Etapa manual ──
@@ -927,6 +945,10 @@ function main() {
       duracaoMinutos: 300,
     }
     const completa = service.simularRealocacao(opcoes)
+    const fixa = service.simularRealocacao({ ...opcoes, duracaoFixa: true, duracaoMinutos: 180 })
+    igual('Duração fixa não escolhe o ótimo intermediário', fixa?.duracaoMinutos, 180)
+    verificar('Duração fixa sem benefício líquido gera apenas simulação',
+      service.simularRealocacao({ ...opcoes, duracaoFixa: true })?.avisoSimulacao.includes('não compensa'))
     const melhor = service.simularRealocacao({ ...opcoes, otimizarDuracao: true })
     igual('Duração: preserva o cenário de referência', melhor.antes, completa.antes)
     igual('Duração: horizonte de cinco horas para dois profissionais', melhor.minutosProjetadosEquipe, 600)

@@ -92,6 +92,7 @@ function validarParametrosAnalise(entrada = {}) {
     params: {
       modoTempo,
       minutos,
+      duracaoFixa: entrada.duracaoFixa === true && modoTempo === service.MODOS_TEMPO.PERSONALIZADO,
       etapaDestinoId: etapaDestinoId ?? null,
       intervaloMinutos: intervaloMinutos ?? 0,
       diasHistorico: diasHistorico ?? undefined,
@@ -176,7 +177,7 @@ async function postSimularRealocacao(req, res) {
     }
 
     const resultado = await service.analisar(cnpj, validacao.params)
-    if (req.body.explicarComIA === true && !resultado.explicacaoLocal) {
+    if (req.body.explicarComIA === true && !resultado.explicacaoLocal && !resultado.recomendacao?.avisoSimulacao) {
       resultado.explicacaoIA = await explicar(cnpj, resultado)
     }
     return res.status(200).json(resultado)
