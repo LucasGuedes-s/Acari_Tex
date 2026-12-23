@@ -1577,7 +1577,7 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding-left: 200px;
+  padding-left: var(--sidebar-largura, 200px);
   margin: 0 auto;
 }
 

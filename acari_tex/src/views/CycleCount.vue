@@ -593,7 +593,7 @@ export default {
 <style scoped>
 .content-wrapper {
   flex-grow: 1;
-  padding-left: 200px;
+  padding-left: var(--sidebar-largura, 200px);
   width: 100%;
 }
 

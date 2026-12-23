@@ -313,8 +313,8 @@ export default {
 
 .content-wrapper {
   flex-grow: 1;
-  padding-left: 220px;
-  margin-left: 200px;
+  padding-left: var(--sidebar-largura, 200px);
+  margin-left: var(--sidebar-largura, 200px);
   padding: 16px;
 }
 

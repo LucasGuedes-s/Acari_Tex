@@ -937,7 +937,7 @@ export default {
 
 /* ── Layout ── */
 .content-wrapper {
-  padding-left: 220px;
+  padding-left: var(--sidebar-largura, 200px);
   min-height: 100vh;
   width: 100%;
 }

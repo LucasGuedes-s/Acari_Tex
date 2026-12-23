@@ -130,7 +130,7 @@ export default {
 
 <style scoped>
 .content-wrapper {
-  padding-left: 200px;
+  padding-left: var(--sidebar-largura, 200px);
   width: 100%;
 }
 

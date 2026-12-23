@@ -2,19 +2,27 @@
   <div>
     <!-- Navbar (hamburguer + user) -->
     <nav class="mobile-navbar d-flex justify-content-between align-items-center p-2">
-      <button class="btn btn-outline-secondary" @click="isMinimized = !isMinimized">
+      <button class="btn btn-outline-secondary" aria-label="Abrir menu" @click="drawerAberto = !drawerAberto">
         <i class="bi bi-list"></i>
       </button>
       <NavBarUser class="ms-2" />
     </nav>
 
     <!-- Sidebar -->
-    <div v-if="usuario" :class="['sidebar', { minimized: isMinimized, 'mobile-open': isMinimized }]">
+    <div v-if="usuario" :class="['sidebar', { recolhida, 'mobile-open': drawerAberto }]">
+      <button
+        type="button"
+        class="sidebar-toggle"
+        :aria-label="recolhida ? 'Expandir menu' : 'Recolher menu'"
+        :title="recolhida ? 'Expandir menu' : 'Recolher menu'"
+        @click="toggleRecolher"
+      >
+        <i class="bi" :class="recolhida ? 'bi-chevron-double-right' : 'bi-chevron-double-left'"></i>
+      </button>
       <div class="menu">
         <div @click="irPara()">
           <img class="icon-logo"
             :src="require('@/assets/Logo.png')"
-            :class="{ 'logo-minimized': isMinimized }"
             alt="Logo">
         </div>
 
@@ -40,7 +48,7 @@
           <div class="list-group-item" @click="toggleSidebar">
             <router-link to="/producao-funcionarios" class="d-flex align-items-center text-reset" exact-active-class="ativo">
               <i class="bi bi-clipboard2-plus icon"></i>
-              <span>Registrar Prod.</span>
+              <span>Registrar Produção</span>
             </router-link>
           </div>
           <div class="list-group-item" @click="toggleSidebar">
@@ -141,7 +149,7 @@
     </div>
     <NotificacoesProd />
     <!-- Overlay mobile/tablet -->
-    <div v-if="isMinimized" class="overlay" @click="isMinimized = false"></div>
+    <div v-if="drawerAberto" class="overlay" @click="drawerAberto = false"></div>
   </div>
 </template>
 
@@ -154,8 +162,17 @@ export default {
   name: 'Sidebar-menu',
   data() {
     return {
-      isMinimized: false,
+      drawerAberto: false,
+      recolhida: false,
     };
+  },
+  created() {
+    try {
+      this.recolhida = localStorage.getItem('sidebarRecolhida') === '1';
+    } catch (e) {
+      this.recolhida = false;
+    }
+    this.aplicarLargura();
   },
   setup() {
     const store = useAuthStore();
@@ -168,8 +185,21 @@ export default {
   },
   methods: {
     toggleSidebar() {
-      if (window.innerWidth <= 992) { // agora também pega tablet
-        this.isMinimized = !this.isMinimized;
+      if (window.innerWidth <= 1025 && this.drawerAberto) {
+        this.drawerAberto = false;
+      }
+    },
+    aplicarLargura() {
+      const largura = this.recolhida ? '80px' : '200px';
+      document.documentElement.style.setProperty('--sidebar-largura', largura);
+    },
+    toggleRecolher() {
+      this.recolhida = !this.recolhida;
+      this.aplicarLargura();
+      try {
+        localStorage.setItem('sidebarRecolhida', this.recolhida ? '1' : '0');
+      } catch (e) {
+        /* armazenamento indisponível: mantém apenas em memória */
       }
     },
     irPara(){
@@ -194,10 +224,10 @@ export default {
 .ativo {
   background-color: #f2f4f7;
   color: #2b2b2b !important;
-  border-left: 4px solid var(--verde-escuro);
   font-weight: 500;
-  border-radius: 0 8px 8px 0;
-  padding-left: 10px;
+  border-radius: 8px 0 0 8px;
+  padding-left: 0;
+  box-shadow: inset 3px 0 0 var(--verde-escuro);
 }
 
 .ativo i {
@@ -209,6 +239,30 @@ export default {
   margin-bottom: 20px;
   padding: 5px;
   width: 150px;
+}
+
+.sidebar-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #616161;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.sidebar-toggle:hover {
+  background-color: #f2f4f7;
+  color: var(--verde-escuro);
 }
 
 .sidebar {
@@ -233,17 +287,10 @@ export default {
   background-color: var(--verde-escuro);
 }
 
-.minimized {
-  width: 80px;
-}
-
-.logo-minimized {
-  width: 80px;
-}
-
 .icon {
-  font-size: 1.5em;
-  margin-right: 10px;
+  font-size: 1.35em;
+  margin-right: 8px;
+  flex-shrink: 0;
 }
 
 /* Área rolável com os itens principais do menu */
@@ -263,13 +310,22 @@ export default {
 }
 
 .sidebar .list-group-item {
-  padding: 10px 20px;
+  padding: 10px 12px;
   border: none;
-  margin-left: 10px;
+  margin-left: 8px;
   color: #616161;
   cursor: pointer;
   border-radius: 8px 0 0 8px;
+  font-size: 0.9rem;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.sidebar .list-group-item a {
+  white-space: nowrap;
+}
+
+.sidebar .list-group-item span {
+  white-space: nowrap;
 }
 
 .sidebar .list-group-item:hover {
@@ -334,6 +390,12 @@ a {
   }
 }
 
+@media screen and (max-width: 992px) {
+  .sidebar-toggle {
+    display: none;
+  }
+}
+
 @media screen and (min-width: 993px) {
   .mobile-navbar {
     display: none !important;
@@ -343,6 +405,42 @@ a {
     left: 0 !important;
     width: 200px;
     position: fixed;
+  }
+
+  .sidebar.recolhida {
+    width: 80px;
+  }
+
+  .sidebar.recolhida .sidebar-toggle {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .sidebar.recolhida .icon-logo {
+    display: block;
+    width: 58px;
+    padding: 0;
+    margin: 44px auto 8px;
+  }
+
+  .sidebar.recolhida .list-group-item {
+    padding: 10px 0;
+    margin-left: 8px;
+    margin-right: 8px;
+    border-radius: 8px;
+  }
+
+  .sidebar.recolhida .list-group-item a {
+    justify-content: center;
+  }
+
+  .sidebar.recolhida .list-group-item span {
+    display: none;
+  }
+
+  .sidebar.recolhida .icon {
+    margin-right: 0;
   }
 }
 

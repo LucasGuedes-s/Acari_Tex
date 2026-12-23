@@ -323,7 +323,7 @@ export default {
 <style scoped>
 .content-wrapper {
   flex-grow: 1;
-  padding-left: 200px;
+  padding-left: var(--sidebar-largura, 200px);
   width: 100%;
   min-height: 100vh;
 }
@@ -745,7 +745,7 @@ td {
 .admin-modal-overlay {
   position: fixed;
   top: 0;
-  left: 200px;
+  left: var(--sidebar-largura, 200px);
   right: 0;
   bottom: 0;
   z-index: 9999;

@@ -372,7 +372,7 @@ export default {
 <style scoped>
 .content-wrapper {
   min-height: 100vh;
-  padding-left: 200px;
+  padding-left: var(--sidebar-largura, 200px);
   flex-grow: 1;
   background: #f7f8fa;
 }

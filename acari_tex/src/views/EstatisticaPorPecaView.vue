@@ -859,7 +859,7 @@ export default {
 
 .content-wrapper {
   flex: 1;
-  padding-left: 220px;
+  padding-left: var(--sidebar-largura, 200px);
   min-height: 100vh;
 }
 

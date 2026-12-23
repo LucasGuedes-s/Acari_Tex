@@ -229,7 +229,7 @@ p {
 }
 
 .content-wrapper {
-  padding-left: 200px;
+  padding-left: var(--sidebar-largura, 200px);
 }
 
 @media (max-width: 768px) {
