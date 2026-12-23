@@ -98,7 +98,7 @@ const aguardando = new Set()
 async function explicar(cnpj, resultado, consultar = consultarGemini) {
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   if (!apiKey) return { aviso: 'A análise por IA ainda não foi configurada no servidor.' }
-  if (aguardando.has(cnpj)) return { aviso: 'A análise por IA já está em andamento. Tente novamente em instantes.' }
+  if (aguardando.has(cnpj)) return null
   aguardando.add(cnpj)
   try {
     const cenarios = resultado.recomendacao ? [resultado.recomendacao] : []

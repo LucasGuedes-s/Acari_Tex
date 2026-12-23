@@ -352,7 +352,14 @@
             </div>
 
             <div class="recomendacao-acoes">
-              <span v-if="!recomendacao.avisoSimulacao && resultado.janela.foraDoExpediente">Refaça a análise no início do turno para confirmar a realocação.</span>
+              <span v-if="!recomendacao.avisoSimulacao && resultado.janela.foraDoExpediente"
+                class="aviso-previsao aviso-turno" role="status">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                <span><strong>Refaça a análise no início do turno</strong> para confirmar a realocação.</span>
+              </span>
               <button v-if="!recomendacao.avisoSimulacao && !resultado.janela.foraDoExpediente"
                 type="button" class="btn-acao" :disabled="confirmando || carregando" @click="confirmar">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>
@@ -474,7 +481,7 @@
             <h2 class="titulo-secao"><i class="bi bi-list-check"></i> Etapas analisadas</h2>
 
             <div class="tabela-scroll">
-              <table class="tabela">
+              <table class="tabela tabela-etapas">
                 <thead>
                   <tr>
                     <th>Etapa</th>
@@ -520,7 +527,7 @@
             </div>
 
             <div v-else class="tabela-scroll">
-              <table class="tabela">
+              <table class="tabela tabela-elegiveis">
                 <thead>
                   <tr>
                     <th>Profissional</th>
@@ -583,7 +590,9 @@
 
           <!-- ── Histórico de decisões ── -->
           <section class="card-padrao">
-            <h2 class="titulo-secao"><i class="bi bi-clock-history"></i> Últimas decisões registradas</h2>
+            <h2 id="titulo-historico" class="titulo-secao">
+              <i class="bi bi-clock-history" aria-hidden="true"></i> Últimas decisões registradas
+            </h2>
 
             <div v-if="erroHistorico" class="vazio">Não foi possível atualizar as decisões.
               <button type="button" class="btn-secundario" @click="carregarHistorico">Tentar novamente</button>
@@ -591,32 +600,32 @@
             <div v-else-if="!historico.length" class="vazio">Nenhuma realocação confirmada até agora.</div>
 
             <div v-else class="tabela-scroll">
-              <table class="tabela">
+              <table class="tabela tabela-historico" aria-labelledby="titulo-historico">
                 <thead>
                   <tr>
-                    <th>Início</th>
+                    <th class="num">Início</th>
                     <th>Profissional</th>
                     <th>Trajeto</th>
                     <th>Situação</th>
                     <th class="num">Duração</th>
-                    <th>Término previsto</th>
+                    <th class="num">Término previsto</th>
                     <th class="num">Previsto (geral)</th>
                     <th class="num">Realizado (destino)</th>
+                    <th class="acoes-decisao">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="item in historico" :key="item.id">
-                    <td>{{ fmtData(item.criadoEm) }}</td>
+                    <td class="num">{{ fmtData(item.criadoEm) }}</td>
                     <td>{{ item.funcionario }}</td>
                     <td>{{ item.etapaOrigem || item.etapaOrigemId }} → {{ item.etapaDestino || item.etapaDestinoId }}</td>
                     <td>
                       <span :class="['badge-confianca', { alta: emAndamento(item) }]">
                         {{ emAndamento(item) ? 'Em andamento' : (item.status === 'revertida' ? 'Revertida' : 'Período encerrado') }}
                       </span>
-                      <button v-if="item.reversivel" type="button" class="btn-secundario" style="margin-left:.5rem" @click="reverter(item)">Desfazer</button>
                     </td>
                     <td class="num">{{ fmtDuracao(item.duracaoMinutos) }}</td>
-                    <td>{{ fmtData(item.terminoPrevisto) }}</td>
+                    <td class="num">{{ fmtData(item.terminoPrevisto) }}</td>
                     <td class="num">
                       {{ item.previsao.eficienciaGeralAntes == null
                         ? '—'
@@ -626,6 +635,17 @@
                       {{ item.realizado.eficienciaDestino == null
                         ? 'Aguardando produção'
                         : fmtPct(item.realizado.eficienciaDestino) }}
+                    </td>
+                    <td class="acoes-decisao">
+                      <button v-if="item.reversivel" type="button" class="btn-desfazer"
+                        :aria-label="'Desfazer realocação de ' + item.funcionario" @click="reverter(item)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"
+                          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M8 4 3 9l5 5M3 9h12a5 5 0 0 1 0 10H9" />
+                        </svg>
+                        Desfazer
+                      </button>
+                      <span v-else>—</span>
                     </td>
                   </tr>
                 </tbody>
@@ -1459,7 +1479,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 8px;
   padding: 6px 18px;
-  min-height: 72px;
+  min-height: 62px;
   background: white;
   border: 1px solid var(--linha);
   border-radius: 11px;
@@ -1750,7 +1770,7 @@ onBeforeUnmount(() => {
 
 .indicadores-alerta {
   margin-top: 6px;
-  padding: .5em 2.5%;
+  padding: .35em 2.5%;
   background: #fff0c9;
   border: 1px solid #ffd17a;
   border-radius: 16px;
@@ -1841,10 +1861,13 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.motivo-classificacao {
+.tabela-etapas .motivo-classificacao {
   font-size: 0.8rem;
   color: var(--tinta-suave);
-  max-width: 280px;
+  width: 33%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 /* Recomendação */
@@ -2141,6 +2164,13 @@ onBeforeUnmount(() => {
 .alerta svg { width: 1.35em; height: 1.35em; color: #714500; }
 .alerta.disponibilidade { background: var(--menta); color: var(--verde-800); }
 .recomendacao-acoes { margin-top: 12px; }
+.aviso-turno {
+  align-items: center;
+  gap: .6em;
+  padding: .55em .85em;
+  font-size: inherit;
+  line-height: 1.35;
+}
 .recomendacao-acoes button { border-radius: .75em; padding: .55em 1.2em; font-weight: 700; justify-content: center; gap: .65em; }
 .recomendacao-acoes .btn-acao { background: var(--principal); border-color: var(--principal); font-size: 1.06em; }
 .recomendacao-acoes .btn-secundario { color: #073f2c; border-color: var(--contorno); }
@@ -2262,6 +2292,25 @@ onBeforeUnmount(() => {
   overflow-x: auto;
 }
 
+.tabela .acoes-decisao { text-align: center; }
+.btn-desfazer {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  padding: .55em .85em;
+  border: 1px solid #e13232;
+  border-radius: 10px;
+  background: #fff1f0;
+  color: #ba1717;
+  cursor: pointer;
+  font: inherit;
+  font-size: .9em;
+  font-weight: 700;
+}
+.btn-desfazer svg { width: 1.15em; height: 1.15em; }
+.btn-desfazer:hover { background: #ffe1de; }
+.btn-desfazer:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
 .tabela {
   width: 100%;
   border-collapse: collapse;
@@ -2287,6 +2336,41 @@ onBeforeUnmount(() => {
 
 .tabela .num {
   text-align: right;
+}
+
+.tabela-etapas .num,
+.tabela-elegiveis .num,
+.tabela-historico .num {
+  text-align: center;
+}
+
+.tabela-etapas th,
+.tabela-etapas td,
+.tabela-historico th,
+.tabela-historico td {
+  padding-inline: 7px;
+}
+
+.tabela-etapas th,
+.tabela-etapas td:first-child {
+  white-space: normal;
+}
+
+.tabela-historico td:nth-child(2),
+.tabela-historico td:nth-child(3) {
+  white-space: normal;
+  min-width: 8em;
+}
+
+@media (max-width: 1450px) {
+  .tabela-historico th,
+  .tabela-historico td {
+    padding-inline: 5px;
+  }
+  .tabela-historico th,
+  .tabela-historico td:nth-child(8) {
+    white-space: normal;
+  }
 }
 
 .destaque-valor {

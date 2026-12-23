@@ -41,7 +41,8 @@ test('explicação opcional e isolada por estabelecimento', async t => {
   assert.equal(resposta.opcoes[0].minutos, 60)
   const invalida = await explicar('e', resultado, async () => '{"P1":"outro"}')
   assert.match(invalida.aviso, /disponíveis/)
-  assert.match((await explicar('a', resultado, async () => 'segunda')).aviso, /andamento/)
+  const repetida = await explicar('a', resultado, async () => assert.fail('Consulta duplicada'))
+  assert.equal(repetida, null)
   const semRecomendacao = { ...resultado, recomendacao: null, etapaPrioritaria: null }
   const vazio = await explicar('b', semRecomendacao, async dados => { enviado = dados })
   assert.deepEqual(enviado.cenarios, {})
