@@ -102,7 +102,7 @@ import Sidebar from '@/components/Sidebar.vue'
 import TituloSubtitulo from '@/components/TituloSubtitulo.vue'
 import api from '@/Axios'
 import { useAuthStore } from '@/store/store'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 import carregandoTela from '@/components/carregandoTela.vue'
 import GraficoProducaoPorDia from '@/components/GraficoProducaoPorDia.vue'
 
@@ -200,7 +200,7 @@ export default {
         }))
 
       if (!producoes.length) {
-        Swal.fire('Atenção', 'Nenhuma produção informada', 'warning')
+        AlertaConfirmacao.fire('Atenção', 'Nenhuma produção informada', 'warning')
         return
       }
 
@@ -208,7 +208,7 @@ export default {
         headers: { Authorization: this.store.pegar_token }
       })
 
-      Swal.fire('Sucesso', 'Produção do dia salva!', 'success')
+      AlertaConfirmacao.fire('Sucesso', 'Produção do dia salva!', 'success')
       this.carregando = false
       this.carregarPecas()
     }

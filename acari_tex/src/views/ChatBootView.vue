@@ -77,25 +77,20 @@
 
     <h3>👷 Eficiência Individual</h3>
 
-    <table class="tabela">
-      <thead>
-        <tr>
-          <th>Funcionário</th>
-          <th>Eficiência</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(f, index) in dadosIA.eficienciaIndividual" :key="index">
-          <td>{{ f.funcionario }}</td>
-          <td :class="{
-            acima: f.eficienciaMedia >= dadosIA.eficienciaTurma,
-            abaixo: f.eficienciaMedia < dadosIA.eficienciaTurma
-          }">
-            {{ f.eficienciaMedia }}%
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <TabelaDados
+      :colunas="colunasEficiencia"
+      :linhas="dadosIA.eficienciaIndividual"
+      texto-vazio="Nenhum funcionário encontrado no período."
+    >
+      <template #celula-eficienciaMedia="{ linha }">
+        <span :class="{
+          acima: linha.eficienciaMedia >= dadosIA.eficienciaTurma,
+          abaixo: linha.eficienciaMedia < dadosIA.eficienciaTurma
+        }">
+          {{ linha.eficienciaMedia }}%
+        </span>
+      </template>
+    </TabelaDados>
   </template>
 
 </section>
@@ -112,11 +107,12 @@ import { useAuthStore } from "@/store/store";
 //import { FormatarData } from "@/utils/functions/FormatarData";
 import { marked } from "marked";
 import CarregandoTela from '@/components/carregandoTela.vue';
+import TabelaDados from '@/components/TabelaDados.vue';
 
 
 export default {
   name: "AnaliseProducao",
-  components: { SidebarNav, CarregandoTela },
+  components: { SidebarNav, CarregandoTela, TabelaDados },
 
   data() {
     return {
@@ -124,6 +120,10 @@ export default {
       dataFim: "",
       loading: false,
       dadosIA: null,
+      colunasEficiencia: [
+        { key: 'funcionario', label: 'Funcionário' },
+        { key: 'eficienciaMedia', label: 'Eficiência' },
+      ],
       messages: [
         {
           type: "bot",

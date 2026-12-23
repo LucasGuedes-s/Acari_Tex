@@ -81,31 +81,35 @@
 
         </div>
         <!-- MODAL TEMPO IMPRODUTIVO -->
-        <div v-if="modalImprodutivoAberto" class="modal-overlay">
-          <div class="modal-content">
-
-            <h2 class="modal-title">Registrar Tempo Improdutivo</h2>
-
-            <div class="modal-body">
-
-              <label class="modal-label">Descrição*</label>
+        <ModalBase
+          :aberto="modalImprodutivoAberto"
+          titulo="Registrar Tempo Improdutivo"
+          largura="480px"
+          @fechar="fecharModalImprodutivo"
+        >
+          <div class="modal-body">
+            <CampoFormulario rotulo="Descrição" obrigatorio>
               <textarea v-model="formIntercorrencia.descricao" class="modal-input" rows="3"></textarea>
+            </CampoFormulario>
 
-              <label class="modal-label">Tempo de Perda (minutos)*</label>
+            <CampoFormulario rotulo="Tempo de Perda (minutos)" obrigatorio>
               <input type="number" v-model="formIntercorrencia.tempo_perda" class="modal-input" />
+            </CampoFormulario>
 
-              <label class="modal-label">Data da Ocorrência*</label>
+            <CampoFormulario rotulo="Data da Ocorrência" obrigatorio>
               <input type="datetime-local" v-model="formIntercorrencia.data_ocorrencia" class="modal-input" />
+            </CampoFormulario>
 
-              <label class="modal-label">Notas*</label>
+            <CampoFormulario rotulo="Notas" obrigatorio>
               <select v-model="formIntercorrencia.notas" class="modal-input">
                 <option disabled value="">Selecione</option>
                 <option v-for="motivo in motivosDeParada" :key="motivo" :value="motivo">
                   {{ motivo }}
                 </option>
               </select>
+            </CampoFormulario>
 
-              <label class="modal-label">Classificação*</label>
+            <CampoFormulario rotulo="Classificação" obrigatorio>
               <select v-model="formIntercorrencia.classificacao" class="modal-input">
                 <option disabled value="">Selecione</option>
                 <option>Planejada</option>
@@ -113,16 +117,14 @@
                 <option>Técnica</option>
                 <option>Pessoal</option>
               </select>
-
-            </div>
-
-            <div class="modal-footer">
-              <button class="btn-cancelar" @click="fecharModalImprodutivo">Cancelar</button>
-              <button class="btn-salvar" @click="salvarIntercorrencia">Salvar</button>
-            </div>
-
+            </CampoFormulario>
           </div>
-        </div>
+
+          <template #footer>
+            <button class="btn-cancelar" @click="fecharModalImprodutivo">Cancelar</button>
+            <button class="btn-salvar" @click="salvarIntercorrencia">Salvar</button>
+          </template>
+        </ModalBase>
       </div>
     </main>
   </div>
@@ -134,10 +136,12 @@ import GraficosIntercorrencias from '@/components/GraficosIntercorrencias.vue';
 import ConteinersDashboard from '@/components/ConteinersDashboard.vue';
 import CarregandoTela from '@/components/carregandoTela.vue';
 import GraficoProjecaoProducao from '@/components/GraficoProjecaoProducao.vue';
+import ModalBase from '@/components/ModalBase.vue';
+import CampoFormulario from '@/components/CampoFormulario.vue';
 
 import { useAuthStore } from '@/store/store';
 import { io } from 'socket.io-client';
-import Swal from 'sweetalert2';
+import AlertaConfirmacao from '@/services/alertaConfirmacao';
 import api from '@/Axios';
 import router from '@/router';
 import ProducaoDia from '@/components/ProducaoDia.vue';
@@ -152,6 +156,8 @@ export default {
     CarregandoTela,
     GraficosIntercorrencias,
     GraficoProjecaoProducao,
+    ModalBase,
+    CampoFormulario,
   },
   data() {
     return {
@@ -312,7 +318,7 @@ export default {
       // recarrega mantendo a seleção do usuário.
       this.$refs.evolucaoProducao?.recarregar();
 
-      Swal.fire({
+      AlertaConfirmacao.fire({
         toast: true,
         position: 'top-end',
         icon: 'success',
@@ -413,7 +419,7 @@ export default {
         !this.formIntercorrencia.notas ||
         !this.formIntercorrencia.classificacao
       ) {
-        Swal.fire('Erro', 'Por favor, preencha todos os campos obrigatórios.', 'error');
+        AlertaConfirmacao.fire('Erro', 'Por favor, preencha todos os campos obrigatórios.', 'error');
         return;
       }
 
@@ -423,7 +429,7 @@ export default {
           headers: { Authorization: token },
         });
 
-        Swal.fire('Sucesso', 'Intercorrência registrada com sucesso!', 'success');
+        AlertaConfirmacao.fire('Sucesso', 'Intercorrência registrada com sucesso!', 'success');
         this.fecharModalImprodutivo();
         // Atualiza APENAS a seção afetada (não recarrega peças/produção).
         invalidar(chaveGet('/intercorrencias'));
@@ -431,7 +437,7 @@ export default {
       } catch (err) {
         this.fecharModalImprodutivo();
         console.error('Erro ao salvar intercorrência:', err);
-        Swal.fire('Erro', 'Ocorreu um erro ao registrar a intercorrência.', 'error');
+        AlertaConfirmacao.fire('Erro', 'Ocorreu um erro ao registrar a intercorrência.', 'error');
       }
     },
     // GET /pecas — mesma URL/parâmetros usados por <ProducaoDia> (índice de
@@ -487,7 +493,7 @@ export default {
       ];
 
       if (!todasPecas.length) {
-        return Swal.fire('Aviso', 'Nenhuma OP disponível.', 'info');
+        return AlertaConfirmacao.fire('Aviso', 'Nenhuma OP disponível.', 'info');
       }
 
       const opOptions = {};
@@ -496,7 +502,7 @@ export default {
       });
 
       // 2️⃣ Selecionar OP
-      const { value: id_da_op } = await Swal.fire({
+      const { value: id_da_op } = await AlertaConfirmacao.fire({
         title: 'Selecionar OP',
         input: 'select',
         inputOptions: opOptions,
@@ -510,7 +516,7 @@ export default {
       if (!id_da_op) return;
 
       // 3️⃣ Inserir meta
-      const { value: meta } = await Swal.fire({
+      const { value: meta } = await AlertaConfirmacao.fire({
         title: 'Adicionar Meta',
         input: 'number',
         inputLabel: 'Quantidade de peças para a meta',
@@ -521,7 +527,7 @@ export default {
         cancelButtonText: 'Cancelar',
         preConfirm: (value) => {
           if (!value || value <= 0) {
-            Swal.showValidationMessage('Quantidade inválida');
+            AlertaConfirmacao.showValidationMessage('Quantidade inválida');
           }
           return value;
         }
@@ -543,7 +549,7 @@ export default {
           headers: { Authorization: token },
         });
 
-        Swal.fire('Sucesso', 'Meta adicionada com sucesso!', 'success');
+        AlertaConfirmacao.fire('Sucesso', 'Meta adicionada com sucesso!', 'success');
 
         // O POST invalidou os dados: não reaproveita requisições em andamento.
         invalidar(chaveGet('/pecas'));
@@ -553,7 +559,7 @@ export default {
 
       } catch (err) {
         console.error('Erro ao adicionar meta:', err);
-        Swal.fire('Erro', 'Erro ao adicionar meta.', 'error');
+        AlertaConfirmacao.fire('Erro', 'Erro ao adicionar meta.', 'error');
       }
     },
     async getIntercorrencias() {

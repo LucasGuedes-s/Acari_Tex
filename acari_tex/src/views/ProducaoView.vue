@@ -94,69 +94,46 @@
             </div>
           </div>
 
-          <div class="table-responsive">
-            <table class="table table-hover align-middle">
-              <thead>
-                <tr>
-                  <th>Descrição</th>
-                  <th>Status</th>
-                  <th>Quantidade</th>
-                  <th>Data</th>
-                  <th style="width: 260px;">Ações</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                <tr v-for="peca in pecasFiltradas" :key="peca.id_da_op">
-                  <td>{{ peca.descricao }}</td>
-
-                  <td>
-                    <span class="status-text" :class="'status-' + peca.status">
-                      {{ traduzStatus(peca.status) }}
-                    </span>
-                  </td>
-
-                  <td>{{ peca.quantidade_pecas }}</td>
-
-                  <td>{{ formatarData(peca.data_do_pedido) }}</td>
-
-                  <td class="text-center">
-                    <div class="dropdown">
-                      <button class="btn-menu" type="button" data-bs-toggle="dropdown">⋮</button>
-
-                      <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                        <li>
-                          <button class="dropdown-item" @click="$router.push(`/pecas/${peca.id_da_op}`)">
-                            🔍 Detalhar
-                          </button>
-                        </li>
-
-                        <li>
-                          <button class="dropdown-item" @click="abrirDuplicarModal(peca)">
-                            📄 Duplicar
-                          </button>
-                        </li>
-
-                        <li>
-                          <hr class="dropdown-divider">
-                        </li>
-
-                        <li>
-                          <button class="dropdown-item text-danger" @click="deletarPeca(peca.id_da_op)">
-                            🗑️ Excluir
-                          </button>
-                        </li>
-                      </ul>
-                    </div>
-                  </td>
-                </tr>
-
-                <tr v-if="!pecasFiltradas.length">
-                  <td colspan="5" class="text-center text-muted py-4">Nenhuma OP encontrada.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <TabelaDados
+            :colunas="colunasPecas"
+            :linhas="pecasFiltradas"
+            row-key="id_da_op"
+            texto-vazio="Nenhuma OP encontrada."
+          >
+            <template #celula-status="{ linha }">
+              <span class="status-text" :class="'status-' + linha.status">
+                {{ traduzStatus(linha.status) }}
+              </span>
+            </template>
+            <template #celula-data_do_pedido="{ linha }">
+              {{ formatarData(linha.data_do_pedido) }}
+            </template>
+            <template #celula-acoes="{ linha }">
+              <div class="dropdown">
+                <button class="btn-menu" type="button" data-bs-toggle="dropdown">⋮</button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                  <li>
+                    <button class="dropdown-item" @click="$router.push(`/pecas/${linha.id_da_op}`)">
+                      🔍 Detalhar
+                    </button>
+                  </li>
+                  <li>
+                    <button class="dropdown-item" @click="abrirDuplicarModal(linha)">
+                      📄 Duplicar
+                    </button>
+                  </li>
+                  <li>
+                    <hr class="dropdown-divider">
+                  </li>
+                  <li>
+                    <button class="dropdown-item text-danger" @click="deletarPeca(linha.id_da_op)">
+                      🗑️ Excluir
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            </template>
+          </TabelaDados>
         </div>
 
       </div>
@@ -171,7 +148,8 @@ import DashboardCard from '@/components/DashboardCard.vue';
 import draggable from 'vuedraggable';
 import api from '@/Axios';
 import carregandoTela from '@/components/carregandoTela.vue';
-import Swal from 'sweetalert2';
+import AlertaConfirmacao from '@/services/alertaConfirmacao';
+import TabelaDados from '@/components/TabelaDados.vue';
 import router from '@/router';
 
 export default {
@@ -180,7 +158,8 @@ export default {
     SidebarNav,
     DashboardCard,
     draggable,
-    carregandoTela
+    carregandoTela,
+    TabelaDados
   },
   setup() {
     const store = useAuthStore();
@@ -192,6 +171,13 @@ export default {
       visao: 'quadro',
       filtroDescricao: '',
       filtroStatus: '',
+      colunasPecas: [
+        { key: 'descricao', label: 'Descrição' },
+        { key: 'status', label: 'Status' },
+        { key: 'quantidade_pecas', label: 'Quantidade' },
+        { key: 'data_do_pedido', label: 'Data' },
+        { key: 'acoes', label: 'Ações', class: 'text-center' }
+      ],
       pecas: {
         nao_iniciado: [],
         em_progresso: [],
@@ -296,7 +282,7 @@ export default {
         this.pecas = this.normalizePecas(data.peca);
       } catch (error) {
         console.error("Erro ao buscar os dados:", error);
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'error',
           title: 'Erro ao carregar',
           text: error.response?.data?.message || error.message || 'Não foi possível carregar as ordens de produção.'
@@ -308,7 +294,7 @@ export default {
     },
 
     async abrirOpcoesStatus(item) {
-      const { value: novoStatus } = await Swal.fire({
+      const { value: novoStatus } = await AlertaConfirmacao.fire({
         title: 'Alterar Status',
         input: 'select',
         inputOptions: {
@@ -341,7 +327,7 @@ export default {
         { headers: { Authorization: `${token}` } }
       );
       if (resposta.status === 200) {
-        Swal.fire({
+        AlertaConfirmacao.fire({
           toast: true,
           position: 'top-end',
           icon: 'success',
@@ -372,7 +358,7 @@ export default {
     },
 
     async deletarPeca(pecaId) {
-      const { isConfirmed } = await Swal.fire({
+      const { isConfirmed } = await AlertaConfirmacao.fire({
         title: 'Confirmação',
         text: 'Deseja excluir esta peça?',
         icon: 'warning',
@@ -389,15 +375,15 @@ export default {
           headers: { Authorization: `${token}` },
         });
 
-        Swal.fire('Excluído!', 'Sucesso.', 'success');
+        AlertaConfirmacao.fire('Excluído!', 'Sucesso.', 'success');
         this.buscarPecas();
       } catch {
-        Swal.fire('Erro', 'Falha ao excluir.', 'error');
+        AlertaConfirmacao.fire('Erro', 'Falha ao excluir.', 'error');
       }
     },
 
     async abrirDuplicarModal(peca) {
-      const { value: formValues } = await Swal.fire({
+      const { value: formValues } = await AlertaConfirmacao.fire({
         title: 'Duplicar OP',
         html:
           `<input id="nome" class="swal2-input" placeholder="Novo nome">` +
@@ -410,7 +396,7 @@ export default {
           const quantidade = document.getElementById('qtd').value;
 
           if (!nome || !quantidade) {
-            Swal.showValidationMessage('Preencha tudo');
+            AlertaConfirmacao.showValidationMessage('Preencha tudo');
             return false;
           }
 
@@ -433,11 +419,11 @@ export default {
         }, {
           headers: { Authorization: `${token}` },
         });
-        Swal.fire('Sucesso!', 'OP duplicada.', 'success');
+        AlertaConfirmacao.fire('Sucesso!', 'OP duplicada.', 'success');
         this.buscarPecas();
 
       } catch {
-        Swal.fire('Erro', 'Não foi possível duplicar.', 'error');
+        AlertaConfirmacao.fire('Erro', 'Não foi possível duplicar.', 'error');
       }
     },
   },

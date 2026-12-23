@@ -80,7 +80,7 @@
 import Sidebar from '@/components/Sidebar.vue'
 import TituloSubtitulo from '@/components/TituloSubtitulo.vue'
 import router from '@/router'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 import { useAuthStore } from '@/store/store'
 import api from '@/Axios'
 
@@ -131,7 +131,7 @@ export default {
         this.equipesDisponiveis = data.equipes || []
       } catch (error) {
         console.error('Erro ao carregar equipes:', error)
-        Swal.fire('Erro', 'Não foi possível carregar as equipes.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Não foi possível carregar as equipes.', 'error')
       }
     },
 
@@ -160,7 +160,7 @@ export default {
         return response.data.fileUrl
       } catch (error) {
         console.error('Erro ao enviar imagem:', error)
-        Swal.fire('Erro', 'Não foi possível enviar a imagem.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Não foi possível enviar a imagem.', 'error')
         return null
       }
     },
@@ -168,13 +168,13 @@ export default {
     async cadastrarFuncionario() {
       try {
         const token = this.store.pegar_token
-        Swal.fire({
+        AlertaConfirmacao.fire({
           title: 'Cadastrando funcionário...',
           text: 'Aguarde um momento.',
           allowOutsideClick: false,
           allowEscapeKey: false,
           didOpen: () => {
-            Swal.showLoading()
+            AlertaConfirmacao.showLoading()
           }
         })
         // 1️⃣ Envia a imagem primeiro
@@ -190,10 +190,10 @@ export default {
             'Content-Type': 'application/json'
           }
         })
-        Swal.close()
+        AlertaConfirmacao.close()
 
         if (response.status === 201) {
-          Swal.fire({
+          AlertaConfirmacao.fire({
             icon: 'success',
             title: 'Funcionário cadastrado com sucesso!',
             timer: 2000,
@@ -203,7 +203,7 @@ export default {
         } 
       } catch (error) {
         console.error('Erro ao cadastrar funcionário:', error)
-        Swal.fire('Erro', 'Erro ao cadastrar. Verifique os dados.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Erro ao cadastrar. Verifique os dados.', 'error')
       }
     }
   }

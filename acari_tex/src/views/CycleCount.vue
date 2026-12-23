@@ -192,41 +192,32 @@
             Nenhuma sessão encontrada com os filtros atuais.
           </div>
 
-          <div v-else class="table-responsive cc-tabela-wrap">
-            <table class="table table-hover align-middle mb-0">
-              <thead>
-                <tr>
-                  <th>Estação</th>
-                  <th>Funcionário</th>
-                  <th>OP</th>
-                  <th>Operação</th>
-                  <th>Início</th>
-                  <th>Fim</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="sessao in sessoesFiltradas"
-                  :key="sessao.id"
-                  class="cc-linha-clicavel"
-                  @click="abrirDetalhes(sessao)"
-                >
-                  <td class="cc-mono">{{ sessao.station_id }}</td>
-                  <td>{{ nomeFuncionario(sessao.operator_id) || sessao.operator_id }}</td>
-                  <td>#{{ sessao.op_id ?? '-' }}</td>
-                  <td>{{ sessao.operation || '-' }}</td>
-                  <td>{{ formatarDataHora(sessao.started_at) }}</td>
-                  <td>{{ formatarDataHora(sessao.closed_at) }}</td>
-                  <td>
-                    <span class="cc-badge-estado" :class="sessao.ativa ? 'cc-estado-confirmado' : 'cc-estado-outro'">
-                      {{ sessao.ativa ? 'Ativa' : 'Encerrada' }}
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <TabelaDados
+            v-else
+            class="cc-tabela-wrap"
+            :colunas="colunasSessoes"
+            :linhas="sessoesFiltradas"
+            row-key="id"
+            clicavel
+            texto-vazio="Nenhuma sessão encontrada com os filtros atuais."
+            @linha-click="abrirDetalhes"
+          >
+            <template #celula-station_id="{ linha }">
+              <span class="cc-mono">{{ linha.station_id }}</span>
+            </template>
+            <template #celula-operator_id="{ linha }">
+              {{ nomeFuncionario(linha.operator_id) || linha.operator_id }}
+            </template>
+            <template #celula-op_id="{ linha }">#{{ linha.op_id ?? '-' }}</template>
+            <template #celula-operation="{ linha }">{{ linha.operation || '-' }}</template>
+            <template #celula-started_at="{ linha }">{{ formatarDataHora(linha.started_at) }}</template>
+            <template #celula-closed_at="{ linha }">{{ formatarDataHora(linha.closed_at) }}</template>
+            <template #celula-status="{ linha }">
+              <span class="cc-badge-estado" :class="linha.ativa ? 'cc-estado-confirmado' : 'cc-estado-outro'">
+                {{ linha.ativa ? 'Ativa' : 'Encerrada' }}
+              </span>
+            </template>
+          </TabelaDados>
         </section>
       </div>
 
@@ -255,7 +246,8 @@ import CycleCountEvents from '@/components/cyclecount/CycleCountEvents.vue';
 
 import api from '@/Axios';
 import { useAuthStore } from '@/store/store';
-import Swal from 'sweetalert2';
+import AlertaConfirmacao from '@/services/alertaConfirmacao';
+import TabelaDados from '@/components/TabelaDados.vue';
 import router from '@/router';
 import {
   listarSessoes,
@@ -280,6 +272,7 @@ export default {
     CycleCountSessionModal,
     CycleCountHealth,
     CycleCountEvents,
+    TabelaDados,
   },
 
   data() {
@@ -299,6 +292,15 @@ export default {
 
       sessaoSelecionada: null,
       modalAberto: false,
+      colunasSessoes: [
+        { key: 'station_id', label: 'Estação' },
+        { key: 'operator_id', label: 'Funcionário' },
+        { key: 'op_id', label: 'OP' },
+        { key: 'operation', label: 'Operação' },
+        { key: 'started_at', label: 'Início' },
+        { key: 'closed_at', label: 'Fim' },
+        { key: 'status', label: 'Status' },
+      ],
 
       filtros: {
         estacao: '',
@@ -551,7 +553,7 @@ export default {
     },
 
     async confirmarEncerramento(sessao) {
-      const resultado = await Swal.fire({
+      const resultado = await AlertaConfirmacao.fire({
         title: 'Encerrar sessão?',
         text: 'A estação deixará de registrar eventos nesta sessão. Os eventos já registrados serão preservados.',
         icon: 'warning',
@@ -566,7 +568,7 @@ export default {
 
       try {
         await encerrarSessao(sessao.station_id, this.token);
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'success',
           title: 'Sessão encerrada com sucesso.',
           timer: 1800,
@@ -576,7 +578,7 @@ export default {
         await this.carregarSessoes();
       } catch (err) {
         console.error('Erro ao encerrar sessão:', err);
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'error',
           title: 'Erro ao encerrar',
           text: err?.response?.data?.message || 'Não foi possível encerrar a sessão.',

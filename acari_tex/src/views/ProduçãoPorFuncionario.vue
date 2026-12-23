@@ -22,44 +22,29 @@
             <!-- Produção do Funcionário -->
             <div v-if="producao.length" class="card p-3 mt-3 shadow-sm">
               <h5>📊 Produção Registrada</h5>
-              <table class="table table-striped">
-                <thead>
-                  <tr>
-                    <th>Etapa</th>
-                    <th>Tempo (min)</th>
-                    <th>Qtd. Peças</th>
-                    <th>Produção/min</th>
-                    <th>Projeção Turno</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(item, i) in producao" :key="i">
-                    <td>{{ item.etapa }}</td>
-                    <td>{{ item.tempo_minutos }}</td>
-                    <td>{{ item.quantidade_pecas }}</td>
-                    <td>{{ (item.quantidade_pecas / item.tempo_minutos).toFixed(2) }}</td>
-                    <td>{{ calcularProjecao(item) }}</td>
-                  </tr>
-                </tbody>
-              </table>
+              <TabelaDados :colunas="colunasProducao" :linhas="producao" texto-vazio="Nenhuma produção registrada.">
+                <template #celula-producao_min="{ linha }">
+                  {{ (linha.quantidade_pecas / linha.tempo_minutos).toFixed(2) }}
+                </template>
+                <template #celula-projecao="{ linha }">
+                  {{ calcularProjecao(linha) }}
+                </template>
+              </TabelaDados>
             </div>
 
             <!-- Formulário para registrar novo tempo -->
             <div class="card p-3 mt-3 shadow-sm">
               <h5>📝 Registrar Produção</h5>
               <form @submit.prevent="registrarTempo">
-                <div class="mb-3">
-                  <label class="form-label">Etapa</label>
+                <CampoFormulario rotulo="Etapa" obrigatorio classe="mb-3">
                   <input v-model="novoTempo.etapa" class="form-control" required />
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Tempo (minutos)</label>
+                </CampoFormulario>
+                <CampoFormulario rotulo="Tempo (minutos)" obrigatorio classe="mb-3">
                   <input v-model.number="novoTempo.tempo_minutos" type="number" min="1" class="form-control" required />
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Quantidade de Peças</label>
+                </CampoFormulario>
+                <CampoFormulario rotulo="Quantidade de Peças" obrigatorio classe="mb-3">
                   <input v-model.number="novoTempo.quantidade_pecas" type="number" min="1" class="form-control" required />
-                </div>
+                </CampoFormulario>
                 <button type="submit" class="btn btn-primary">Salvar</button>
               </form>
             </div>
@@ -73,11 +58,13 @@
 <script>
 import Sidebar from '@/components/Sidebar.vue';
 import TituloSubtitulo from '@/components/TituloSubtitulo.vue';
+import TabelaDados from '@/components/TabelaDados.vue';
+import CampoFormulario from '@/components/CampoFormulario.vue';
 import api from '@/Axios';
 
 export default {
   name: 'ProducaoPorFuncionario',
-  components: { Sidebar, TituloSubtitulo },
+  components: { Sidebar, TituloSubtitulo, TabelaDados, CampoFormulario },
   props: {
     emailFuncionario: { type: String, default: '' }
   },
@@ -85,6 +72,13 @@ export default {
     return {
       funcionario: null,
       producao: [],
+      colunasProducao: [
+        { key: 'etapa', label: 'Etapa' },
+        { key: 'tempo_minutos', label: 'Tempo (min)' },
+        { key: 'quantidade_pecas', label: 'Qtd. Peças' },
+        { key: 'producao_min', label: 'Produção/min' },
+        { key: 'projecao', label: 'Projeção Turno' },
+      ],
       novoTempo: {
         etapa: '',
         tempo_minutos: null,

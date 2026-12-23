@@ -53,7 +53,7 @@
 import SidebarNav from '@/components/Sidebar.vue'
 import { useAuthStore } from '@/store/store'
 import api from '@/Axios'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 import { saveAs } from 'file-saver'
 
 const ROTULOS_PERIODO = {
@@ -175,7 +175,7 @@ export default {
       const hoje = this.dataAtual()
       const agora = new Date()
 
-      const { value: filtros, isConfirmed } = await Swal.fire({
+      const { value: filtros, isConfirmed } = await AlertaConfirmacao.fire({
         title: titulo,
         width: 560,
         buttonsStyling: false,
@@ -241,7 +241,7 @@ export default {
         confirmButtonText: 'Continuar',
         cancelButtonText: 'Cancelar',
         didOpen: () => {
-          const popup = Swal.getPopup()
+          const popup = AlertaConfirmacao.getPopup()
           const radios = popup.querySelectorAll('input[name="rel-tipo"]')
           const rotuloInicio = popup.querySelector('label[for="rel-inicial"]')
 
@@ -272,19 +272,19 @@ export default {
           const quinzena = document.getElementById('rel-quinzena').value
 
           if (tipo === 'diario' && !dataInicial) {
-            Swal.showValidationMessage('Informe a data.')
+            AlertaConfirmacao.showValidationMessage('Informe a data.')
             return false
           }
 
           if (['semanal', 'personalizado'].includes(tipo)) {
             if (!dataInicial || !dataFinal || dataInicial > dataFinal) {
-              Swal.showValidationMessage('Informe um intervalo de datas válido.')
+              AlertaConfirmacao.showValidationMessage('Informe um intervalo de datas válido.')
               return false
             }
           }
 
           if (['mensal', 'quinzenal'].includes(tipo) && !ano) {
-            Swal.showValidationMessage('Informe o ano.')
+            AlertaConfirmacao.showValidationMessage('Informe o ano.')
             return false
           }
 
@@ -359,7 +359,7 @@ export default {
           mensagem = dados.message
         }
 
-        Swal.fire('Erro', mensagem, 'error')
+        AlertaConfirmacao.fire('Erro', mensagem, 'error')
       } finally {
         this.processando = false
         this.processandoId = null

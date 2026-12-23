@@ -57,7 +57,7 @@
 import SidebarNav from '@/components/Sidebar.vue'
 import draggable from 'vuedraggable'
 import api from '@/Axios'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 import { useAuthStore } from '@/store/store'
 import TituloSubtitulo from '@/components/TituloSubtitulo.vue'
 import router from '@/router'
@@ -142,13 +142,13 @@ export default {
         });
       } catch (err) {
         console.error('Erro ao carregar dados', err);
-        Swal.fire('Erro', 'Não foi possível carregar os dados', 'error');
+        AlertaConfirmacao.fire('Erro', 'Não foi possível carregar os dados', 'error');
       }
     },
 
     async criarEquipe() {
       try {
-        const { value: nome } = await Swal.fire({
+        const { value: nome } = await AlertaConfirmacao.fire({
           title: 'Nova Equipe',
           input: 'text',
           inputLabel: 'Digite o nome da equipe',
@@ -165,7 +165,7 @@ export default {
 
         // Passo 2: selecionar funcionários disponíveis (checkboxes)
         if (!this.board[0] || this.board[0].funcionarios.length === 0) {
-          Swal.fire('Atenção', 'Não há funcionários disponíveis para adicionar', 'warning');
+          AlertaConfirmacao.fire('Atenção', 'Não há funcionários disponíveis para adicionar', 'warning');
           return;
         }
 
@@ -177,7 +177,7 @@ export default {
             </div>
           `).join('');
 
-        const { value: funcionariosSelecionados } = await Swal.fire({
+        const { value: funcionariosSelecionados } = await AlertaConfirmacao.fire({
           title: 'Selecione os funcionários',
           html: `<div style="text-align:left; max-height:220px; overflow-y:auto;">${htmlCheckboxes}</div>`,
           showCancelButton: true,
@@ -187,7 +187,7 @@ export default {
             const checked = Array.from(document.querySelectorAll('input[type="checkbox"]:checked'))
               .map(cb => cb.value); // valores são emails (strings)
             if (checked.length === 0) {
-              Swal.showValidationMessage('Selecione pelo menos 1 funcionário');
+              AlertaConfirmacao.showValidationMessage('Selecione pelo menos 1 funcionário');
               return false;
             }
             return checked;
@@ -225,12 +225,12 @@ export default {
 
         this.board[0].funcionarios = this.board[0].funcionarios
           .filter(f => !funcionariosSelecionados.includes(f.email));
-        Swal.fire('Sucesso', 'Equipe criada com sucesso', 'success');
+        AlertaConfirmacao.fire('Sucesso', 'Equipe criada com sucesso', 'success');
         this.carregarDados();
 
       } catch (err) {
         console.error('Erro criar equipe', err);
-        Swal.fire('Erro', 'Não foi possível criar a equipe', 'error');
+        AlertaConfirmacao.fire('Erro', 'Não foi possível criar a equipe', 'error');
       }
     },
 
@@ -260,7 +260,7 @@ export default {
             novaEquipeId
           }, { headers: { Authorization: token } });
           if(res.status === 200){
-            Swal.fire({
+            AlertaConfirmacao.fire({
               toast: true,               // ativa estilo de notificação
               position: 'top-end',       // canto superior direito
               icon: 'success',           // 'success', 'error', 'warning', 'info', 'question'
@@ -274,7 +274,7 @@ export default {
         }
       } catch (err) {
         console.error('Erro mover funcionário', err);
-        Swal.fire('Erro', 'Não foi possível salvar a movimentação', 'error');
+        AlertaConfirmacao.fire('Erro', 'Não foi possível salvar a movimentação', 'error');
        
       }
     }

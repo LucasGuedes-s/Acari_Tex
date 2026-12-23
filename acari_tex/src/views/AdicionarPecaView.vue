@@ -407,7 +407,7 @@ import Sidebar from "@/components/Sidebar.vue";
 //import TituloSubtitulo from "@/components/TituloSubtitulo.vue";
 import router from "@/router";
 import { useAuthStore } from "@/store/store";
-import Swal from "sweetalert2";
+import AlertaConfirmacao from "@/services/alertaConfirmacao";
 import api from "@/Axios";
 import carregandoTela from "@/components/carregandoTela.vue";
 import GraficoTempoPadrao from "@/components/GraficoTempoPadrao.vue";
@@ -588,7 +588,7 @@ export default {
     },
 
     async cadastrarPecaPorPlanilha() {
-      const { value: file } = await Swal.fire({
+      const { value: file } = await AlertaConfirmacao.fire({
         title: "Upload de Planilha",
         text: "Selecione um arquivo Excel (.xlsx) para cadastrar a peça.",
         input: "file",
@@ -604,12 +604,12 @@ export default {
         formData.append("arquivo", file);
 
         try {
-          Swal.fire({
+          AlertaConfirmacao.fire({
             title: "Enviando planilha...",
             text: "Por favor, aguarde",
             allowOutsideClick: false,
             allowEscapeKey: false,
-            didOpen: () => Swal.showLoading(),
+            didOpen: () => AlertaConfirmacao.showLoading(),
           });
 
           const token = this.store.pegar_token;
@@ -618,12 +618,12 @@ export default {
           });
 
           console.log("Resposta do upload:", response.data);
-          Swal.close();
-          Swal.fire({ icon: "success", title: "Sucesso!", text: "Peça cadastrada com sucesso!", confirmButtonColor: "#1e8a52" });
+          AlertaConfirmacao.close();
+          AlertaConfirmacao.fire({ icon: "success", title: "Sucesso!", text: "Peça cadastrada com sucesso!", confirmButtonColor: "#1e8a52" });
           router.push("/dashboard");
         } catch (error) {
-          Swal.close();
-          Swal.fire({ icon: "error", title: "Erro", text: "Não foi possível cadastrar pelo arquivo.", confirmButtonColor: "#1e8a52" });
+          AlertaConfirmacao.close();
+          AlertaConfirmacao.fire({ icon: "error", title: "Erro", text: "Não foi possível cadastrar pelo arquivo.", confirmButtonColor: "#1e8a52" });
         }
       }
     },
@@ -807,7 +807,7 @@ export default {
       this.limparImportacaoPdf();
       this.etapa = 1;
 
-      Swal.fire({
+      AlertaConfirmacao.fire({
         toast: true,
         position: "top-end",
         icon: "success",
@@ -846,7 +846,7 @@ export default {
 
     async adicionarPeca() {
       if (!this.novaPeca.descricao) {
-        Swal.fire({ icon: "warning", title: "Atenção", text: "Preencha ao menos a descrição da peça.", confirmButtonColor: "#1e8a52" });
+        AlertaConfirmacao.fire({ icon: "warning", title: "Atenção", text: "Preencha ao menos a descrição da peça.", confirmButtonColor: "#1e8a52" });
         return;
       }
 
@@ -873,7 +873,7 @@ export default {
         );
 
         if (response.status === 201) {
-          Swal.fire({
+          AlertaConfirmacao.fire({
             icon: "success",
             title: "Peça cadastrada!",
             text: "Sua peça foi adicionada com sucesso.",
@@ -882,7 +882,7 @@ export default {
             showConfirmButton: false,
           });
         } else {
-          Swal.fire({ icon: "error", title: "Erro ao adicionar", text: "Tente novamente mais tarde.", confirmButtonColor: "#1e8a52" });
+          AlertaConfirmacao.fire({ icon: "error", title: "Erro ao adicionar", text: "Tente novamente mais tarde.", confirmButtonColor: "#1e8a52" });
         }
 
         this.resetForm();
@@ -890,7 +890,7 @@ export default {
         router.push("/dashboard");
       } catch (error) {
         this.loading = false;
-        Swal.fire({ icon: "error", title: "Erro", text: "Não foi possível cadastrar a peça. Tente novamente.", confirmButtonColor: "#1e8a52" });
+        AlertaConfirmacao.fire({ icon: "error", title: "Erro", text: "Não foi possível cadastrar a peça. Tente novamente.", confirmButtonColor: "#1e8a52" });
       }
     },
 

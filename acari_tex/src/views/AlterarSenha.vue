@@ -46,7 +46,7 @@
 
 <script>
 import api from '@/Axios';
-import Swal from 'sweetalert2';
+import AlertaConfirmacao from '@/services/alertaConfirmacao';
 
 export default {
   name: "TelaSolicitarSenha",
@@ -65,13 +65,13 @@ export default {
       try {
         const res = await api.post(`/solicitar/alteracao-senha/${email}`)
         if(res.data.status === 201){
-          Swal.fire('Sucesso', 'Foi enviado ao seu E-mail o link de alteração', 'success')
+          AlertaConfirmacao.fire('Sucesso', 'Foi enviado ao seu E-mail o link de alteração', 'success')
         }
         else{
-          Swal.fire('Erro', `Erro ao solicitar alteração de senha`)
+          AlertaConfirmacao.fire('Erro', `Erro ao solicitar alteração de senha`)
         }
       } catch (error) {
-        Swal.fire('Erro', `Erro ao solicitar alteração de senha`)
+        AlertaConfirmacao.fire('Erro', `Erro ao solicitar alteração de senha`)
         this.mensagem = "Ocorreu um erro. Tente novamente mais tarde.";
       } finally {
         this.loading = false;

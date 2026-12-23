@@ -659,7 +659,7 @@ import SidebarNav from "@/components/Sidebar.vue"
 import carregandoTela from "@/components/carregandoTela.vue"
 import { useAuthStore } from "@/store/store"
 import api from "@/Axios"
-import Swal from "sweetalert2"
+import AlertaConfirmacao from "@/services/alertaConfirmacao"
 
 export default {
   name: "EtapasView",
@@ -808,17 +808,17 @@ export default {
 
     async salvarNovaEtapa() {
       if (!this.novaEtapa.descricao) {
-        return Swal.fire("Aviso", "A descrição é obrigatória.", "warning")
+        return AlertaConfirmacao.fire("Aviso", "A descrição é obrigatória.", "warning")
       }
       try {
         await api.post("/adicionar/etapa", this.novaEtapa, {
           headers: { Authorization: this.store.pegar_token },
         })
-        Swal.fire({ icon: "success", title: "Etapa criada!", timer: 1500, showConfirmButton: false })
+        AlertaConfirmacao.fire({ icon: "success", title: "Etapa criada!", timer: 1500, showConfirmButton: false })
         this.showModalNova = false
         this.buscarEtapas()
       } catch {
-        Swal.fire("Erro", "Não foi possível criar a etapa.", "error")
+        AlertaConfirmacao.fire("Erro", "Não foi possível criar a etapa.", "error")
       }
     },
 
@@ -830,11 +830,11 @@ export default {
     async salvarEdicao() {
       try {
         this.showModalEditar = false
-        Swal.fire({
+        AlertaConfirmacao.fire({
           title: "Salvando...",
           allowOutsideClick: false,
           didOpen: () => {
-            Swal.showLoading()
+            AlertaConfirmacao.showLoading()
           },
         })
         const token = this.store.pegar_token
@@ -842,19 +842,19 @@ export default {
           headers: { Authorization: token },
         })
 
-        Swal.close()
+        AlertaConfirmacao.close()
 
-        Swal.fire({ icon: "success", title: "Etapa atualizada!", timer: 1500, showConfirmButton: false })
+        AlertaConfirmacao.fire({ icon: "success", title: "Etapa atualizada!", timer: 1500, showConfirmButton: false })
 
         this.buscarEtapas()
       } catch {
         console.error("Erro ao atualizar etapa:", this.etapaEdicao)
-        Swal.fire("Erro", "Não foi possível salvar a etapa.", "error")
+        AlertaConfirmacao.fire("Erro", "Não foi possível salvar a etapa.", "error")
       }
     },
 
     async confirmarExclusao(id) {
-      const { isConfirmed } = await Swal.fire({
+      const { isConfirmed } = await AlertaConfirmacao.fire({
         title: "Excluir Etapa?",
         text: "Esta ação não pode ser desfeita.",
         icon: "warning",
@@ -867,10 +867,10 @@ export default {
           await api.delete(`/etapa/${id}`, {
             headers: { Authorization: this.store.pegar_token },
           })
-          Swal.fire({ icon: "success", title: "Excluída!", timer: 1500, showConfirmButton: false })
+          AlertaConfirmacao.fire({ icon: "success", title: "Excluída!", timer: 1500, showConfirmButton: false })
           this.buscarEtapas()
         } catch {
-          Swal.fire("Erro", "Não foi possível excluir a etapa.", "error")
+          AlertaConfirmacao.fire("Erro", "Não foi possível excluir a etapa.", "error")
         }
       }
     },
@@ -904,7 +904,7 @@ export default {
       const minutos = Math.round(this.tempo / 60)
       this.etapaEdicao.tempo_padrao = minutos
       this.showModalCronometro = false
-      Swal.fire({
+      AlertaConfirmacao.fire({
         icon: "success",
         title: "Tempo adicionado!",
         text: `${minutos} min`,
@@ -945,7 +945,7 @@ export default {
         )
         .join("")
 
-      const { value, isConfirmed } = await Swal.fire({
+      const { value, isConfirmed } = await AlertaConfirmacao.fire({
         title: "Adicionar tempo de referência",
         html: `
       <div style="text-align:left">
@@ -987,12 +987,12 @@ export default {
           )
 
           if (!id_funcionario) {
-            Swal.showValidationMessage("Selecione um funcionário.")
+            AlertaConfirmacao.showValidationMessage("Selecione um funcionário.")
             return false
           }
 
           if (!tempo_minutos || tempo_minutos <= 0) {
-            Swal.showValidationMessage("Informe um tempo válido.")
+            AlertaConfirmacao.showValidationMessage("Informe um tempo válido.")
             return false
           }
 
@@ -1020,7 +1020,7 @@ export default {
           }
         )
 
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: "success",
           title: "Tempo salvo com sucesso!",
           timer: 1500,
@@ -1029,7 +1029,7 @@ export default {
       } catch (error) {
         console.error(error)
 
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: "error",
           title: "Erro",
           text:
@@ -1059,7 +1059,7 @@ export default {
 
     async salvarCronoanalise() {
       if (!this.cronoanalise.id_funcionario) {
-        return Swal.fire("Aviso", "Selecione um funcionário.", "warning")
+        return AlertaConfirmacao.fire("Aviso", "Selecione um funcionário.", "warning")
       }
 
       const payload = {
@@ -1087,13 +1087,13 @@ export default {
       }
 
       if (payload.tipo_medicao === "continua" && (!payload.tempo_total || !payload.quantidade_ciclos)) {
-        return Swal.fire("Aviso", "Informe o tempo total e a quantidade de operações.", "warning")
+        return AlertaConfirmacao.fire("Aviso", "Informe o tempo total e a quantidade de operações.", "warning")
       }
       if (payload.tipo_medicao === "repetitiva" && payload.tempos_ciclos.length === 0) {
-        return Swal.fire("Aviso", "Adicione ao menos um tempo de ciclo.", "warning")
+        return AlertaConfirmacao.fire("Aviso", "Adicione ao menos um tempo de ciclo.", "warning")
       }
       if (payload.tipo_medicao === "uph" && !payload.quantidade_hora) {
-        return Swal.fire("Aviso", "Informe a quantidade de peças produzidas em 1 hora.", "warning")
+        return AlertaConfirmacao.fire("Aviso", "Informe a quantidade de peças produzidas em 1 hora.", "warning")
       }
 
       try {
@@ -1103,7 +1103,7 @@ export default {
         })
         const tp = data.cronanalise?.tempo_padrao_TP
         this.showModalCronoanalise = false
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: "success",
           title: "Cronoanálise salva!",
           html: `<strong>${tp} min</strong>`,
@@ -1112,7 +1112,7 @@ export default {
         })
         this.buscarEtapas()
       } catch {
-        Swal.fire("Erro", "Não foi possível salvar a cronoanálise.", "error")
+        AlertaConfirmacao.fire("Erro", "Não foi possível salvar a cronoanálise.", "error")
       } finally {
         this.salvandoCrono = false
       }
@@ -1133,22 +1133,22 @@ export default {
 
     async salvarGrupoEtapas() {
       if (!this.novoGrupo.nome) {
-        return Swal.fire("Aviso", "O nome do grupo é obrigatório.", "warning")
+        return AlertaConfirmacao.fire("Aviso", "O nome do grupo é obrigatório.", "warning")
       }
       try {
         await api.post("/adicionar/etapa/grupo", this.novoGrupo, {
           headers: { Authorization: this.store.pegar_token },
         })
-        Swal.fire({ icon: "success", title: "Grupo criado!", timer: 1500, showConfirmButton: false })
+        AlertaConfirmacao.fire({ icon: "success", title: "Grupo criado!", timer: 1500, showConfirmButton: false })
         this.showModalGrupo = false
         this.buscarEtapas()
       } catch {
-        Swal.fire("Erro", "Não foi possível criar o grupo.", "error")
+        AlertaConfirmacao.fire("Erro", "Não foi possível criar o grupo.", "error")
       }
     },
 
     async cadastrarEtapasPorPlanilha() {
-      const { value: file } = await Swal.fire({
+      const { value: file } = await AlertaConfirmacao.fire({
         title: "Importar Planilha",
         text: "Selecione um arquivo Excel (.xlsx)",
         input: "file",
@@ -1160,20 +1160,20 @@ export default {
         const formData = new FormData()
         formData.append("arquivo", file)
         try {
-          Swal.fire({
+          AlertaConfirmacao.fire({
             title: "Importando...",
             allowOutsideClick: false,
-            didOpen: () => Swal.showLoading(),
+            didOpen: () => AlertaConfirmacao.showLoading(),
           })
           await api.post("/etapas/upload", formData, {
             headers: { Authorization: this.store.pegar_token, "Content-Type": "multipart/form-data" },
           })
-          Swal.close()
-          Swal.fire({ icon: "success", title: "Importado!", timer: 1500, showConfirmButton: false })
+          AlertaConfirmacao.close()
+          AlertaConfirmacao.fire({ icon: "success", title: "Importado!", timer: 1500, showConfirmButton: false })
           this.buscarEtapas()
         } catch {
-          Swal.close()
-          Swal.fire("Erro", "Não foi possível importar a planilha.", "error")
+          AlertaConfirmacao.close()
+          AlertaConfirmacao.fire("Erro", "Não foi possível importar a planilha.", "error")
         }
       }
     },

@@ -72,130 +72,110 @@
             <div class="card shadow-sm p-3">
               <h6 class="mb-3">Lançamentos</h6>
 
-              <div class="table-responsive">
-                <table class="table table-sm table-striped align-middle">
-                  <thead>
-                    <tr>
-                      <th>Data</th>
-                      <th>Tipo</th>
-                      <th>Categoria</th>
-                      <th>Valor</th>
-                      <th>Saldo</th>
-                      <th>Descrição</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="item in caixa" :key="item.id">
-                      <td>{{ formatarData(item.data) }}</td>
-                      <td>
-                        <span
-                          class="badge"
-                          :class="item.tipo === 'receita'
-                            ? 'bg-success'
-                            : 'bg-danger'"
-                        >
-                          {{ item.tipo }}
-                        </span>
-                      </td>
-                      <td>{{ item.categoria }}</td>
-                      <td>R$ {{ formatar(item.valor) }}</td>
-                      <td>R$ {{ formatar(item.saldoRestante) }}</td>
-                      <td>{{ item.descricao }}</td>
-                      <td>
-                        <button
-                          class="deletar-btn btn btn-outline-danger"
-                          @click="deletarLancamento(item.id)"
-                        >
-                          Deletar
-                        </button>
-                      </td>
-                    </tr>
-
-                    <tr v-if="caixa.length === 0">
-                      <td colspan="6" class="text-center text-muted">
-                        Nenhum lançamento encontrado
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <TabelaDados
+                :colunas="colunasLancamentos"
+                :linhas="caixa"
+                row-key="id"
+                texto-vazio="Nenhum lançamento encontrado"
+              >
+                <template #celula-data="{ linha }">
+                  {{ formatarData(linha.data) }}
+                </template>
+                <template #celula-tipo="{ linha }">
+                  <span
+                    class="badge"
+                    :class="linha.tipo === 'receita' ? 'bg-success' : 'bg-danger'"
+                  >
+                    {{ linha.tipo }}
+                  </span>
+                </template>
+                <template #celula-valor="{ linha }">R$ {{ formatar(linha.valor) }}</template>
+                <template #celula-saldoRestante="{ linha }">R$ {{ formatar(linha.saldoRestante) }}</template>
+                <template #celula-acoes="{ linha }">
+                  <button
+                    class="deletar-btn btn btn-outline-danger"
+                    @click="deletarLancamento(linha.id)"
+                  >
+                    Deletar
+                  </button>
+                </template>
+              </TabelaDados>
 
             </div>
           </div>
         </div>
 
         <!-- MODAL (FORA DO FLUXO DA TELA) -->
-        <div v-if="mostrarModal" class="modal-overlay">
-          <div class="modal-box">
-
-            <header class="modal-header">
-              <h5>Novo Lançamento</h5>
-              <button class="close-btn" @click="fecharModal">×</button>
-            </header>
-
-            <section class="modal-body">
-
-              <div class="tipo-toggle">
-                <button
-                  :class="['tipo-btn', novoLancamento.tipo === 'receita' && 'receita']"
-                  @click="novoLancamento.tipo = 'receita'"
-                >
-                  Receita
-                </button>
-                <button
-                  :class="['tipo-btn', novoLancamento.tipo === 'despesa' && 'despesa']"
-                  @click="novoLancamento.tipo = 'despesa'"
-                >
-                  Despesa
-                </button>
-              </div>
-
-              <div class="row g-3 mt-2">
-                <div class="col-md-6">
-                  <label>Nota Fiscal</label>
-                  <input class="form-control" v-model="novoLancamento.notaFiscal" />
-                </div>
-
-                <div class="col-md-6">
-                  <label>Categoria</label>
-                  <input class="form-control" v-model="novoLancamento.categoria" />
-                </div>
-
-                <div class="col-md-6">
-                  <label>Valor</label>
-                  <input type="number" step="0.01" class="form-control" v-model="novoLancamento.valor" />
-                </div>
-
-                <div class="col-md-6">
-                  <label>Data</label>
-                  <input type="date" class="form-control" v-model="novoLancamento.data" />
-                </div>
-
-                <div class="col-12">
-                  <label>Descrição</label>
-                  <textarea class="form-control" rows="2" v-model="novoLancamento.descricao"></textarea>
-                </div>
-              </div>
-
-            </section>
-
-            <footer class="modal-footer">
-              <button class="btn btn-outline-secondary" @click="fecharModal">
-                Cancelar
+        <ModalBase
+          :aberto="mostrarModal"
+          titulo="Novo Lançamento"
+          largura="520px"
+          @fechar="fecharModal"
+        >
+          <div class="modal-body">
+            <div class="tipo-toggle">
+              <button
+                :class="['tipo-btn', novoLancamento.tipo === 'receita' && 'receita']"
+                @click="novoLancamento.tipo = 'receita'"
+              >
+                Receita
               </button>
               <button
-                class="btn"
-                :class="novoLancamento.tipo === 'receita'
-                  ? 'btn-success'
-                  : 'btn-danger'"
-                @click="salvarLancamento"
+                :class="['tipo-btn', novoLancamento.tipo === 'despesa' && 'despesa']"
+                @click="novoLancamento.tipo = 'despesa'"
               >
-                Salvar
+                Despesa
               </button>
-            </footer>
+            </div>
 
+            <div class="row g-3 mt-2">
+              <div class="col-md-6">
+                <CampoFormulario rotulo="Nota Fiscal">
+                  <input class="form-control" v-model="novoLancamento.notaFiscal" />
+                </CampoFormulario>
+              </div>
+
+              <div class="col-md-6">
+                <CampoFormulario rotulo="Categoria">
+                  <input class="form-control" v-model="novoLancamento.categoria" />
+                </CampoFormulario>
+              </div>
+
+              <div class="col-md-6">
+                <CampoFormulario rotulo="Valor">
+                  <input type="number" step="0.01" class="form-control" v-model="novoLancamento.valor" />
+                </CampoFormulario>
+              </div>
+
+              <div class="col-md-6">
+                <CampoFormulario rotulo="Data">
+                  <input type="date" class="form-control" v-model="novoLancamento.data" />
+                </CampoFormulario>
+              </div>
+
+              <div class="col-12">
+                <CampoFormulario rotulo="Descrição">
+                  <textarea class="form-control" rows="2" v-model="novoLancamento.descricao"></textarea>
+                </CampoFormulario>
+              </div>
+            </div>
           </div>
-        </div>
+
+          <template #footer>
+            <button class="btn btn-outline-secondary" @click="fecharModal">
+              Cancelar
+            </button>
+            <button
+              class="btn"
+              :class="novoLancamento.tipo === 'receita'
+                ? 'btn-success'
+                : 'btn-danger'"
+              @click="salvarLancamento"
+            >
+              Salvar
+            </button>
+          </template>
+        </ModalBase>
 
       </div>
     </main>
@@ -210,7 +190,10 @@ import { useAuthStore } from '@/store/store'
 import api from '@/Axios'
 import Chart from 'chart.js/auto'
 import router from '@/router'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
+import ModalBase from '@/components/ModalBase.vue'
+import CampoFormulario from '@/components/CampoFormulario.vue'
+import TabelaDados from '@/components/TabelaDados.vue'
 
 export default {
   name: 'RelatorioFinanceiro',
@@ -218,7 +201,10 @@ export default {
   components: {
     SidebarNav,
     carregandoTela,
-    TituloSubtitulo
+    TituloSubtitulo,
+    ModalBase,
+    CampoFormulario,
+    TabelaDados
   },
 
   setup() {
@@ -241,6 +227,15 @@ export default {
 
       caixa: [],
       mostrarModal: false,
+      colunasLancamentos: [
+        { key: 'data', label: 'Data' },
+        { key: 'tipo', label: 'Tipo' },
+        { key: 'categoria', label: 'Categoria' },
+        { key: 'valor', label: 'Valor' },
+        { key: 'saldoRestante', label: 'Saldo' },
+        { key: 'descricao', label: 'Descrição' },
+        { key: 'acoes', label: 'Ações' }
+      ],
 
       novoLancamento: {
         notaFiscal: '',
@@ -323,25 +318,15 @@ export default {
       this.mostrarModal = false
     },
     async deletarLancamento(id) {
-      Swal.fire({
-        title: 'Tem certeza?',
-        text: 'Essa ação não pode ser desfeita.',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#3085d6',
-        confirmButtonText: 'Sim, deletar!',
-        cancelButtonText: 'Cancelar'
-      }).then(async (result) => {
-        if (result.isConfirmed) {
-          await this.confirmarDelecao(id)
-          Swal.fire(
-            'Deletado!',
-            'O lançamento foi deletado.',
-            'success'
-          )
-        }
+      const confirmado = await AlertaConfirmacao.confirmar({
+        titulo: 'Tem certeza?',
+        texto: 'Essa ação não pode ser desfeita.',
+        confirmarTexto: 'Sim, deletar!',
+        confirmButtonColor: '#b3261e'
       })
+      if (!confirmado) return
+      await this.confirmarDelecao(id)
+      AlertaConfirmacao.sucesso('Deletado!', 'O lançamento foi deletado.')
     },
     async confirmarDelecao(id) {
       try {

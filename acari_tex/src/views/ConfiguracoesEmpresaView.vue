@@ -214,7 +214,7 @@ import carregandoTela from '@/components/carregandoTela.vue'
 import { useAuthStore } from '@/store/store'
 import api from '@/Axios'
 import router from '@/router'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 
 export default {
   name: 'ConfiguracoesTela',
@@ -283,7 +283,7 @@ export default {
         }
       } catch (err) {
         console.error('Erro ao carregar configurações:', err)
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'error',
           title: 'Erro',
           text: 'Não foi possível carregar as configurações.',
@@ -297,7 +297,7 @@ export default {
       const file = event.target.files[0]
       if (file) {
         if (file.size > 2097152) { // 2MB
-          Swal.fire('Erro', 'A logo deve ter no máximo 2MB.', 'error')
+          AlertaConfirmacao.fire('Erro', 'A logo deve ter no máximo 2MB.', 'error')
           return
         }
 
@@ -315,7 +315,7 @@ export default {
 
     async salvarConfiguracoes() {
       if (!this.config.nome) {
-        Swal.fire('Atenção', 'O nome do estabelecimento é obrigatório.', 'warning')
+        AlertaConfirmacao.fire('Atenção', 'O nome do estabelecimento é obrigatório.', 'warning')
         return
       }
 
@@ -327,7 +327,7 @@ export default {
 
         console.log('Resposta da API:', response)
         this.configPadrao = { ...this.config }
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'success',
           title: 'Salvo!',
           text: 'Configurações atualizadas com sucesso.',
@@ -336,7 +336,7 @@ export default {
         })
       } catch (err) {
         console.error('Erro ao salvar configurações:', err)
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'error',
           title: 'Erro',
           text: 'Não foi possível salvar as configurações.',
@@ -345,7 +345,7 @@ export default {
     },
 
     resetarConfiguracoes() {
-      Swal.fire({
+      AlertaConfirmacao.fire({
         title: 'Restaurar padrões?',
         text: 'Esta ação reverterá todas as alterações não salvas.',
         icon: 'warning',
@@ -355,7 +355,7 @@ export default {
       }).then((result) => {
         if (result.isConfirmed) {
           this.config = { ...this.configPadrao }
-          Swal.fire({
+          AlertaConfirmacao.fire({
             icon: 'success',
             title: 'Restaurado!',
             text: 'Configurações restauradas.',

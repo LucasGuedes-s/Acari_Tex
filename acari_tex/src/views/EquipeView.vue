@@ -329,7 +329,7 @@
 
 <script>
 import SidebarNav from '@/components/Sidebar.vue'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 import { useAuthStore } from '@/store/store'
 import NavBarUser from '@/components/NavBarUser.vue'
 import api from '@/Axios'
@@ -472,7 +472,7 @@ export default {
       if (!file) return
 
       if (!file.type.startsWith('image/')) {
-        Swal.fire('Atenção', 'Selecione um arquivo de imagem válido', 'warning')
+        AlertaConfirmacao.fire('Atenção', 'Selecione um arquivo de imagem válido', 'warning')
         return
       }
 
@@ -498,7 +498,7 @@ export default {
         return response.data.fileUrl
       } catch (error) {
         console.error('Erro ao enviar imagem:', error)
-        Swal.fire('Erro', 'Não foi possível enviar a imagem.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Não foi possível enviar a imagem.', 'error')
         return null
       }
     },
@@ -532,7 +532,7 @@ export default {
 
     async editarFuncionario() {
       if (!this.funcionarioEdicao.nome || !this.funcionarioEdicao.nome.trim()) {
-        Swal.fire('Atenção', 'O nome é obrigatório', 'warning')
+        AlertaConfirmacao.fire('Atenção', 'O nome é obrigatório', 'warning')
         return
       }
 
@@ -540,13 +540,13 @@ export default {
       try {
         const token = this.store.pegar_token
 
-        Swal.fire({
+        AlertaConfirmacao.fire({
           title: 'Salvando alterações...',
           text: 'Aguarde um momento.',
           allowOutsideClick: false,
           allowEscapeKey: false,
           didOpen: () => {
-            Swal.showLoading()
+            AlertaConfirmacao.showLoading()
           }
         })
 
@@ -582,8 +582,8 @@ export default {
           }
         )
 
-        Swal.close()
-        Swal.fire({
+        AlertaConfirmacao.close()
+        AlertaConfirmacao.fire({
           toast: true,
           position: 'top-end',
           icon: 'success',
@@ -597,8 +597,8 @@ export default {
         await this.getFuncionarios()
       } catch (err) {
         console.error('Erro ao editar funcionário', err)
-        Swal.close()
-        Swal.fire('Erro', 'Não foi possível salvar as alterações', 'error')
+        AlertaConfirmacao.close()
+        AlertaConfirmacao.fire('Erro', 'Não foi possível salvar as alterações', 'error')
       } finally {
         this.salvandoEdicao = false
       }
@@ -639,12 +639,12 @@ export default {
           headers: { Authorization: this.store.pegar_token }
         })
 
-        Swal.fire('Sucesso', 'Etapa cadastrada com sucesso!', 'success')
+        AlertaConfirmacao.fire('Sucesso', 'Etapa cadastrada com sucesso!', 'success')
         this.funcao = data.etapa.id_da_funcao
         await this.getPecasProducao() // atualiza lista
       } catch (err) {
         console.error(err)
-        Swal.fire('Erro', 'Erro ao cadastrar etapa.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Erro ao cadastrar etapa.', 'error')
       }
     },
 
@@ -656,7 +656,7 @@ export default {
         this.todasEtapas = data.etapas
       } catch (err) {
         console.error(err)
-        Swal.fire('Erro', 'Erro ao carregar etapas existentes.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Erro ao carregar etapas existentes.', 'error')
       }
     },
     resetRegistroModal() {
@@ -667,7 +667,7 @@ export default {
     },
     async validarToken() {
       if (!this.store.pegar_token) {
-        Swal.fire('Não autorizado', 'Sua sessão expirou. Faça login novamente.', 'warning')
+        AlertaConfirmacao.fire('Não autorizado', 'Sua sessão expirou. Faça login novamente.', 'warning')
         this.$router.push('/nao-autorizado')
         return false
       }
@@ -708,7 +708,7 @@ export default {
         }))
       } catch (err) {
         console.error(err)
-        Swal.fire('Erro', 'Erro ao carregar funcionários.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Erro ao carregar funcionários.', 'error')
       } finally {
         this.loading = false
       }
@@ -729,14 +729,14 @@ export default {
           headers: { Authorization: this.store.pegar_token }
         })
         this.showModalRegistro = false
-        Swal.fire('Sucesso', 'Produção registrada com sucesso!', 'success')
+        AlertaConfirmacao.fire('Sucesso', 'Produção registrada com sucesso!', 'success')
         this.resetRegistroModal()
         this.getPecasProducao()
       } catch (err) {
         console.log(err)
         this.resetRegistroModal()
         console.error(err.response.data.error)
-        Swal.fire('Erro', `Erro ao registrar produção. ${err.response.data.error}, 
+        AlertaConfirmacao.fire('Erro', `Erro ao registrar produção. ${err.response.data.error}, 
         Já foram produzidos ${err.response.data.jaProduzido} a essa peça`, 'error')
       }
     },
@@ -787,7 +787,7 @@ export default {
         this.updateSelectedEquipeEmails(this.equipe)
       } catch (err) {
         console.error(err)
-        Swal.fire('Erro', 'Erro ao carregar equipes.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Erro ao carregar equipes.', 'error')
       }
     },
 

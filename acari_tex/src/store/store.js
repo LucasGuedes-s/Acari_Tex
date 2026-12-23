@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import router from '@/router';
-import Swal from 'sweetalert2';
+import AlertaConfirmacao from '@/services/alertaConfirmacao';
 
 let expiracaoTimerId = null;
 
@@ -67,7 +67,7 @@ export const useAuthStore = defineStore('auth', {
       if (router.currentRoute.value.path !== '/login') {
         router.push('/login');
         if (estavaLogado) {
-          Swal.fire({
+          AlertaConfirmacao.fire({
             toast: true,
             position: 'top-end',
             icon: 'info',

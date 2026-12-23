@@ -19,45 +19,39 @@
       Nenhum evento recebido ainda para esta sessão.
     </div>
 
-    <div v-else class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
-          <tr>
-            <th>Data/Hora</th>
-            <th>Tipo</th>
-            <th>Estado</th>
-            <th>Ciclo</th>
-            <th>Confiança</th>
-            <th>Produção</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="evento in eventos" :key="evento.id || evento.timestamp">
-            <td>{{ formatarHora(evento.timestamp) }}</td>
-            <td>{{ evento.type }}</td>
-            <td>
-              <span class="cc-badge-estado" :class="classeEstado(evento.state)">
-                {{ evento.state }}
-              </span>
-            </td>
-            <td>{{ evento.cycle ?? '-' }}</td>
-            <td>{{ evento.confidence !== null ? `${evento.confidence}%` : '-' }}</td>
-            <td>
-              <span v-if="gerouProducao(evento)" class="cc-producao">+{{ quantidadeProducao(evento) }} peça(s)</span>
-              <span v-else class="cc-sem-producao">Não gerou produção</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <TabelaDados
+      v-else
+      :colunas="colunasEventos"
+      :linhas="eventos"
+      :row-key="(evento, indice) => evento.id || evento.timestamp || indice"
+      texto-vazio="Nenhum evento recebido ainda para esta sessão."
+    >
+      <template #celula-timestamp="{ linha }">{{ formatarHora(linha.timestamp) }}</template>
+      <template #celula-state="{ linha }">
+        <span class="cc-badge-estado" :class="classeEstado(linha.state)">
+          {{ linha.state }}
+        </span>
+      </template>
+      <template #celula-cycle="{ linha }">{{ linha.cycle ?? '-' }}</template>
+      <template #celula-confidence="{ linha }">
+        {{ linha.confidence !== null ? `${linha.confidence}%` : '-' }}
+      </template>
+      <template #celula-producao="{ linha }">
+        <span v-if="gerouProducao(linha)" class="cc-producao">+{{ quantidadeProducao(linha) }} peça(s)</span>
+        <span v-else class="cc-sem-producao">Não gerou produção</span>
+      </template>
+    </TabelaDados>
   </div>
 </template>
 
 <script>
 import { listarEventos, normalizarEvento, extrairLista } from '@/services/cycleCountService';
+import TabelaDados from '@/components/TabelaDados.vue';
 
 export default {
   name: 'CycleCountEvents',
+
+  components: { TabelaDados },
 
   props: {
     sessionId: { type: String, required: true },
@@ -70,6 +64,14 @@ export default {
       eventos: [],
       carregando: false,
       erro: '',
+      colunasEventos: [
+        { key: 'timestamp', label: 'Data/Hora' },
+        { key: 'type', label: 'Tipo' },
+        { key: 'state', label: 'Estado' },
+        { key: 'cycle', label: 'Ciclo' },
+        { key: 'confidence', label: 'Confiança' },
+        { key: 'producao', label: 'Produção' },
+      ],
     };
   },
 

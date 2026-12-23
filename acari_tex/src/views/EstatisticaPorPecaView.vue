@@ -488,7 +488,7 @@ import SidebarNav from "@/components/Sidebar.vue";
 import { GChart } from "vue-google-charts";
 import { useAuthStore } from "@/store/store";
 import api from "@/Axios";
-import Swal from "sweetalert2";
+import AlertaConfirmacao from "@/services/alertaConfirmacao";
 import { exportarProducaoPDF } from "@/utils/functions/GerarPDFPeca";
 import { exportarProducaoExcel } from "@/utils/functions/GerarExcel";
 
@@ -623,7 +623,7 @@ export default {
         console.log("Estatísticas carregadas:", this.pecaDetalhes);
         this.montarGraficos();
       } catch (err) {
-        Swal.fire({ icon: "error", title: "Erro", text: "Não foi possível carregar as estatísticas.", confirmButtonColor: "#0e6632" });
+        AlertaConfirmacao.fire({ icon: "error", title: "Erro", text: "Não foi possível carregar as estatísticas.", confirmButtonColor: "#0e6632" });
       }
     },
 
@@ -693,7 +693,7 @@ export default {
 
     async salvarNovaEtapa() {
       if (!this.novaEtapa.descricao.trim()) {
-        Swal.fire({ icon: "warning", title: "Atenção", text: "Informe a descrição da etapa.", confirmButtonColor: "#0e6632" });
+        AlertaConfirmacao.fire({ icon: "warning", title: "Atenção", text: "Informe a descrição da etapa.", confirmButtonColor: "#0e6632" });
         return;
       }
       this.salvandoEtapa = true;
@@ -711,7 +711,7 @@ export default {
           { headers: { Authorization: token } }
         );
         this.fecharModal();
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: "success",
           title: "Etapa adicionada!",
           text: `A etapa "${this.novaEtapa.descricao}" foi cadastrada com sucesso.`,
@@ -721,7 +721,7 @@ export default {
         });
         await this.buscarEstatisticas();
       } catch (err) {
-        Swal.fire({ icon: "error", title: "Erro", text: "Não foi possível adicionar a etapa.", confirmButtonColor: "#0e6632" });
+        AlertaConfirmacao.fire({ icon: "error", title: "Erro", text: "Não foi possível adicionar a etapa.", confirmButtonColor: "#0e6632" });
       } finally {
         this.salvandoEtapa = false;
       }
@@ -740,7 +740,7 @@ export default {
         console.log("Funcionários carregados:", this.funcionarios);
       } catch (error) {
         console.error("Erro ao buscar funcionários:", error);
-        Swal.fire({ icon: "error", title: "Erro", text: "Não foi possível carregar os funcionários.", confirmButtonColor: "#0e6632" });
+        AlertaConfirmacao.fire({ icon: "error", title: "Erro", text: "Não foi possível carregar os funcionários.", confirmButtonColor: "#0e6632" });
       } finally {
         this.carregandoFuncionarios = false;
       }
@@ -765,18 +765,18 @@ export default {
     async salvarTempoReferencia() {
       //console.log("Salvando tempo de referência:", this.tempoReferencia, "para etapa:", this.etapaTempoRef);
       if (!this.tempoReferencia.id_funcionario) {
-        Swal.fire({ icon: "warning", title: "Atenção", text: "Selecione um funcionário.", confirmButtonColor: "#0e6632" });
+        AlertaConfirmacao.fire({ icon: "warning", title: "Atenção", text: "Selecione um funcionário.", confirmButtonColor: "#0e6632" });
         return;
       }
       if (!this.tempoReferencia.tempo_minutos || this.tempoReferencia.tempo_minutos <= 0) {
-        Swal.fire({ icon: "warning", title: "Atenção", text: "Informe um tempo válido em minutos.", confirmButtonColor: "#0e6632" });
+        AlertaConfirmacao.fire({ icon: "warning", title: "Atenção", text: "Informe um tempo válido em minutos.", confirmButtonColor: "#0e6632" });
         return;
       }
 
       console.log("ID da função:", this.etapaTempoRef?.id_da_funcao || this.etapaTempoRef?.id);
       const idDaFuncao = this.etapaTempoRef?.id_da_funcao || this.etapaTempoRef?.id;
       if (!idDaFuncao) {
-        Swal.fire({ icon: "error", title: "Erro", text: "Não foi possível identificar a etapa selecionada.", confirmButtonColor: "#0e6632" });
+        AlertaConfirmacao.fire({ icon: "error", title: "Erro", text: "Não foi possível identificar a etapa selecionada.", confirmButtonColor: "#0e6632" });
         return;
       }
 
@@ -796,7 +796,7 @@ export default {
           }
         );
 
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: "success",
           title: "Tempo salvo com sucesso!",
           timer: 1500,
@@ -807,7 +807,7 @@ export default {
         await this.buscarEstatisticas();
       } catch (error) {
         console.error(error);
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: "error",
           title: "Erro",
           text:

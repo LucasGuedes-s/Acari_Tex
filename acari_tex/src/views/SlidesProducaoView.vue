@@ -219,233 +219,20 @@
           </template>
 
           <!-- ══════════ 2. PRODUÇÃO POR ETAPA ══════════ -->
-          <template v-else-if="paginaAtual.chave === 'etapa'">
-            <div class="slide-cabecalho">
-              <div>
-                <h2 class="slide-titulo">Produção por etapa</h2>
-                <p class="slide-sub">
-                  Somente etapas com produção registrada hoje · {{ paginaAtual.rotuloLinhas }}
-                </p>
-              </div>
-
-              <span class="selo">
-                {{ paginaAtual.itens.length === 1
-                  ? `etapa ${paginaAtual.indiceInicio} de ${paginaAtual.totalEtapas}`
-                  : `página ${paginaAtual.paginaIndice} de ${paginaAtual.totalPaginas}` }}
-              </span>
-            </div>
-
-            <div
-              class="grade-etapas"
-              :class="{ 'grade-etapas-unica': paginaAtual.itens.length === 1 }"
-              :style="{ '--colunas': paginaAtual.colunas }"
-            >
-              <article
-                v-for="etapa in paginaAtual.itens"
-                :key="etapa.idEtapa ?? etapa.etapa"
-                class="etapa-card"
-                :class="`borda-${faixa(etapa.eficiencia)}`"
-              >
-                <header class="etapa-card-topo">
-                  <div class="etapa-card-identidade">
-                    <span class="etapa-card-rotulo">Etapa</span>
-                    <h3 class="etapa-card-nome">{{ etapa.etapa }}</h3>
-                  </div>
-
-                  <span
-                    class="etapa-card-badge"
-                    :class="`badge-${faixa(etapa.eficiencia)}`"
-                  >
-                    {{ percentualOuTraco(etapa.eficiencia) }}
-                  </span>
-                </header>
-
-                <div class="etapa-card-metricas">
-                  <div class="etapa-metrica-bloco">
-                    <span class="etapa-metrica-rotulo">Peças processadas</span>
-                    <strong class="etapa-metrica-valor">
-                      {{ formatarNumero(etapa.producao) }}
-                    </strong>
-                  </div>
-
-                  <div class="etapa-metrica-bloco">
-                    <span class="etapa-metrica-rotulo">Eficiência</span>
-                    <strong
-                      class="etapa-metrica-valor"
-                      :class="`faixa-${faixa(etapa.eficiencia)}`"
-                    >
-                      {{ percentualOuTraco(etapa.eficiencia) }}
-                    </strong>
-                  </div>
-                </div>
-
-                <div class="etapa-card-progresso">
-                  <div class="barra barra-grande">
-                    <div
-                      class="barra-preenchida"
-                      :class="`fill-${faixa(etapa.eficiencia)}`"
-                      :style="{ width: `${Math.min(100, Math.max(0, Number(etapa.eficiencia) || 0))}%` }"
-                    ></div>
-                  </div>
-                </div>
-              </article>
-            </div>
-          </template>
+          <SlideProducaoPorEtapa
+            v-else-if="paginaAtual.chave === 'etapa'"
+            :pagina="paginaAtual"
+          />
 
           <!-- ══════════ 4. PÓDIO & RANKING DE PROFISSIONAIS ══════════ -->
-          <template v-else-if="paginaAtual.chave === 'ranking'">
-            <div class="slide-cabecalho">
-              <div>
-                <h2 class="slide-titulo">
-                  {{ paginaAtual.isPodio ? 'Pódio e ranking do dia' : 'Ranking de profissionais' }}
-                </h2>
-                <p class="slide-sub">
-                  Ordenado por eficiência (ficha ou referência, o menor) · meta da hora =
-                  {{ resumo.metaHora || 100 }}% · {{ paginaAtual.rotuloLinhas }}
-                </p>
-              </div>
-              <span v-if="destaques.quantidadeNaMeta" class="selo selo-meta">
-                🎉 {{ destaques.quantidadeNaMeta }} bateram a meta
-              </span>
-              <span v-else class="selo selo-meta">🏆 Top profissionais</span>
-            </div>
-
-            <!-- PÁGINA PRINCIPAL DO PÓDIO (TOP 3 + 4º E 5º ABAIXO) -->
-            <template v-if="paginaAtual.isPodio">
-              <div v-if="podioTop3.length" class="podio-palco-wrap">
-                <!-- Animação de foguetes e confetes da página de destaque -->
-                <span class="destaque-foguetes" aria-hidden="true">
-                  <i class="foguete f1">🚀</i>
-                  <i class="foguete f2">🚀</i>
-                  <i class="foguete f3">🚀</i>
-                  <i class="foguete f4">✨</i>
-                  <i class="foguete f5">🏆</i>
-                </span>
-                <span class="destaque-confete" aria-hidden="true">
-                  <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-                </span>
-
-                <!-- PÓDIO TOP 3 (Ordem visual: 2º - 1º - 3º) -->
-                <div class="podio-etapas">
-                  <article
-                    v-for="p in podioOrdenadoVisual"
-                    :key="p.email"
-                    class="podio-coluna"
-                    :class="`lugar-${p.posicao}`"
-                  >
-                    <div class="podio-pessoa">
-                      <div class="podio-avatar-box">
-                        <span v-if="p.posicao === 1" class="podio-coroa" aria-hidden="true">👑</span>
-                        <img
-                          v-if="p.foto"
-                          :src="p.foto"
-                          class="podio-avatar"
-                          :alt="p.nome"
-                        />
-                        <span v-else class="podio-avatar podio-avatar-iniciais">
-                          {{ iniciais(p.nome) }}
-                        </span>
-                        <span class="podio-medalha-badge">{{ medalha(p.posicao) }}</span>
-                      </div>
-
-                      <h3 class="podio-nome" :title="p.nome">{{ p.nome }}</h3>
-                      <span class="podio-etapa-tag">{{ resumoEtapas(p) }}</span>
-
-                      <strong class="podio-efic" :class="`faixa-${faixa(p.eficiencia)}`">
-                        {{ formatarPercentual(p.eficiencia) }}
-                      </strong>
-
-                      <span class="podio-subdados">
-                        {{ formatarNumero(p.producao) }} peças · {{ formatarHoras(p.tempoNoDia) }}
-                      </span>
-
-                      <span v-if="p.bateuMeta" class="podio-meta-chip">
-                        META 1h 🎉
-                      </span>
-                    </div>
-
-                    <div class="podio-degrau">
-                      <span class="podio-degrau-num">{{ p.posicao }}º</span>
-                      <span class="podio-degrau-texto">lugar</span>
-                    </div>
-                  </article>
-                </div>
-
-                <!-- 4º E 5º LUGARES ABAIXO DO PÓDIO -->
-                <div v-if="quartoEQuinto.length" class="podio-pelotao">
-                  <article
-                    v-for="p in quartoEQuinto"
-                    :key="p.email"
-                    class="pelotao-card"
-                    :class="{ 'prof-meta': p.bateuMeta }"
-                  >
-                    <span class="pelotao-pos">{{ p.posicao }}º</span>
-
-                    <div class="pelotao-avatar-wrap">
-                      <img
-                        v-if="p.foto"
-                        :src="p.foto"
-                        class="pelotao-avatar"
-                        :alt="p.nome"
-                      />
-                      <span v-else class="pelotao-avatar pelotao-iniciais">
-                        {{ iniciais(p.nome) }}
-                      </span>
-                    </div>
-
-                    <div class="pelotao-info">
-                      <span class="pelotao-nome">{{ p.nome }}</span>
-                      <span class="pelotao-sub">
-                        {{ formatarNumero(p.producao) }} peças · {{ formatarHoras(p.tempoNoDia) }} · {{ resumoEtapas(p) }}
-                      </span>
-                    </div>
-
-                    <div class="pelotao-direita">
-                      <strong class="pelotao-efic" :class="`faixa-${faixa(p.eficiencia)}`">
-                        {{ formatarPercentual(p.eficiencia) }}
-                      </strong>
-                      <span v-if="p.bateuMeta" class="pelotao-meta">META 1h 🎉</span>
-                    </div>
-                  </article>
-                </div>
-              </div>
-
-              <div v-else class="estado-interno">
-                <p>Nenhum profissional com produção válida neste dia.</p>
-                <small>O pódio aparece quando houver apontamento com tempo calculado.</small>
-              </div>
-            </template>
-
-            <!-- DEMAIS COLOCADOS (6º EM DIANTE, SE HOUVER) -->
-            <div v-else class="grade-prof" :style="{ '--colunas': paginaAtual.colunas }">
-              <article
-                v-for="p in paginaAtual.itens"
-                :key="p.email"
-                class="prof-card"
-                :class="{ 'prof-meta': p.bateuMeta }"
-              >
-                <div class="prof-posicao">{{ p.posicao }}º</div>
-
-                <div class="avatar-wrap">
-                  <img v-if="p.foto" :src="p.foto" class="avatar-foto" :alt="p.nome" />
-                  <span v-else class="avatar-foto avatar-iniciais">{{ iniciais(p.nome) }}</span>
-                </div>
-
-                <div class="prof-info">
-                  <span class="prof-nome">{{ p.nome }}</span>
-                  <strong class="prof-efic" :class="`faixa-${faixa(p.eficiencia)}`">
-                    {{ formatarPercentual(p.eficiencia) }}
-                  </strong>
-                  <span class="prof-nota">
-                    {{ formatarNumero(p.producao) }} peças · {{ formatarHoras(p.tempoNoDia) }}
-                  </span>
-                  <span class="prof-etapas">{{ resumoEtapas(p) }}</span>
-                </div>
-
-                <span v-if="p.bateuMeta" class="prof-selo">META 1h 🎉</span>
-              </article>
-            </div>
-          </template>
+          <SlidePodioProfissionais
+            v-else-if="paginaAtual.chave === 'ranking'"
+            :pagina="paginaAtual"
+            :resumo="resumo"
+            :destaques="destaques"
+            :podio-ordenado-visual="podioOrdenadoVisual"
+            :quarto-e-quinto="quartoEQuinto"
+          />
 
           <!-- ══════════ 6. ORDENS DE PRODUÇÃO ══════════ -->
           <template v-else-if="paginaAtual.chave === 'ops'">
@@ -713,108 +500,14 @@
       </footer>
 
       <!-- MODAL DE PERSONALIZAÇÃO -->
-      <div
-        v-if="modalConfiguracoes"
-        class="modal-config-overlay"
-        @click.self="fecharConfiguracoes"
-      >
-        <section
-          class="modal-config"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="titulo-config-slides"
-        >
-          <header class="modal-config-cabecalho">
-            <div>
-              <h2 id="titulo-config-slides">Personalizar apresentação</h2>
-              <p>Escolha quais informações serão exibidas e ajuste o tempo dos slides.</p>
-            </div>
-            <button
-              type="button"
-              class="modal-config-fechar"
-              aria-label="Fechar configurações"
-              @click="fecharConfiguracoes"
-            >
-              ×
-            </button>
-          </header>
+      <ModalConfiguracoesSlides
+        :aberto="modalConfiguracoes"
+        :configuracoes="configuracoes"
+        :erro="erroConfiguracoes"
+        @fechar="fecharConfiguracoes"
+        @salvar="salvarConfiguracoes"
+      />
 
-          <div class="modal-config-conteudo" v-if="configuracoesRascunho">
-            <div class="config-grupo">
-              <h3>Tempo e quantidade por página</h3>
-
-              <label class="config-campo">
-                <span>Duração de cada slide (segundos)</span>
-                <input
-                  v-model.number="configuracoesRascunho.duracaoSlide"
-                  type="number"
-                  min="5"
-                  max="300"
-                />
-              </label>
-
-              <label class="config-campo">
-                <span>Profissionais por página (6º+)</span>
-                <input
-                  v-model.number="configuracoesRascunho.profissionaisPorPagina"
-                  type="number"
-                  min="1"
-                  max="20"
-                />
-              </label>
-
-              <label class="config-campo">
-                <span>Etapas por página</span>
-                <input
-                  v-model.number="configuracoesRascunho.etapasPorPagina"
-                  type="number"
-                  min="1"
-                  max="20"
-                />
-              </label>
-            </div>
-
-            <div class="config-grupo">
-              <h3>Slides exibidos</h3>
-              <p class="config-ajuda">Desmarque os conteúdos que não devem aparecer na apresentação.</p>
-
-              <label class="config-opcao">
-                <input type="checkbox" v-model="configuracoesRascunho.slides.resumo" />
-                <span>Resumo da produção</span>
-              </label>
-              <label class="config-opcao">
-                <input type="checkbox" v-model="configuracoesRascunho.slides.meta" />
-                <span>Meta de produção diária</span>
-              </label>
-              <label class="config-opcao">
-                <input type="checkbox" v-model="configuracoesRascunho.slides.etapa" />
-                <span>Produção por etapa</span>
-              </label>
-              <label class="config-opcao">
-                <input type="checkbox" v-model="configuracoesRascunho.slides.ranking" />
-                <span>Pódio e ranking de profissionais</span>
-              </label>
-              <label class="config-opcao">
-                <input type="checkbox" v-model="configuracoesRascunho.slides.grupos" />
-                <span>Desempenho por ordem de produção</span>
-              </label>
-            </div>
-
-            <p v-if="erroConfiguracoes" class="config-erro" role="alert">
-              {{ erroConfiguracoes }}
-            </p>
-          </div>
-
-          <footer class="modal-config-acoes">
-            <button type="button" class="config-botao config-botao-secundario" @click="fecharConfiguracoes">
-              Cancelar
-            </button>
-            <button type="button" class="config-botao config-botao-principal" @click="salvarConfiguracoes">
-              Salvar configurações
-            </button>
-          </footer>
-        </section>
-      </div>
     </template>
   </div>
 </template>
@@ -825,6 +518,9 @@ import { io } from 'socket.io-client'
 import api from '@/Axios'
 import { useAuthStore } from '@/store/store'
 import { agrupar } from '@/utils/requestControl'
+import SlideProducaoPorEtapa from '@/components/slides/SlideProducaoPorEtapa.vue'
+import SlidePodioProfissionais from '@/components/slides/SlidePodioProfissionais.vue'
+import ModalConfiguracoesSlides from '@/components/slides/ModalConfiguracoesSlides.vue'
 
 const socket = io('https://linhatex.cloud')
 
@@ -845,7 +541,6 @@ const configuracoes = ref({
 })
 
 const modalConfiguracoes = ref(false)
-const configuracoesRascunho = ref(null)
 const erroConfiguracoes = ref('')
 
 const INTERVALO_ATUALIZACAO_MS = 2 * 60 * 1000
@@ -1008,24 +703,17 @@ function paginasDasEtapas() {
   })
 }
 
-function clonarConfiguracoes(valor) {
-  return JSON.parse(JSON.stringify(valor))
-}
-
 function abrirConfiguracoes() {
-  configuracoesRascunho.value = clonarConfiguracoes(configuracoes.value)
   erroConfiguracoes.value = ''
   modalConfiguracoes.value = true
 }
 
 function fecharConfiguracoes() {
   modalConfiguracoes.value = false
-  configuracoesRascunho.value = null
   erroConfiguracoes.value = ''
 }
 
-function salvarConfiguracoes() {
-  const rascunho = configuracoesRascunho.value
+function salvarConfiguracoes(rascunho) {
   if (!rascunho) return
 
   const algumSlideAtivo = Object.values(rascunho.slides || {}).some(Boolean)
@@ -1061,7 +749,6 @@ function salvarConfiguracoes() {
 
     reiniciarContador()
     modalConfiguracoes.value = false
-    configuracoesRascunho.value = null
     erroConfiguracoes.value = ''
   } catch (error) {
     console.error('Erro ao salvar configurações:', error)
@@ -1271,14 +958,6 @@ function iniciais(nome) {
   if (!partes.length) return '?'
   if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase()
   return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase()
-}
-
-function resumoEtapas(p) {
-  const lista = p?.etapas || []
-  if (!lista.length) return 'sem etapa registrada'
-  const primeira = lista[0]
-  if (lista.length === 1) return `${primeira.etapa} · ${formatarNumero(primeira.quantidade)}`
-  return `${primeira.etapa} +${lista.length - 1} etapa(s)`
 }
 
 function faixa(valor) {

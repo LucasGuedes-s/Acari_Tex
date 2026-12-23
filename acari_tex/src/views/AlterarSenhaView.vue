@@ -42,7 +42,7 @@
 
 <script>
 import router from "@/router";
-import Swal from "sweetalert2";
+import AlertaConfirmacao from "@/services/alertaConfirmacao";
 import { useAuthStore } from "@/store/store.js";
 import api from "@/Axios";
 
@@ -72,7 +72,7 @@ export default {
                 },
             );
             if(response.status === 201){
-                Swal.fire('Sucesso', 'Senha alterada com sucesso', 'success')
+                AlertaConfirmacao.fire('Sucesso', 'Senha alterada com sucesso', 'success')
                 router.push('/login')
             }
 
@@ -80,7 +80,7 @@ export default {
 
       } catch (error) {
         console.error(error);
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: "error",
           title: "Não foi possível alterar sua senha",
           timer: 4000,

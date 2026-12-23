@@ -22,130 +22,18 @@
           </div>
         </div>
 
-        <!-- SETUP CARD -->
-        <div class="setup-card">
-
-          <div class="setup-topbar">
-            <div class="setup-title">
-              <div class="setup-icon">⚙️</div>
-              <div>
-                <h3>Configuração do Dia</h3>
-                <span>{{ funcionariosDia.length }} funcionários ativos</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- OPs ATIVAS -->
-          <div class="ops-section">
-            <div class="ops-list">
-              <div v-for="(op, idx) in opsAtivas" :key="op._uid" class="op-card">
-                <div class="op-card-header">
-                  <span class="op-badge">OP {{ idx + 1 }}</span>
-                  <button v-if="opsAtivas.length > 1" class="btn-remove-op" @click="removerOp(idx)">×</button>
-                </div>
-
-                <div class="op-fields">
-                  <div class="field field-op">
-                    <label>Ordem de Produção</label>
-                    <select v-model="op.pecaId" @change="salvarMetaDia">
-                      <option value="">Selecione uma OP</option>
-                      <option v-for="peca in pecasDisponiveis(op.pecaId)" :key="peca.id_da_op" :value="peca.id_da_op">
-                        {{ peca.descricao }}
-                      </option>
-                    </select>
-                  </div>
-
-                  <div class="field field-meta">
-                    <label>Meta do Dia</label>
-                    <div class="meta-input-wrap">
-                      <input v-model.number="op.metaDia" type="number" min="0" placeholder="0" class="meta-input"
-                        @input="salvarMetaDia" />
-                      <span class="meta-suffix">peças</span>
-                    </div>
-                  </div>
-
-                  <div class="field field-total">
-                    <label>Produção Atual</label>
-                    <div class="total-box">{{ calcularTotalOp(op.pecaId) }}</div>
-                  </div>
-                </div>
-
-                <!-- BARRA DE PROGRESSO -->
-                <div v-if="op.metaDia > 0 && op.pecaId" class="meta-progress">
-                  <div class="meta-progress-top">
-                    <span>Progresso</span>
-                    <strong>{{ calcularTotalOp(op.pecaId) }} / {{ op.metaDia }}</strong>
-                  </div>
-                  <div class="progress-bar">
-                    <div class="progress-fill"
-                      :style="{ width: Math.min((calcularTotalOp(op.pecaId) / op.metaDia) * 100, 100) + '%' }"></div>
-                  </div>
-                  <div class="progress-footer">
-                    <span>{{ Math.round((calcularTotalOp(op.pecaId) / op.metaDia) * 100) || 0 }}% concluído</span>
-                    <span>Faltam {{ Math.max(op.metaDia - calcularTotalOp(op.pecaId), 0) }} peças</span>
-                  </div>
-                </div>
-              </div>
-
-              <!--
-                OPs descobertas a partir dos REGISTROS DE PRODUÇÃO que não estão
-                mais entre as OPs configuradas no topo. A identificação/dedup é
-                sempre pelo pecaId (ver sincronizarOpsExtras).
-              -->
-              <div v-for="op in opsExtras" :key="op._uid" class="op-card op-card--historico">
-                <div class="op-card-header">
-                  <span class="op-badge op-badge--historico">🗄️ Fora da lista ativa</span>
-                </div>
-
-                <div class="op-fields">
-                  <div class="field field-op">
-                    <label>Ordem de Produção</label>
-                    <div class="op-fixa" :title="op.pecaId">{{ nomeDaOp(op.pecaId) }}</div>
-                  </div>
-
-                  <div class="field field-meta">
-                    <label>Meta do Dia</label>
-                    <div class="meta-input-wrap">
-                      <input v-model.number="op.metaDia" type="number" min="0" placeholder="0" class="meta-input"
-                        @input="salvarMetaDia" />
-                      <span class="meta-suffix">peças</span>
-                    </div>
-                  </div>
-
-                  <div class="field field-total">
-                    <label>Produção Atual</label>
-                    <div class="total-box">{{ calcularTotalOp(op.pecaId) }}</div>
-                  </div>
-                </div>
-
-                <div v-if="op.metaDia > 0" class="meta-progress">
-                  <div class="meta-progress-top">
-                    <span>Progresso</span>
-                    <strong>{{ calcularTotalOp(op.pecaId) }} / {{ op.metaDia }}</strong>
-                  </div>
-                  <div class="progress-bar">
-                    <div class="progress-fill"
-                      :style="{ width: Math.min((calcularTotalOp(op.pecaId) / op.metaDia) * 100, 100) + '%' }"></div>
-                  </div>
-                  <div class="progress-footer">
-                    <span>{{ Math.round((calcularTotalOp(op.pecaId) / op.metaDia) * 100) || 0 }}% concluído</span>
-                    <span>Faltam {{ Math.max(op.metaDia - calcularTotalOp(op.pecaId), 0) }} peças</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <button class="btn-add-op" @click="adicionarOp">
-              <span>+</span> Nova OP
-            </button>
-          </div>
-
-          <div v-if="(opsAtivas.length + opsExtras.length) > 1" class="total-geral-row">
-            <span>Total geral de todas as OPs:</span>
-            <div class="total-box-sm">{{ calcularTotalGeral() }}</div>
-          </div>
-
-        </div>
+        <SetupOpsDia
+          :ops-ativas="opsAtivas"
+          :ops-extras="opsExtras"
+          :funcionarios-dia="funcionariosDia"
+          :pecas="pecas"
+          :nome-op="nomeDaOp"
+          :total-op="calcularTotalOp"
+          :total-geral="calcularTotalGeral()"
+          @adicionar-op="adicionarOp"
+          @remover-op="removerOp"
+          @salvar-meta="salvarMetaDia"
+        />
 
         <!-- BARRA DE SELEÇÃO DE HORAS -->
         <div v-if="temConteudoParaTabela" class="horas-toolbar">
@@ -336,247 +224,57 @@
                           </div>
 
                           <!-- SELETOR DE TEMPO: padrão ou uma das referências da etapa -->
-                          <div v-if="linha.etapaId && grupo.ativa" class="tempo-toggle-wrap">
-                            <select class="tempo-select"
-                              :value="linha.modoTempo === 'referencia' ? linha.referenciaSelecionadaId : '__padrao__'"
-                              :disabled="funcionarioAusenteDiaInteiro(funcionario)"
-                              @change="onSelecionarTempo(funcionario, linha, $event.target.value)">
-                              <option value="__padrao__">⏱ Ficha: {{ linha.tempoPadrao }}min</option>
-                              <option v-for="ref in listarRefsDaEtapa(buscarEtapa(linha.etapaId, linha.opId))"
-                                :key="ref.id" :value="ref.id">
-                                👤 {{ ref.nomeFunc }}: {{ ref.tempo }}min
-                              </option>
-                            </select>
-                          </div>
+                          <SeletorTempoEtapa
+                            v-if="linha.etapaId && grupo.ativa"
+                            :linha="linha"
+                            :refs="listarRefsDaEtapa(buscarEtapa(linha.etapaId, linha.opId))"
+                            :disabled="funcionarioAusenteDiaInteiro(funcionario)"
+                            @selecionar="valor => onSelecionarTempo(funcionario, linha, valor)"
+                          />
                         </td>
 
                         <!-- HORAS: o campo de quantidade é o elemento principal -->
-                        <td v-for="hora in horasVisiveis" :key="hora" class="hora-td">
-                          <div v-if="horaBloqueadaPorAusencia(funcionario, hora)" class="hora-ausente-marker">
-                            🚫 Ausente
-                          </div>
-                          <div v-else class="hora-card">
-                            <div class="qtd-input-wrap">
-                              <span v-if="statusCelula(funcionario, linha, hora) !== 'idle'" class="save-dot"
-                                :class="'save-dot--' + statusCelula(funcionario, linha, hora)"
-                                :title="tituloStatusCelula(funcionario, linha, hora)"></span>
-                              <!-- Quantidade -->
-                                <input v-model.number="linha.registros[hora].quantidade" type="number" min="0"
-                                  inputmode="numeric" placeholder="0" :aria-label="`Quantidade produzida às ${hora}`"
-                                  :class="['hora-input', linha.registros[hora].quantidade > 0 ? 'tem-producao' : '']"
-                                  @input="onDigitarQuantidade(funcionario, linha, hora)" />
-                            </div>
-
-                            <div class="hora-meta">
-                                <!-- Minutos -->
-                                <label class="tempo-wrap" :title="`Minutos desta etapa nesta hora (a soma das etapas não pode passar de ${duracaoSlotMinutos(hora)})`">
-                                  <input v-model.number="linha.registros[hora].tempoProduzido" type="number" min="1"
-                                    :max="duracaoSlotMinutos(hora)" class="min-input" @input="onDigitarMinutos(funcionario, linha, hora)" />
-                                  <span class="min-label">min</span>
-                                </label>
-                               
-                              <span v-if="infoHora(linha, hora).sam" class="hora-tr"
-                                :title="`Tempo utilizado no cálculo por peça — o menor entre o Tempo Ficha e o Tempo Referência do profissional`">
-                                TR {{ fmtNum(infoHora(linha, hora).sam) }}
-                              </span>
-                            </div>
-
-                            <div class="hora-ef-par">
-                              <span v-if="infoHora(linha, hora).capacidade"
-                                :class="['hora-ef-mini', getEficClass(infoHora(linha, hora).efUtilizado)]"
-                                :title="`Eficiência oficial: TR utilizado ${fmtNum(resumoLinha(linha).samUtilizado)} min · capacidade ${fmtNum(infoHora(linha, hora).capacidade)} pçs neste horário`">
-                                {{ infoHora(linha, hora).efUtilizado ? infoHora(linha, hora).efUtilizado + '%' : '—' }}
-                              </span>
-                              <span v-else class="hora-ef-mini hora-ef-mini--vazio"
-                                title="Sem tempo válido — nenhum lançamento de produção nesta hora">
-                                —
-                              </span>
-                            </div>
-
-                            <button v-if="celulaTemAlteracaoPendente(funcionario, linha, hora)" type="button"
-                              class="btn-salvar-celula" title="Salvar agora"
-                              @click="salvarCelulaManual(funcionario, linha, hora)">💾</button>
-                          </div>
-                        </td>
+                        <CelulaHoraApontamento
+                          v-for="hora in horasVisiveis"
+                          :key="hora"
+                          :hora="hora"
+                          :registro="linha.registros[hora]"
+                          :info="infoHora(linha, hora)"
+                          :sam-utilizado="resumoLinha(linha).samUtilizado"
+                          :status="statusCelula(funcionario, linha, hora)"
+                          :bloqueada="horaBloqueadaPorAusencia(funcionario, hora)"
+                          :alteracao-pendente="celulaTemAlteracaoPendente(funcionario, linha, hora)"
+                          :max-minutos="duracaoSlotMinutos(hora)"
+                          @atualizar="valor => atualizarCampoCelula(linha, hora, valor)"
+                          @digitar-quantidade="onDigitarQuantidade(funcionario, linha, hora)"
+                          @digitar-minutos="onDigitarMinutos(funcionario, linha, hora)"
+                          @salvar="salvarCelulaManual(funcionario, linha, hora)"
+                        />
 
                         <!-- TOTAL da linha (fixo à direita) -->
                         <td class="sticky-r sticky-r-2 sticky-edge-r total-col">{{ resumoLinha(linha).total }}</td>
 
                         <!-- EFICIÊNCIA OFICIAL ÚNICA (fixa à direita; ocupa todas as linhas do funcionário) -->
-                        <td v-if="idxLinha === 0" class="sticky-r sticky-r-1 efic-dia-col"
-                          :rowspan="funcionario.linhas.length">
-                          <span v-if="funcionarioAusenteDiaInteiro(funcionario)"
-                            class="efic-badge ausencia-tag--dia_inteiro">Ausente</span>
-                          <template v-else>
-                            <!-- Card de alta visibilidade. Cor: >75 verde · >60 e ≤75 amarelo · ≤60 vermelho
-                                 (regra SOMENTE visual — ver getEficClass). -->
-                            <div :class="['efic-dia-oficial', getEficClass(resumoFunc(funcionario, grupo).efDia)]">
-                              <span class="efic-dia-oficial-label">EFICIÊNCIA</span>
-                              <span class="efic-dia-oficial-valor">
-                                {{ resumoFunc(funcionario, grupo).efDia ? fmtPct(resumoFunc(funcionario, grupo).efDia) : '—' }}
-                              </span>
-                            </div>
-                            <span v-if="resumoFunc(funcionario, grupo).capacidade" class="efic-dia-sub">
-                              {{ resumoFunc(funcionario, grupo).total }} de {{
-                                fmtNum(resumoFunc(funcionario, grupo).capacidade) }} pç
-                            </span>
-                          </template>
-
-                          <button class="btn-detalhar"
-                            :aria-expanded="!!detalhesAbertos[chaveDetalhes(funcionario, grupo)]"
-                            @click="alternarDetalhes(funcionario, grupo)">
-                            {{ detalhesAbertos[chaveDetalhes(funcionario, grupo)] ? '⌃ Ocultar detalhes' : '⌄ Ver detalhes' }}
-                          </button>
-                        </td>
+                        <CardEficienciaDia
+                          v-if="idxLinha === 0"
+                          :rowspan="funcionario.linhas.length"
+                          :resumo="resumoFunc(funcionario, grupo)"
+                          :ausente="funcionarioAusenteDiaInteiro(funcionario)"
+                          :detalhes-aberto="!!detalhesAbertos[chaveDetalhes(funcionario, grupo)]"
+                          @alternar-detalhes="alternarDetalhes(funcionario, grupo)"
+                        />
 
                       </tr>
 
                       <!-- PAINEL EXPANSÍVEL "VER DETALHES" (mesma tela, sem modal/rota) -->
                       <tr v-if="detalhesAbertos[chaveDetalhes(funcionario, grupo)]" class="linha-detalhe">
                         <td :colspan="2 + horasVisiveis.length + 2" class="linha-detalhe-td">
-                          <div v-for="d in [detalhesVisiveis[chaveDetalhes(funcionario, grupo)]].filter(Boolean)"
-                            :key="d.id || 'painel-' + chaveDetalhes(funcionario, grupo)" 
-                            class="dp-panel">
-                            <div class="dp-header">
-                              <span class="dp-titulo">Detalhes da produção</span>
-                              <span class="dp-contexto">{{ funcionario.nome }} · {{ grupo.label }}</span>
-                            </div>
-
-                            <p v-if="d.vazio" class="dp-vazio">
-                              Este profissional ainda não tem produção lançada neste módulo no dia selecionado.
-                            </p>
-
-                            <template v-else>
-                              <!-- 1) RESUMO DA PRODUÇÃO -->
-                              <div class="dp-cards">
-                                <div class="dp-card">
-                                  <span class="dp-card-label">Produção</span>
-                                  <span class="dp-card-valor">{{ fmtNum(d.producao) }} peças</span>
-                                </div>
-                                <div class="dp-card">
-                                  <span class="dp-card-label">Tempo trabalhado</span>
-                                  <span class="dp-card-valor">{{ fmtNum(d.minutos) }} min</span>
-                                </div>
-                                <div :class="['dp-card', 'dp-card--ef', d.classeEf]">
-                                  <span class="dp-card-label">Eficiência oficial</span>
-                                  <span class="dp-card-valor">{{ d.efOficial ? fmtPct(d.efOficial) : '—' }}</span>
-                                </div>
-                                <div class="dp-card">
-                                  <span class="dp-card-label">Tempo utilizado</span>
-                                  <span class="dp-card-valor">{{ d.efetivo.disponivel ? fmtTempo(d.efetivo.tempo) + ' min/peça' : '—' }}</span>
-                                </div>
-                              </div>
-
-                              <div class="dp-grid">
-                                <!-- 2) ANÁLISE DOS TEMPOS -->
-                                <section class="dp-box dp-box--wide">
-                                  <h4 class="dp-box-titulo">Análise dos Tempos</h4>
-                                  <div class="dp-scroll">
-                                    <table class="dp-tabela">
-                                      <thead>
-                                        <tr>
-                                          <th>Referência</th>
-                                          <th>Tempo (min/peça)</th>
-                                          <th>Capacidade teórica</th>
-                                          <th>Eficiência</th>
-                                        </tr>
-                                      </thead>
-                                      <tbody>
-                                        <tr v-for="l in d.analise" :key="l.chave"
-                                          :class="{ 'dp-linha-efetiva': l.destaque, 'dp-linha-indisp': !l.disponivel }">
-                                          <td>{{ l.rotulo }}</td>
-                                          <td>{{ l.disponivel ? fmtTempo(l.tempo) : '—' }}</td>
-                                          <td>{{ l.disponivel ? fmtQtd(l.capacidade) + ' peças' : '—' }}</td>
-                                          <td>{{ l.disponivel ? fmtPct(l.eficiencia) : '—' }}</td>
-                                        </tr>
-                                      </tbody>
-                                    </table>
-                                  </div>
-                                  <p v-if="d.mesmaOrigemPadraoFicha" class="dp-nota">
-                                    No cadastro atual, Tempo Padrão e Tempo Ficha vêm do mesmo valor da etapa.
-                                  </p>
-                                  <p v-if="d.etapasMultiplas" class="dp-nota">
-                                    Há mais de uma etapa com produção: os tempos exibidos são equivalentes
-                                    (tempo trabalhado ÷ capacidade somada das etapas).
-                                  </p>
-                                  <p v-if="!d.referencia.disponivel" class="dp-nota">
-                                    O Tempo Referência do Profissional não está disponível em todas as etapas
-                                    produzidas, por isso não é comparado.
-                                  </p>
-                                </section>
-
-                                <!-- 3) COMO O TEMPO FOI ESCOLHIDO -->
-                                <section class="dp-box">
-                                  <h4 class="dp-box-titulo">Como o tempo foi escolhido?</h4>
-                                  <ul class="dp-motivos">
-                                    <li v-for="m in d.decisoes" :key="m.chave">
-                                      <strong v-if="d.decisoes.length > 1">{{ m.etapa }}: </strong>{{ m.texto }}
-                                    </li>
-                                  </ul>
-                                </section>
-
-                                <!-- 4) COMPARATIVO DE EFICIÊNCIA -->
-                                <section class="dp-box">
-                                  <h4 class="dp-box-titulo">Comparativo de Eficiência</h4>
-                                  <div class="dp-ef-lista">
-                                    <div v-for="l in d.analise" :key="'ef-' + l.chave"
-                                      :class="['dp-ef-item', l.destaque ? 'dp-ef-item--oficial' : '']">
-                                      <span class="dp-ef-nome">
-                                        {{ l.rotuloCurto }}
-                                        <em v-if="l.destaque" class="dp-tag-oficial">Oficial</em>
-                                      </span>
-                                      <span class="dp-ef-valor">{{ l.disponivel ? fmtPct(l.eficiencia) : '—' }}</span>
-                                    </div>
-                                  </div>
-                                  <p class="dp-nota">
-                                    Apenas a eficiência do Tempo Efetivo é a oficial (a mesma da tabela).
-                                    As demais são comparativos analíticos.
-                                  </p>
-                                </section>
-
-                                <!-- 5) GRÁFICO: COMPARATIVO DE PRODUÇÃO -->
-                                <section class="dp-box dp-box--wide">
-                                  <h4 class="dp-box-titulo">Comparativo de Produção</h4>
-                                  <div class="dp-grafico">
-                                    <canvas :ref="el => registrarCanvas(chaveDetalhes(funcionario, grupo), el)"></canvas>
-                                  </div>
-                                  <ul class="dp-legenda">
-                                    <li v-for="item in d.grafico.itens" :key="item.rotulo">
-                                      <span class="dp-legenda-cor" :style="{ background: item.cor }"></span>
-                                      {{ item.rotulo }}:
-                                      <strong>{{ item.valor === null ? 'indisponível' : fmtQtd(item.valor) + ' peças' }}</strong>
-                                      <em>({{ item.tipo }})</em>
-                                    </li>
-                                  </ul>
-                                </section>
-
-                                <!-- 6) IMPACTO DA REFERÊNCIA DE TEMPO -->
-                                <section class="dp-box dp-box--wide">
-                                  <h4 class="dp-box-titulo">Impacto da Referência de Tempo</h4>
-                                  <template v-if="d.impacto.disponivel">
-                                    <div class="dp-impacto-par">
-                                      <div class="dp-impacto-item">
-                                        <span>Tempo Ficha</span>
-                                        <strong>{{ fmtTempo(d.impacto.tempoFicha) }} min</strong>
-                                      </div>
-                                      <div class="dp-impacto-item">
-                                        <span>Tempo Profissional</span>
-                                        <strong>{{ fmtTempo(d.impacto.tempoRef) }} min</strong>
-                                      </div>
-                                    </div>
-                                    <dl class="dp-impacto-lista">
-                                      <div><dt>Diferença</dt><dd>{{ fmtSinal(d.impacto.difMin, 2) }} min</dd></div>
-                                      <div><dt>Variação</dt><dd>{{ fmtSinal(d.impacto.difPct, 1) }}%</dd></div>
-                                      <div><dt>Impacto na capacidade</dt><dd>{{ fmtSinal(d.impacto.difCap, 1) }} peças teóricas</dd></div>
-                                    </dl>
-                                  </template>
-                                  <p v-else class="dp-nota">
-                                    Sem Tempo Referência do Profissional disponível: não há como comparar com o Tempo Ficha.
-                                  </p>
-                                </section>
-                              </div>
-                            </template>
-                          </div>
+                          <PainelDetalhesProducao
+                            v-if="detalhesVisiveis[chaveDetalhes(funcionario, grupo)]"
+                            :dados="detalhesVisiveis[chaveDetalhes(funcionario, grupo)]"
+                            :nome-funcionario="funcionario.nome"
+                            :contexto="grupo.label"
+                          />
                         </td>
                       </tr>
                     </template>
@@ -590,7 +288,7 @@
       </div>
 
       <!-- MODAL DE AUSÊNCIA -->
-      <div v-if="modalAusencia.aberto" class="ausencia-overlay" @click.self="fecharModalAusencia">
+      <ModalBase :aberto="modalAusencia.aberto" :card="false" @fechar="fecharModalAusencia">
         <div class="ausencia-modal">
           <div class="ausencia-modal-header">
             <h3>Ausência — {{ modalAusencia.funcionario?.nome }}</h3>
@@ -642,7 +340,7 @@
             </div>
           </div>
         </div>
-      </div>
+      </ModalBase>
     </main>
   </div>
 </template>
@@ -650,16 +348,35 @@
 
 import SidebarNav from '@/components/Sidebar.vue'
 import carregandoTela from '@/components/carregandoTela.vue'
+import ModalBase from '@/components/ModalBase.vue'
+import SetupOpsDia from '@/components/apontamento/SetupOpsDia.vue'
+import CelulaHoraApontamento from '@/components/apontamento/CelulaHoraApontamento.vue'
+import CardEficienciaDia from '@/components/apontamento/CardEficienciaDia.vue'
+import SeletorTempoEtapa from '@/components/apontamento/SeletorTempoEtapa.vue'
+import PainelDetalhesProducao from '@/components/apontamento/PainelDetalhesProducao.vue'
 import { useAuthStore } from '@/store/store'
 import api from '@/Axios'
 import router from '@/router'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 import { io } from 'socket.io-client'
 import debounce from 'lodash/debounce'
-import Chart from 'chart.js/auto'
 import { gerarPdfProducao } from '@/utils/Gerarpdfproducao'
 import { exportarMapaProducaoExcel } from '@/utils/functions/ExportarExcelMapaProducao'
 import { useMonitorProdutividade } from '@/composables/useMonitorProdutividade'
+import {
+  chaveLocalStorageProducao,
+  salvarPendenteLocalStorage,
+  lerPendenteLocalStorage,
+  removerPendenteLocalStorage,
+  listarChavesPendentesLocalStorage,
+  chaveLocalStorageTempoRef,
+  salvarTempoRefLocalStorage,
+  lerTempoRefLocalStorage,
+  persistirEtapaOffline as persistirEtapaOfflineStore,
+  removerEtapaOfflineSeExistir as removerEtapaOfflineStore,
+  restaurarEtapasOffline as restaurarEtapasOfflineStore,
+} from '@/composables/useApontamentoOffline'
+import * as Calculos from '@/composables/useCalculosApontamento'
 import { calcularEficiencia, calcularCapacidade, resolverSam } from '@/utils/calculosProducao'
 import { escolherReferenciaPorData, tempoDaReferencia } from '@/utils/tempoReferencia'
 //const socket = io('https://acari-tex.onrender.com', { transports: ['websocket'] })
@@ -702,193 +419,18 @@ const RESUMO_LINHA_VAZIO = { total: 0, minutos: 0, ponderadaUtilizado: 0, capaci
 const RESUMO_FUNC_VAZIO = { total: 0, minutos: 0, capacidade: 0, capacidadeFicha: 0, etapas: 0, efDia: 0 }
 const INFO_HORA_VAZIA = { sam: 0, capacidade: 0, ef: 0, efUtilizado: 0, capFicha: 0, minutos: 60 }
 
-// ── PERSISTÊNCIA OFFLINE DE ETAPA SELECIONADA ──────────────────────────
-// IndexedDB com fallback automático para localStorage.
-const OFFLINE_DB_NAME = 'apontamento-offline'
-const OFFLINE_DB_VERSION = 1
-const OFFLINE_STORE_NAME = 'etapasSelecionadas'
-const OFFLINE_FALLBACK_KEY = 'apontamento-etapas-offline-fallback'
-
-let _offlineDbPromise = null
-
-function abrirOfflineDB() {
-  if (typeof window === 'undefined' || !window.indexedDB) return Promise.resolve(null)
-  if (_offlineDbPromise) return _offlineDbPromise
-
-  _offlineDbPromise = new Promise((resolve) => {
-    try {
-      const req = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION)
-
-      req.onupgradeneeded = () => {
-        const db = req.result
-        if (!db.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
-          db.createObjectStore(OFFLINE_STORE_NAME, { keyPath: 'chave' })
-        }
-      }
-
-      req.onsuccess = () => resolve(req.result)
-      req.onerror = () => {
-        console.warn('IndexedDB indisponível, usando localStorage como fallback offline.')
-        resolve(null)
-      }
-    } catch (err) {
-      console.warn('Erro ao abrir IndexedDB, usando localStorage como fallback.', err)
-      resolve(null)
-    }
-  })
-
-  return _offlineDbPromise
-}
-
-function lerFallbackLocalStorage(chaveLS) {
-  try {
-    const bruto = localStorage.getItem(chaveLS)
-    return bruto ? JSON.parse(bruto) : {}
-  } catch {
-    return {}
-  }
-}
-
-function escreverFallbackLocalStorage(chaveLS, mapa) {
-  try {
-    localStorage.setItem(chaveLS, JSON.stringify(mapa))
-  } catch (err) {
-    console.warn('Não foi possível gravar fallback offline no localStorage.', err)
-  }
-}
-
-const etapaOfflineStore = {
-  async salvar(registro) {
-    const db = await abrirOfflineDB()
-    if (db) {
-      return new Promise((resolve) => {
-        try {
-          const tx = db.transaction(OFFLINE_STORE_NAME, 'readwrite')
-          tx.objectStore(OFFLINE_STORE_NAME).put(registro)
-          tx.oncomplete = () => resolve(true)
-          tx.onerror = () => resolve(false)
-        } catch {
-          resolve(false)
-        }
-      })
-    }
-    const mapa = lerFallbackLocalStorage(OFFLINE_FALLBACK_KEY)
-    mapa[registro.chave] = registro
-    escreverFallbackLocalStorage(OFFLINE_FALLBACK_KEY, mapa)
-    return true
-  },
-
-  async remover(chave) {
-    const db = await abrirOfflineDB()
-    if (db) {
-      return new Promise((resolve) => {
-        try {
-          const tx = db.transaction(OFFLINE_STORE_NAME, 'readwrite')
-          tx.objectStore(OFFLINE_STORE_NAME).delete(chave)
-          tx.oncomplete = () => resolve(true)
-          tx.onerror = () => resolve(false)
-        } catch {
-          resolve(false)
-        }
-      })
-    }
-    const mapa = lerFallbackLocalStorage(OFFLINE_FALLBACK_KEY)
-    delete mapa[chave]
-    escreverFallbackLocalStorage(OFFLINE_FALLBACK_KEY, mapa)
-    return true
-  },
-
-  async listarPorData(data) {
-    const db = await abrirOfflineDB()
-    if (db) {
-      return new Promise((resolve) => {
-        try {
-          const tx = db.transaction(OFFLINE_STORE_NAME, 'readonly')
-          const req = tx.objectStore(OFFLINE_STORE_NAME).getAll()
-          req.onsuccess = () => resolve((req.result || []).filter(r => r.data === data))
-          req.onerror = () => resolve([])
-        } catch {
-          resolve([])
-        }
-      })
-    }
-    const mapa = lerFallbackLocalStorage(OFFLINE_FALLBACK_KEY)
-    return Object.values(mapa).filter(r => r.data === data)
-  },
-}
-
-// ── PERSISTÊNCIA LOCAL ANTI-PERDA DE PRODUÇÃO (localStorage) ──────────
-// Todo valor digitado é gravado IMEDIATAMENTE (sem debounce), com chave única
-// por estabelecimento + data + funcionário + OP + etapa + hora.
-const LS_PRODUCAO_PREFIXO = 'apontamento_producao_pendente'
-
-function chaveLocalStorageProducao(estabelecimento, data, funcionarioId, opId, etapaId, hora) {
-  return `${LS_PRODUCAO_PREFIXO}::${estabelecimento}::${data}::${funcionarioId}::${opId || 'sem-op'}::${etapaId}::${hora}`
-}
-
-function salvarPendenteLocalStorage(chaveLS, valor) {
-  try {
-    localStorage.setItem(chaveLS, JSON.stringify({ ...valor, timestamp: Date.now() }))
-  } catch (err) {
-    console.warn('Não foi possível gravar no localStorage (camada anti-perda).', err)
-  }
-}
-
-function lerPendenteLocalStorage(chaveLS) {
-  try {
-    const bruto = localStorage.getItem(chaveLS)
-    return bruto ? JSON.parse(bruto) : null
-  } catch {
-    return null
-  }
-}
-
-function removerPendenteLocalStorage(chaveLS) {
-  try {
-    localStorage.removeItem(chaveLS)
-  } catch (err) {
-    console.warn('Não foi possível remover a chave do localStorage.', err)
-  }
-}
-
-/** Lista todas as chaves pendentes de um estabelecimento+data específicos. */
-function listarChavesPendentesLocalStorage(estabelecimento, data) {
-  const prefixoAlvo = `${LS_PRODUCAO_PREFIXO}::${estabelecimento}::${data}::`
-  const chaves = []
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i)
-    if (k && k.startsWith(prefixoAlvo)) chaves.push(k)
-  }
-  return chaves
-}
-
-// ── PERSISTÊNCIA DA ESCOLHA DE TEMPO (Ficha x Referência) ──────
-const LS_TEMPO_REF_PREFIXO = 'apontamento_tempo_referencia_escolhido'
-
-function chaveLocalStorageTempoRef(estabelecimento, data, funcionarioId, opId, etapaId) {
-  return `${LS_TEMPO_REF_PREFIXO}::${estabelecimento}::${data}::${funcionarioId}::${opId || 'sem-op'}::${etapaId}`
-}
-
-function salvarTempoRefLocalStorage(chaveLS, valor) {
-  try {
-    localStorage.setItem(chaveLS, JSON.stringify(valor))
-  } catch (err) {
-    console.warn('Erro ao salvar tempo referência no localStorage.', err)
-  }
-}
-
-function lerTempoRefLocalStorage(chaveLS) {
-  try {
-    const bruto = localStorage.getItem(chaveLS)
-    return bruto ? JSON.parse(bruto) : null
-  } catch {
-    return null
-  }
-}
-
 export default {
   name: 'ApontamentoDia',
-  components: { SidebarNav, carregandoTela },
+  components: {
+    SidebarNav,
+    carregandoTela,
+    ModalBase,
+    SetupOpsDia,
+    CelulaHoraApontamento,
+    CardEficienciaDia,
+    SeletorTempoEtapa,
+    PainelDetalhesProducao,
+  },
   setup() {
     return { store: useAuthStore(), monitorProdutividade: useMonitorProdutividade({ limiarEficiencia: LIMIAR_EFICIENCIA_REFERENCIA, limiarEficienciaAlta: 120, intervaloMinutos: 30 }), }
 
@@ -1290,18 +832,6 @@ export default {
       this.buscarMetaDia()
     },
 
-    /**
-     * Mantém os gráficos em sincronia com os painéis abertos: cria ao abrir,
-     * atualiza quando a produção/tempos mudam, destrói ao fechar.
-     * $nextTick garante que o <canvas> já está no DOM.
-     */
-    detalhesVisiveis: {
-      handler() {
-        this.$nextTick(() => this.sincronizarGraficos())
-      },
-      flush: 'post',
-    },
-
     existemAlteracoesPendentes(existemAgora) {
       if (existemAgora) {
         if (!this._beforeUnloadAtivo) {
@@ -1321,10 +851,6 @@ export default {
     this._emVoo = new Set()
     this._reenviarAposSalvar = new Set()
     this._beforeUnloadAtivo = false
-
-    // Gráficos (Chart.js) NÃO podem ser reativos: o Proxy do Vue quebra o Chart.
-    this._charts = {}    // chave -> instância Chart
-    this._canvases = {}  // chave -> <canvas> atual
 
     this._onBeforeUnloadHandler = (e) => {
       this.flushAntesDeTrocarTela()
@@ -1359,7 +885,7 @@ export default {
       } catch (error) {
         console.error('Erro ao gerar mapa diário:', error)
 
-        Swal.fire(
+        AlertaConfirmacao.fire(
           'Erro',
           'Não foi possível preparar o mapa diário para exportação.',
           'error'
@@ -1389,10 +915,6 @@ export default {
   },
 
   beforeUnmount() {
-    for (const c of Object.values(this._charts)) c.destroy()
-    this._charts = {}
-    this._canvases = {}
-
     this.flushAntesDeTrocarTela()
 
     if (this._beforeUnloadAtivo) {
@@ -1696,106 +1218,6 @@ export default {
       return { tipo: 'igual', texto: `Tempo Ficha e Tempo Referência do Profissional são iguais; o Tempo Ficha foi mantido. ${nums}` }
     },
 
-    // ── GRÁFICO (Chart.js) ────────────────────────────────
-    /**
-     * Chamado pelo :ref do <canvas> a cada render. Só registra/remove a
-     * referência; criar/destruir gráficos é responsabilidade exclusiva do
-     * sincronizarGraficos (evita destruir/recriar a cada render).
-     */
-    registrarCanvas(chave, el) {
-      if (el) this._canvases[chave] = el
-      else delete this._canvases[chave]
-    },
-
-    sincronizarGraficos() {
-      const dados = this.detalhesVisiveis
-
-      // Destrói o que não está mais aberto, ficou vazio ou perdeu o canvas.
-      for (const chave of Object.keys(this._charts)) {
-        const d = dados[chave]
-        if (!d || d.vazio || !this._canvases[chave]) {
-          this._charts[chave].destroy()
-          delete this._charts[chave]
-        }
-      }
-
-      for (const [chave, d] of Object.entries(dados)) {
-        if (d.vazio) continue
-        const canvas = this._canvases[chave]
-        if (!canvas) continue
-
-        let chart = this._charts[chave]
-        if (chart && chart.canvas !== canvas) { // canvas novo (fechou/reabriu) → recria
-          chart.destroy()
-          delete this._charts[chave]
-          chart = null
-        }
-
-        if (!chart) {
-          this._charts[chave] = this.criarGrafico(canvas, d.grafico)
-        } else {
-          chart.data.labels = [...d.grafico.labels]
-          chart.data.datasets[0].data = [...d.grafico.valores]
-          chart.data.datasets[0].backgroundColor = [...d.grafico.cores]
-          chart.update('none')
-        }
-      }
-    },
-
-    criarGrafico(canvas, g) {
-      // Evita "Canvas is already in use" se sobrou um gráfico nesse canvas.
-      const antigo = Chart.getChart(canvas)
-      if (antigo) antigo.destroy()
-
-      const fmt = v => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
-      const rotulosNasBarras = {
-        id: 'rotulosNasBarras',
-        afterDatasetsDraw(chart) {
-          const { ctx } = chart
-          ctx.save()
-          ctx.font = '700 12px sans-serif'
-          ctx.fillStyle = '#052e14'
-          ctx.textBaseline = 'middle'
-          chart.getDatasetMeta(0).data.forEach((barra, i) => {
-            const v = chart.data.datasets[0].data[i]
-            if (v === null || v === undefined) return
-            ctx.fillText(`${fmt(v)} peças`, barra.x + 6, barra.y)
-          })
-          ctx.restore()
-        },
-      }
-
-      return new Chart(canvas, {
-        type: 'bar',
-        data: {
-          labels: [...g.labels],
-          datasets: [{
-            label: 'Peças',
-            data: [...g.valores],
-            backgroundColor: [...g.cores],
-            borderRadius: 6,
-            maxBarThickness: 34,
-          }],
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: { duration: 350 },
-          layout: { padding: { right: 90 } },
-          plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: { label: c => ` ${fmt(c.parsed.x)} peças` } },
-          },
-          scales: {
-            x: { beginAtZero: true, title: { display: true, text: 'Peças' } },
-            y: { grid: { display: false } },
-          },
-        },
-        plugins: [rotulosNasBarras],
-      })
-    },
-
     // ── SELEÇÃO / FILTRO DE HORAS ─────────────────────────
     carregarHorasOcultas() {
       try {
@@ -2070,7 +1492,7 @@ export default {
 
       } catch (err) {
         console.log(err)
-        Swal.fire('Erro', 'Erro ao carregar dados', 'error')
+        AlertaConfirmacao.fire('Erro', 'Erro ao carregar dados', 'error')
       } finally {
         this.loading = false
       }
@@ -2530,7 +1952,7 @@ export default {
           .map(p => ({ inicio: p.inicio, fim: p.fim }))
 
         if (!periodosValidos.length) {
-          Swal.fire('Atenção', 'Informe ao menos um período válido de ausência (fim depois do início).', 'warning')
+          AlertaConfirmacao.fire('Atenção', 'Informe ao menos um período válido de ausência (fim depois do início).', 'warning')
           return
         }
 
@@ -2602,7 +2024,7 @@ export default {
         }
       } catch (err) {
         console.error('Erro ao registrar falta no backend', err)
-        Swal.fire(
+        AlertaConfirmacao.fire(
           'Atenção',
           'A ausência foi aplicada na tela, mas não foi possível confirmar o registro no servidor. Verifique a conexão e tente novamente.',
           'warning'
@@ -2754,368 +2176,105 @@ export default {
     },
 
     // ── PERSISTÊNCIA OFFLINE DE ETAPA SELECIONADA (IndexedDB) ────
-    chaveEtapaOffline(funcionarioId, opId, etapaId, data, tipo) {
-      return `${funcionarioId}::${data}::${opId || 'sem-op'}::${etapaId}::${tipo}`
-    },
-
     async persistirEtapaOffline(funcionario, linha) {
-      if (!linha?.etapaId) return
-      const real = funcionario?._funcRef || funcionario
-      const chave = this.chaveEtapaOffline(real.email, linha.opId, linha.etapaId, this.dataSelecionada, linha.tipo)
-      await etapaOfflineStore.salvar({
-        chave,
-        funcionarioId: real.email,
-        opId: linha.opId || null,
-        etapaId: linha.etapaId,
-        data: this.dataSelecionada,
-        tipoLinha: linha.tipo,
-        horarioSelecao: new Date().toISOString(),
-      })
+      await persistirEtapaOfflineStore(funcionario, linha, this.dataSelecionada)
     },
 
     async removerEtapaOfflineSeExistir(funcionario, opId, etapaId, tipo) {
-      if (!etapaId) return
-      const real = funcionario?._funcRef || funcionario
-      const chave = this.chaveEtapaOffline(real.email, opId, etapaId, this.dataSelecionada, tipo)
-      await etapaOfflineStore.remover(chave)
+      await removerEtapaOfflineStore(funcionario, opId, etapaId, tipo, this.dataSelecionada)
     },
 
     async restaurarEtapasOffline() {
-      const registros = await etapaOfflineStore.listarPorData(this.dataSelecionada)
-      if (!registros.length) return
-
-      let algumaRestauracao = false
-
-      for (const registro of registros) {
-        const funcionario = this.funcionariosDia.find(f => f.email === registro.funcionarioId)
-        if (!funcionario) continue
-
-        const jaConfirmadoPeloServidor = (funcionario.linhas || []).some(
-          l => l.etapaId === registro.etapaId && (l.opId || null) === (registro.opId || null)
-        )
-        if (jaConfirmadoPeloServidor) {
-          await etapaOfflineStore.remover(registro.chave)
-          continue
-        }
-
-        let linha = null
-        if (registro.tipoLinha === 'principal') {
-          linha = (funcionario.linhas || []).find(l => l.tipo === 'principal' && !l.etapaId)
-        }
-        if (!linha) {
-          linha = this.novaLinha('extra')
-          if (!Array.isArray(funcionario.linhas)) funcionario.linhas = []
-          funcionario.linhas.push(linha)
-        }
-
-        linha.etapaId = registro.etapaId
-        linha.opId = registro.opId
-        this.aplicarDadosDaEtapa(funcionario, linha)
-        algumaRestauracao = true
-      }
-
-      if (algumaRestauracao) {
-        this.salvarMetaDia()
-      }
+      await restaurarEtapasOfflineStore({
+        dataSelecionada: this.dataSelecionada,
+        funcionariosDia: this.funcionariosDia,
+        novaLinha: (tipo) => this.novaLinha(tipo),
+        aplicarDadosDaEtapa: (funcionario, linha) => this.aplicarDadosDaEtapa(funcionario, linha),
+        salvarMetaDia: () => this.salvarMetaDia(),
+      })
     },
 
     // ── ETAPA FINAL ──────────────────────────────────────
     isEtapaFinal(linha) {
-      if (!linha?.descricao) return false
-      const d = linha.descricao.toLowerCase()
-      if (d.includes('revisão intermediaria') || d.includes('revisao intermediaria')) return false
-      return (
-        d.includes('final') || d.includes('revisão final') || d.includes('revisao final') ||
-        d.includes('revisão') || d.includes('revisao') ||
-        d.includes('acabamento') || d.includes('qualidade') || d.includes('revisar peça pronta')
-      )
+      return Calculos.isEtapaFinal(linha)
     },
 
     // ── TOTAIS ────────────────────────────────────────────
     calcularTotalLinha(linha, funcionario = null) {
-      if (!linha?.registros) return 0
-      return Object.entries(linha.registros).reduce((s, [hora, r]) => {
-        if (funcionario && this.horaBloqueadaPorAusencia(funcionario, hora)) return s
-        return s + Number(r?.quantidade || 0)
-      }, 0)
+      return Calculos.calcularTotalLinha(this, linha, funcionario)
     },
 
     calcularTempoUtilizadoLinha(linha, funcionario = null) {
-      if (!linha?.registros) return 0
-      return Object.entries(linha.registros).reduce((soma, [hora, reg]) => {
-        if (funcionario && this.horaBloqueadaPorAusencia(funcionario, hora)) return soma
-        if (reg && reg.quantidade > 0) return soma + (reg.tempoProduzido || this.duracaoSlotMinutos(hora))
-        return soma
-      }, 0)
+      return Calculos.calcularTempoUtilizadoLinha(this, linha, funcionario)
     },
 
     calcularEficienciaLinhaPadrao(linha, funcionario = null) {
-      const sam = this.resolverTempoPadrao(linha)
-      let producaoPonderada = 0
-      let tempoTrabalhado = 0
-      for (const [hora, reg] of Object.entries(linha?.registros || {})) {
-        if (funcionario && this.horaBloqueadaPorAusencia(funcionario, hora)) continue
-        if (reg && reg.quantidade > 0) {
-          producaoPonderada += reg.quantidade * sam
-          tempoTrabalhado += reg.tempoProduzido || this.duracaoSlotMinutos(hora)
-        }
-      }
-      return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado })
+      return Calculos.calcularEficienciaLinhaPadrao(this, linha, funcionario)
     },
 
     calcularEficienciaLinhaReferencia(funcionario, linha) {
-      const sam = this.resolverTempoEfetivoReferencia(funcionario, linha)
-      let producaoPonderada = 0
-      let tempoTrabalhado = 0
-      for (const [hora, reg] of Object.entries(linha?.registros || {})) {
-        if (this.horaBloqueadaPorAusencia(funcionario, hora)) continue
-        if (reg && reg.quantidade > 0) {
-          producaoPonderada += reg.quantidade * sam
-          tempoTrabalhado += reg.tempoProduzido || this.duracaoSlotMinutos(hora)
-        }
-      }
-      return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado })
+      return Calculos.calcularEficienciaLinhaReferencia(this, funcionario, linha)
     },
 
-    /**
-     * Decide QUAL eficiência usar para alertas, conforme o tipo de empresa
-     * (delegando 100% para os métodos existentes).
-     */
+    /** Decide QUAL eficiência usar para alertas, conforme o tipo de empresa. */
     calcularEficienciaLinhaComRegra(linha, funcionario) {
-      return this.calcularEficienciaLinhaReferencia(funcionario, linha)
+      return Calculos.calcularEficienciaLinhaComRegra(this, linha, funcionario)
     },
 
     resolverTempoEfetivoComRegra(funcionario, linha) {
-      return this.resolverTempoEfetivoReferencia(funcionario, linha)
+      return Calculos.resolverTempoEfetivoComRegra(this, funcionario, linha)
     },
 
     calcularPecasPorHoraLinha(linha, funcionario) {
-      const tempoEfetivo = this.resolverTempoEfetivoComRegra(funcionario, linha)
-      const esperadoPorHora = tempoEfetivo ? Math.round((60 / tempoEfetivo) * 10) / 10 : 0
-
-      const quantidade = this.calcularTotalLinha(linha, funcionario)
-      const tempoTrabalhado = this.calcularTempoUtilizadoLinha(linha, funcionario)
-      const registradoPorHora = tempoTrabalhado ? Math.round((quantidade / tempoTrabalhado) * 60 * 10) / 10 : 0
-
-      return { esperadoPorHora, registradoPorHora, quantidade, tempoTrabalhado }
+      return Calculos.calcularPecasPorHoraLinha(this, linha, funcionario)
     },
 
     calcularTotalFuncionario(funcionario) {
-      if (!Array.isArray(funcionario?.linhas)) return 0
-      return funcionario.linhas.reduce((soma, linha) => {
-        if (!this.isEtapaFinal(linha)) return soma
-        return soma + this.calcularTotalLinha(linha, funcionario)
-      }, 0)
+      return Calculos.calcularTotalFuncionario(this, funcionario)
     },
 
     calcularTotalGeral() {
-      return this.funcionariosDia.reduce((s, f) => s + this.calcularTotalFuncionario(f), 0)
+      return Calculos.calcularTotalGeral(this)
     },
 
     calcularTotalOp(pecaId) {
-      if (!pecaId) return 0
-      const grupo = this.mapaProducaoPorOp.get(pecaId)
-      if (!grupo) return 0
-      let total = 0
-      for (const func of grupo.funcionarios) {
-        for (const linha of func.linhas || []) {
-          if (!this.isEtapaFinal(linha)) continue
-          total += this.calcularTotalLinha(linha, func)
-        }
-      }
-      return total
+      return Calculos.calcularTotalOp(this, pecaId)
     },
 
     calcularFuncionariosOp(opId) {
-      if (!opId) return 0
-      const grupo = this.mapaProducaoPorOp.get(opId)
-      return grupo ? grupo.funcionarios.length : 0
+      return Calculos.calcularFuncionariosOp(this, opId)
     },
 
     calcularEficienciaOpPadrao(opId) {
-      if (!opId) return 0
-      const grupo = this.mapaProducaoPorOp.get(opId)
-      if (!grupo) return 0
-      let producaoPonderada = 0
-      let tempoDisponivelTotal = 0
-
-      for (const func of grupo.funcionarios) {
-        const real = func._funcRef || func
-        tempoDisponivelTotal += this.calcularMinutosDisponiveisFuncionario(real)
-
-        for (const linha of func.linhas || []) {
-          const sam = this.resolverTempoPadrao(linha)
-          for (const [hora, reg] of Object.entries(linha.registros || {})) {
-            if (this.horaBloqueadaPorAusencia(func, hora)) continue
-            if (reg && reg.quantidade > 0) {
-              producaoPonderada += reg.quantidade * sam
-            }
-          }
-        }
-      }
-
-      if (!tempoDisponivelTotal) return 0
-      return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado: tempoDisponivelTotal })
+      return Calculos.calcularEficienciaOpPadrao(this, opId)
     },
 
     calcularCapacidadeOpPadrao(opId) {
-      if (!opId) return 0
-      const grupo = this.mapaProducaoPorOp.get(opId)
-      if (!grupo) return 0
-      let capacidade = 0
-      let tempoRegistrado = 0
-
-      for (const func of grupo.funcionarios) {
-        for (const linha of func.linhas || []) {
-          const sam = this.resolverTempoPadrao(linha)
-          if (!sam) continue
-          for (const [hora, reg] of Object.entries(linha.registros || {})) {
-            if (this.horaBloqueadaPorAusencia(func, hora)) continue
-            if (reg && reg.quantidade > 0) {
-              const minutos = reg.tempoProduzido || this.duracaoSlotMinutos(hora)
-              capacidade += calcularCapacidade({ funcionarios: 1, tempoTrabalhado: minutos, sam })
-              tempoRegistrado += minutos
-            }
-          }
-        }
-      }
-
-      if (!tempoRegistrado) {
-        for (const func of grupo.funcionarios) {
-          const real = func._funcRef || func
-          for (const linha of func.linhas || []) {
-            const sam = this.resolverTempoPadrao(linha) || 60
-            const minutosDisponiveis = this.calcularMinutosDisponiveisFuncionario(real)
-            capacidade += calcularCapacidade({ funcionarios: 1, tempoTrabalhado: minutosDisponiveis, sam })
-          }
-        }
-      }
-
-      return capacidade
+      return Calculos.calcularCapacidadeOpPadrao(this, opId)
     },
 
     calcularEficienciaFuncionarioPadrao(funcionario) {
-      if (!funcionario?.linhas?.length) return 0
-      const real = funcionario._funcRef || funcionario
-      let producaoPonderada = 0
-
-      for (const linha of funcionario.linhas) {
-        if (!linha?.registros) continue
-        const sam = this.resolverTempoPadrao(linha)
-        for (const [hora, reg] of Object.entries(linha.registros)) {
-          if (this.horaBloqueadaPorAusencia(funcionario, hora)) continue
-          if (reg && reg.quantidade > 0) {
-            producaoPonderada += reg.quantidade * sam
-          }
-        }
-      }
-
-      const tempoDisponivel = this.calcularMinutosDisponiveisFuncionario(real)
-      if (!tempoDisponivel) return 0
-      return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado: tempoDisponivel })
+      return Calculos.calcularEficienciaFuncionarioPadrao(this, funcionario)
     },
 
     calcularEficienciaRegistroPadrao(quantidade, tempoProduzido, linha) {
-      const sam = this.resolverTempoPadrao(linha)
-      if (!quantidade || !tempoProduzido || !sam) return 0
-      return calcularEficiencia({
-        producaoPonderada: quantidade * sam,
-        funcionarios: 1,
-        tempoTrabalhado: tempoProduzido,
-      })
+      return Calculos.calcularEficienciaRegistroPadrao(this, quantidade, tempoProduzido, linha)
     },
 
     calcularEficienciaOpReferencia(opId) {
-      if (!opId) return 0
-      const grupo = this.mapaProducaoPorOp.get(opId)
-      if (!grupo) return 0
-      let producaoPonderada = 0
-      let tempoDisponivelTotal = 0
-
-      for (const func of grupo.funcionarios) {
-        const real = func._funcRef || func
-        tempoDisponivelTotal += this.calcularMinutosDisponiveisFuncionario(real)
-
-        for (const linha of func.linhas || []) {
-          const sam = this.resolverTempoEfetivoReferencia(func, linha)
-          for (const [hora, reg] of Object.entries(linha.registros || {})) {
-            if (this.horaBloqueadaPorAusencia(func, hora)) continue
-            if (reg && reg.quantidade > 0) {
-              producaoPonderada += reg.quantidade * sam
-            }
-          }
-        }
-      }
-
-      if (!tempoDisponivelTotal) return 0
-      return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado: tempoDisponivelTotal })
+      return Calculos.calcularEficienciaOpReferencia(this, opId)
     },
 
     calcularCapacidadeOpReferencia(opId) {
-      if (!opId) return 0
-      const grupo = this.mapaProducaoPorOp.get(opId)
-      if (!grupo) return 0
-      let capacidade = 0
-      let tempoRegistrado = 0
-
-      for (const func of grupo.funcionarios) {
-        for (const linha of func.linhas || []) {
-          const sam = this.resolverTempoEfetivoReferencia(func, linha)
-          if (!sam) continue
-          for (const [hora, reg] of Object.entries(linha.registros || {})) {
-            if (this.horaBloqueadaPorAusencia(func, hora)) continue
-            if (reg && reg.quantidade > 0) {
-              const minutos = reg.tempoProduzido || this.duracaoSlotMinutos(hora)
-              capacidade += calcularCapacidade({ funcionarios: 1, tempoTrabalhado: minutos, sam })
-              tempoRegistrado += minutos
-            }
-          }
-        }
-      }
-
-      if (!tempoRegistrado) {
-        for (const func of grupo.funcionarios) {
-          const real = func._funcRef || func
-          for (const linha of func.linhas || []) {
-            const sam = this.resolverTempoEfetivoReferencia(func, linha) || 60
-            const minutosDisponiveis = this.calcularMinutosDisponiveisFuncionario(real)
-            capacidade += calcularCapacidade({ funcionarios: 1, tempoTrabalhado: minutosDisponiveis, sam })
-          }
-        }
-      }
-
-      return capacidade
+      return Calculos.calcularCapacidadeOpReferencia(this, opId)
     },
 
     calcularEficienciaFuncionarioReferencia(funcionario) {
-      if (!funcionario?.linhas?.length) return 0
-      const real = funcionario._funcRef || funcionario
-      let producaoPonderada = 0
-
-      for (const linha of funcionario.linhas) {
-        if (!linha?.registros) continue
-        const sam = this.resolverTempoEfetivoReferencia(funcionario, linha)
-        for (const [hora, reg] of Object.entries(linha.registros)) {
-          if (this.horaBloqueadaPorAusencia(funcionario, hora)) continue
-          if (reg && reg.quantidade > 0) {
-            producaoPonderada += reg.quantidade * sam
-          }
-        }
-      }
-
-      const tempoDisponivel = this.calcularMinutosDisponiveisFuncionario(real)
-      if (!tempoDisponivel) return 0
-      return calcularEficiencia({ producaoPonderada, funcionarios: 1, tempoTrabalhado: tempoDisponivel })
+      return Calculos.calcularEficienciaFuncionarioReferencia(this, funcionario)
     },
 
     calcularEficienciaRegistroReferencia(quantidade, tempoProduzido, linha, funcionario) {
-      const sam = this.resolverTempoEfetivoReferencia(funcionario, linha)
-      if (!quantidade || !tempoProduzido || !sam) return 0
-      return calcularEficiencia({
-        producaoPonderada: quantidade * sam,
-        funcionarios: 1,
-        tempoTrabalhado: tempoProduzido,
-      })
+      return Calculos.calcularEficienciaRegistroReferencia(this, quantidade, tempoProduzido, linha, funcionario)
     },
 
     // ── UTILITÁRIOS ───────────────────────────────────────
@@ -3127,11 +2286,7 @@ export default {
      *   sem produção   → neutro
      */
     getEficClass(pct) {
-      const v = Number(pct)
-      if (!v || v <= 0) return ''
-      if (v > 75) return 'efic-alta'
-      if (v > 60) return 'efic-media'
-      return 'efic-baixa'
+      return Calculos.getEficClass(pct)
     },
 
     // ══════════════════════════════════════════════════════════════
@@ -3253,6 +2408,12 @@ notificarLinhasAlteradas(real, hora, alteradas, linhaOrigem) {
   }
 },
 
+/** Aplica o valor digitado na célula (o input é controlado pelo componente). */
+atualizarCampoCelula(linha, hora, { campo, valor }) {
+  const reg = linha?.registros?.[hora]
+  if (reg) reg[campo] = valor
+},
+
 /** @input da QUANTIDADE: redistribui os minutos automaticamente e salva. */
 onDigitarQuantidade(funcionario, linha, hora) {
   const real = funcionario._funcRef || funcionario
@@ -3280,7 +2441,7 @@ onDigitarMinutos(funcionario, linha, hora) {
 
   if (valor > teto) {
     const nome = real.nome || real.email
-    Swal.fire({
+    AlertaConfirmacao.fire({
       icon: 'warning',
       title: `Limite de ${MAX} minutos por horário`,
       text: outros > 0
@@ -3362,7 +2523,7 @@ const ehMomentoManha = horaAtual < 12;
 
 // Condição 1: Está registrando para de MANHÃ, mas já é TARDE na vida real
 if (ehRegistroManha && ehMomentoTarde) {
-    await Swal.fire({
+    await AlertaConfirmacao.fire({
         icon: 'warning',
         title: 'Atenção!',
         text: 'Você está registrando um horário da manhã, mas o período atual já é a tarde.',
@@ -3373,7 +2534,7 @@ if (ehRegistroManha && ehMomentoTarde) {
 
 // Condição 2: Está registrando para de TARDE, mas ainda é MANHÃ na vida real
 if (ehRegistroTarde && ehMomentoManha) {
-    await Swal.fire({
+    await AlertaConfirmacao.fire({
         icon: 'warning',
         title: 'Atenção!',
         text: 'Você está registrando um horário da tarde, mas ainda estamos no período da manhã.',
@@ -3912,7 +3073,7 @@ if (ehRegistroTarde && ehMomentoManha) {
         await gerarPdfProducao(this.montarDadosParaPdf())
       } catch (err) {
         console.error(err)
-        Swal.fire('Erro', 'Não foi possível gerar o PDF da produção.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Não foi possível gerar o PDF da produção.', 'error')
       } finally {
         this.gerandoPdf = false
       }
@@ -3932,10 +3093,10 @@ if (ehRegistroTarde && ehMomentoManha) {
           turno: this.rotuloTurno,
           empresa: this.store.pegar_usuario?.cnpj || '',
         })
-        Swal.fire('Sucesso', 'Mapa de produção exportado com sucesso!', 'success')
+        AlertaConfirmacao.fire('Sucesso', 'Mapa de produção exportado com sucesso!', 'success')
       } catch (err) {
         console.error(err)
-        Swal.fire('Erro', 'Não foi possível gerar o Excel da produção.', 'error')
+        AlertaConfirmacao.fire('Erro', 'Não foi possível gerar o Excel da produção.', 'error')
       } finally {
         this.gerandoExcel = false
       }

@@ -97,86 +97,67 @@
 
       <!-- Tabela -->
       <div v-else-if="estabelecimentosFiltrados.length" class="tabela-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Estabelecimento</th>
-              <th>CNPJ</th>
-              <th>Funcionários</th>
-              <th>Eficiência atual</th>
-              <th>Ações</th>
-            </tr>
-          </thead>
+        <TabelaDados
+          :colunas="colunasEstabelecimentos"
+          :linhas="estabelecimentosFiltrados"
+          row-key="cnpj"
+        >
+          <template #celula-estabelecimento="{ linha: estabelecimento }">
+            <div class="empresa-info">
+              <div class="empresa-avatar">
+                {{ estabelecimento.nome?.charAt(0)?.toUpperCase() || "E" }}
+              </div>
+              <div>
+                <strong>{{ estabelecimento.nome }}</strong>
+              </div>
+            </div>
+          </template>
 
-          <tbody>
-            <tr
-              v-for="estabelecimento in estabelecimentosFiltrados"
-              :key="estabelecimento.cnpj"
-            >
-              <td>
-                <div class="empresa-info">
-                  <div class="empresa-avatar">
-                    {{ estabelecimento.nome?.charAt(0)?.toUpperCase() || "E" }}
-                  </div>
-                  <div>
-                    <strong>{{ estabelecimento.nome }}</strong>
-                  </div>
+          <template #celula-cnpj="{ linha: estabelecimento }">
+            {{ estabelecimento.cnpj || "Não informado" }}
+          </template>
+
+          <template #celula-funcionarios="{ linha: estabelecimento }">
+            <strong>{{ estabelecimento.funcionarios_ativos }}</strong>
+            <small> de {{ estabelecimento.quantidade_funcionarios }} cadastrados</small>
+          </template>
+
+          <template #celula-eficiencia="{ linha: estabelecimento }">
+            <template v-if="estabelecimento.eficiencia_atual !== null">
+              <div class="eficiencia-info">
+                <strong>{{ estabelecimento.eficiencia_atual }}%</strong>
+                <div class="barra-fundo">
+                  <div
+                    class="barra-progresso"
+                    :style="{
+                      width: Math.min(100, estabelecimento.eficiencia_atual) + '%'
+                    }"
+                  ></div>
                 </div>
-              </td>
+              </div>
+            </template>
+            <span v-else class="sem-dados">Sem dados</span>
+          </template>
 
-              <td>{{ estabelecimento.cnpj || "Não informado" }}</td>
-
-              <td>
-                <strong>{{ estabelecimento.funcionarios_ativos }}</strong>
-                <small>
-                    de {{ estabelecimento.quantidade_funcionarios }} cadastrados
-                </small>
-              </td>
-
-              <td>
-                <template v-if="estabelecimento.eficiencia_atual !== null">
-                  <div class="eficiencia-info">
-                    <strong>
-                      {{ estabelecimento.eficiencia_atual }}%
-                    </strong>
-                    <div class="barra-fundo">
-                      <div
-                        class="barra-progresso"
-                        :style="{
-                          width: Math.min(
-                            100,
-                            estabelecimento.eficiencia_atual
-                          ) + '%'
-                        }"
-                      ></div>
-                    </div>
-                  </div>
-                </template>
-                <span v-else class="sem-dados">Sem dados</span>
-              </td>
-
-              <td>
-                <div class="acoes-tabela">
-                  <button
-                    class="acao-detalhes"
-                    @click="verDetalhes(estabelecimento)"
-                    title="Ver detalhes"
-                  >
-                    Detalhes
-                  </button>
-
-                  <button
-                    class="acao-funcionario"
-                    @click="abrirCadastroFuncionario(estabelecimento)"
-                    title="Adicionar funcionário"
-                  >
-                    + Funcionário
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+          <template #celula-acoes="{ linha: estabelecimento }">
+            <div class="acoes-tabela">
+              <button
+                class="acao-detalhes"
+                @click="verDetalhes(estabelecimento)"
+                title="Ver detalhes"
+              >
+                Detalhes
+              </button>
+              <button
+                class="acao-funcionario"
+                @click="abrirCadastroFuncionario(estabelecimento)"
+                title="Adicionar funcionário"
+              >
+                + Funcionário
+              </button>
+            </div>
+          </template>
+        </TabelaDados>
       </div>
 
       <div v-else class="estado-vazio">
@@ -190,11 +171,7 @@
     </section>
 
     <!-- Modal de cadastro do estabelecimento -->
-    <div
-      v-if="modalEstabelecimento"
-      class="admin-modal-overlay"
-      @click.self="fecharModais"
-    >
+    <ModalBase :aberto="modalEstabelecimento" :card="false" @fechar="fecharModais">
       <form class="admin-modal" @submit.prevent="salvarEstabelecimento">
         <h2>Novo estabelecimento</h2>
         <p class="admin-modal-sub">
@@ -203,8 +180,7 @@
  
         <h3>Dados do estabelecimento</h3>
         <div class="grade">
-          <label class="rotulo">
-            CNPJ *
+          <CampoFormulario rotulo="CNPJ" obrigatorio classe="rotulo">
             <input
               class="campo"
               :value="formEstab.cnpj"
@@ -213,29 +189,24 @@
               required
               @input="formEstab.cnpj = mascararCnpj($event.target.value)"
             />
-          </label>
-          <label class="rotulo">
-            Nome *
+          </CampoFormulario>
+          <CampoFormulario rotulo="Nome" obrigatorio classe="rotulo">
             <input v-model="formEstab.nome" class="campo" maxlength="120" required />
-          </label>
-          <label class="rotulo">
-            Telefone
+          </CampoFormulario>
+          <CampoFormulario rotulo="Telefone" classe="rotulo">
             <input v-model="formEstab.telefone" class="campo" maxlength="30" />
-          </label>
-          <label class="rotulo">
-            Endereço
+          </CampoFormulario>
+          <CampoFormulario rotulo="Endereço" classe="rotulo">
             <input v-model="formEstab.endereco" class="campo" maxlength="255" />
-          </label>
+          </CampoFormulario>
         </div>
  
         <h3>Primeiro usuário (administrador)</h3>
         <div class="grade">
-          <label class="rotulo">
-            Nome *
+          <CampoFormulario rotulo="Nome" obrigatorio classe="rotulo">
             <input v-model="formEstab.gestor.nome" class="campo" maxlength="120" required />
-          </label>
-          <label class="rotulo">
-            E-mail *
+          </CampoFormulario>
+          <CampoFormulario rotulo="E-mail" obrigatorio classe="rotulo">
             <input
               v-model="formEstab.gestor.email"
               class="campo"
@@ -244,9 +215,8 @@
               autocomplete="off"
               required
             />
-          </label>
-          <label class="rotulo">
-            Idade *
+          </CampoFormulario>
+          <CampoFormulario rotulo="Idade" obrigatorio classe="rotulo">
             <input
               v-model.number="formEstab.gestor.idade"
               class="campo"
@@ -255,15 +225,13 @@
               max="100"
               required
             />
-          </label>
-          <label class="rotulo">
-            Telefone
+          </CampoFormulario>
+          <CampoFormulario rotulo="Telefone" classe="rotulo">
             <input v-model="formEstab.gestor.telefone" class="campo" maxlength="30" />
-          </label>
+          </CampoFormulario>
         </div>
         <div class="linha-senha">
-          <label class="rotulo flex-1">
-            Senha inicial * (mínimo 8 caracteres)
+          <CampoFormulario rotulo="Senha inicial (mínimo 8 caracteres)" obrigatorio classe="rotulo flex-1">
             <input
               v-model="formEstab.gestor.senha"
               class="campo"
@@ -273,7 +241,7 @@
               autocomplete="new-password"
               required
             />
-          </label>
+          </CampoFormulario>
           <button type="button" class="btn btn-sec" @click="mostrarSenha = !mostrarSenha">
             {{ mostrarSenha ? "Ocultar" : "Mostrar" }}
           </button>
@@ -293,35 +261,28 @@
           </button>
         </div>
       </form>
-    </div>
+    </ModalBase>
 
     <!-- Modal de cadastro do primeiro funcionário -->
-    <div
-      v-if="modalFuncionario"
-      class="admin-modal-overlay"
-      @click.self="fecharModais"
-    >
+    <ModalBase :aberto="modalFuncionario" :card="false" @fechar="fecharModais">
         <form class="admin-modal" @submit.prevent="salvarFuncionario">
         <h2>Novo funcionário</h2>
         <p class="admin-modal-sub">Adicione uma pessoa a um estabelecimento já cadastrado.</p>
  
-        <label class="rotulo">
-          Estabelecimento *
+        <CampoFormulario rotulo="Estabelecimento" obrigatorio classe="rotulo">
           <select v-model="formFunc.cnpj" class="campo" required>
             <option value="" disabled>Selecione...</option>
             <option v-for="e in estabelecimentos" :key="e.cnpj" :value="e.cnpj">
               {{ e.nome }} — {{ e.cnpj }}
             </option>
           </select>
-        </label>
+        </CampoFormulario>
  
         <div class="grade">
-          <label class="rotulo">
-            Nome *
+          <CampoFormulario rotulo="Nome" obrigatorio classe="rotulo">
             <input v-model="formFunc.nome" class="campo" maxlength="120" required />
-          </label>
-          <label class="rotulo">
-            E-mail *
+          </CampoFormulario>
+          <CampoFormulario rotulo="E-mail" obrigatorio classe="rotulo">
             <input
               v-model="formFunc.email"
               class="campo"
@@ -330,9 +291,8 @@
               autocomplete="off"
               required
             />
-          </label>
-          <label class="rotulo">
-            Idade *
+          </CampoFormulario>
+          <CampoFormulario rotulo="Idade" obrigatorio classe="rotulo">
             <input
               v-model.number="formFunc.idade"
               class="campo"
@@ -341,32 +301,28 @@
               max="100"
               required
             />
-          </label>
-          <label class="rotulo">
-            Telefone
+          </CampoFormulario>
+          <CampoFormulario rotulo="Telefone" classe="rotulo">
             <input v-model="formFunc.telefone" class="campo" maxlength="30" />
-          </label>
-          <label class="rotulo">
-            Perfil de acesso *
+          </CampoFormulario>
+          <CampoFormulario rotulo="Perfil de acesso" obrigatorio classe="rotulo">
             <select v-model="formFunc.perfil" class="campo">
               <option value="profissional">Profissional (operação)</option>
               <option value="gestor">Gestor (administra a fábrica)</option>
             </select>
-          </label>
-          <label class="rotulo">
-            Função
+          </CampoFormulario>
+          <CampoFormulario rotulo="Função" classe="rotulo">
             <input
               v-model="formFunc.funcoes"
               class="campo"
               maxlength="80"
               :placeholder="formFunc.perfil === 'gestor' ? 'Administrador' : 'Profissional'"
             />
-          </label>
+          </CampoFormulario>
         </div>
  
         <div class="linha-senha">
-          <label class="rotulo flex-1">
-            Senha inicial * (mínimo 8 caracteres)
+          <CampoFormulario rotulo="Senha inicial (mínimo 8 caracteres)" obrigatorio classe="rotulo flex-1">
             <input
               v-model="formFunc.senha"
               class="campo"
@@ -376,7 +332,7 @@
               autocomplete="new-password"
               required
             />
-          </label>
+          </CampoFormulario>
           <button type="button" class="btn btn-sec" @click="mostrarSenha = !mostrarSenha">
             {{ mostrarSenha ? "Ocultar" : "Mostrar" }}
           </button>
@@ -396,14 +352,10 @@
           </button>
         </div>
       </form>
-    </div>
+    </ModalBase>
 
     <!-- Modal de detalhes -->
-    <div
-      v-if="modalDetalhes"
-      class="admin-modal-overlay"
-      @click.self="fecharModais"
-    >
+    <ModalBase :aberto="modalDetalhes" :card="false" @fechar="fecharModais">
       <div class="admin-modal">
         <div class="admin-modal-header">
           <div>
@@ -454,10 +406,10 @@
           </button>
         </div>
       </div>
-    </div>
+    </ModalBase>
 
     <!-- ░░░ Modal: credenciais criadas ░░░ -->
-    <div v-if="modal === 'sucesso' && credenciais" class="admin-overlay" @click.self="fecharModal">
+    <ModalBase :aberto="modal === 'sucesso' && !!credenciais" :card="false" @fechar="fecharModal">
       <div class="admin-modal admin-modal-peq">
         <h2>{{ credenciais.titulo }}</h2>
         <p class="admin-modal-sub">
@@ -478,7 +430,7 @@
           <button class="btn btn-pri" @click="fecharModal">Concluir</button>
                         </div>
                     </div>
-                </div>
+                </ModalBase>
             </div>
         </main>
     </div>
@@ -489,6 +441,9 @@ import SidebarNav from '@/components/Sidebar.vue';
 import { useAuthStore } from '@/store/store';
 import api from '@/Axios';
 import carregandoTela from '@/components/carregandoTela.vue';
+import ModalBase from '@/components/ModalBase.vue';
+import CampoFormulario from '@/components/CampoFormulario.vue';
+import TabelaDados from '@/components/TabelaDados.vue';
 
 export default {
   name: "AdminView",
@@ -496,6 +451,9 @@ export default {
   components: {
     SidebarNav,
     carregandoTela,
+    ModalBase,
+    CampoFormulario,
+    TabelaDados,
   },
 
   data() {
@@ -519,6 +477,13 @@ export default {
       copiado: false,
       mostrarSenha: false,
       estabelecimentoSelecionado: null,
+      colunasEstabelecimentos: [
+        { key: 'estabelecimento', label: 'Estabelecimento' },
+        { key: 'cnpj', label: 'CNPJ' },
+        { key: 'funcionarios', label: 'Funcionários' },
+        { key: 'eficiencia', label: 'Eficiência atual' },
+        { key: 'acoes', label: 'Ações' },
+      ],
 
       formEstab: {
         nome: "",

@@ -1,4 +1,4 @@
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 import api from '@/Axios'
 
 // Estado module-level (não reativo — não alimenta nenhum template),
@@ -34,7 +34,7 @@ export function useMonitorProdutividade(opts = {}) {
       esperadoPorHora,
       registradoPorHora,
     }) {
-      Swal.fire({
+      AlertaConfirmacao.fire({
         toast: true,
         position: 'top-end',
         icon: 'warning',
@@ -56,8 +56,8 @@ export function useMonitorProdutividade(opts = {}) {
           popup: 'swal-produtividade-toast',
         },
         didOpen: (toast) => {
-          toast.addEventListener('mouseenter', Swal.stopTimer)
-          toast.addEventListener('mouseleave', Swal.resumeTimer)
+          toast.addEventListener('mouseenter', AlertaConfirmacao.stopTimer)
+          toast.addEventListener('mouseleave', AlertaConfirmacao.resumeTimer)
         },
       })
     }
@@ -68,7 +68,7 @@ export function useMonitorProdutividade(opts = {}) {
     etapaNome,
     eficiencia,
   }) {
-    Swal.fire({
+    AlertaConfirmacao.fire({
       toast: true,
       position: 'top-end',
       icon: 'success',

@@ -47,35 +47,41 @@
             {{ erroLista }}
             <button @click="carregarLeads">Tentar novamente</button>
           </div>
-          <div v-else-if="leadsFiltrados.length" class="tabela-container">
-            <table>
-              <thead><tr>
-                <th>Empresa</th><th>CNPJ</th><th>Contato</th><th>E-mail</th><th>Equipe</th><th>Status</th>
-              </tr></thead>
-              <tbody>
-                <tr v-for="lead in leadsFiltrados" :key="lead.id">
-                  <td>
-                    <div class="empresa-info">
-                      <div class="empresa-avatar">{{ lead.nome?.charAt(0)?.toUpperCase() || 'L' }}</div>
-                      <div><strong>{{ lead.nome }}</strong><small>{{ lead.telefone || lead.contatoTelefone || lead.contato_telefone || 'Telefone não informado' }}</small></div>
-                    </div>
-                  </td>
-                  <td>{{ lead.cnpj || 'Não informado' }}</td>
-                  <td>{{ lead.contatoNome || lead.contato_nome || lead.nome_contato || 'Não informado' }}</td>
-                  <td>{{ lead.contatoEmail || lead.contato_email || lead.email_contato || lead.email || 'Não informado' }}</td>
-                  <td>{{ lead.tamanhoEquipe || lead.tamanho_equipe || 'Não informado' }}</td>
-                  <td>
-                    <select class="status-select" :class="`status-${normalizarStatus(lead.status)}`"
-                      :value="normalizarStatus(lead.status)" :disabled="atualizandoStatus === lead.id"
-                      @change="alterarStatus(lead, $event.target.value)">
-                      <option v-for="status in statusDisponiveis" :key="status.valor" :value="status.valor">{{ status.label }}</option>
-                    </select>
-                    <small v-if="atualizandoStatus === lead.id" class="status-atualizando">Atualizando...</small>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <TabelaDados
+            v-else-if="leadsFiltrados.length"
+            class="tabela-container"
+            :colunas="colunasLeads"
+            :linhas="leadsFiltrados"
+            row-key="id"
+          >
+            <template #celula-empresa="{ linha: lead }">
+              <div class="empresa-info">
+                <div class="empresa-avatar">{{ lead.nome?.charAt(0)?.toUpperCase() || 'L' }}</div>
+                <div>
+                  <strong>{{ lead.nome }}</strong>
+                  <small>{{ lead.telefone || lead.contatoTelefone || lead.contato_telefone || 'Telefone não informado' }}</small>
+                </div>
+              </div>
+            </template>
+            <template #celula-cnpj="{ linha: lead }">{{ lead.cnpj || 'Não informado' }}</template>
+            <template #celula-contato="{ linha: lead }">
+              {{ lead.contatoNome || lead.contato_nome || lead.nome_contato || 'Não informado' }}
+            </template>
+            <template #celula-email="{ linha: lead }">
+              {{ lead.contatoEmail || lead.contato_email || lead.email_contato || lead.email || 'Não informado' }}
+            </template>
+            <template #celula-equipe="{ linha: lead }">
+              {{ lead.tamanhoEquipe || lead.tamanho_equipe || 'Não informado' }}
+            </template>
+            <template #celula-status="{ linha: lead }">
+              <select class="status-select" :class="`status-${normalizarStatus(lead.status)}`"
+                :value="normalizarStatus(lead.status)" :disabled="atualizandoStatus === lead.id"
+                @change="alterarStatus(lead, $event.target.value)">
+                <option v-for="status in statusDisponiveis" :key="status.valor" :value="status.valor">{{ status.label }}</option>
+              </select>
+              <small v-if="atualizandoStatus === lead.id" class="status-atualizando">Atualizando...</small>
+            </template>
+          </TabelaDados>
           <div v-else class="estado-vazio">
             <span>🏢</span><h3>Nenhum lead encontrado</h3>
             <p>Cadastre uma empresa para acompanhar o contato com o Linha Tex.</p>
@@ -85,39 +91,39 @@
       </div>
     </main>
 
-    <div v-if="modalLead" class="admin-modal-overlay" @click.self="fecharModal">
+    <ModalBase :aberto="modalLead" :card="false" @fechar="fecharModal">
       <form class="admin-modal" @submit.prevent="salvarLead">
         <h2>Novo lead</h2>
         <p class="admin-modal-sub">Cadastre uma empresa que está em contato ou tem interesse em utilizar o Linha Tex.</p>
 
         <h3>Dados da empresa</h3>
         <div class="grade">
-          <label class="rotulo">Nome da empresa *
+          <CampoFormulario rotulo="Nome da empresa" obrigatorio classe="rotulo">
             <input v-model.trim="formLead.nome" class="campo" maxlength="120" required />
-          </label>
-          <label class="rotulo">CNPJ
+          </CampoFormulario>
+          <CampoFormulario rotulo="CNPJ" classe="rotulo">
             <input v-model="formLead.cnpj" class="campo" maxlength="18" placeholder="00.000.000/0000-00" @input="formLead.cnpj = mascararCnpj(formLead.cnpj)" />
-          </label>
-          <label class="rotulo">Telefone da empresa
+          </CampoFormulario>
+          <CampoFormulario rotulo="Telefone da empresa" classe="rotulo">
             <input v-model.trim="formLead.telefone" class="campo" maxlength="30" />
-          </label>
-          <label class="rotulo">Endereço
+          </CampoFormulario>
+          <CampoFormulario rotulo="Endereço" classe="rotulo">
             <input v-model.trim="formLead.endereco" class="campo" maxlength="255" />
-          </label>
+          </CampoFormulario>
         </div>
 
         <h3>Contato responsável</h3>
         <div class="grade">
-          <label class="rotulo">Nome do contato *
+          <CampoFormulario rotulo="Nome do contato" obrigatorio classe="rotulo">
             <input v-model.trim="formLead.contato_nome" class="campo" maxlength="120" required />
-          </label>
-          <label class="rotulo">E-mail do contato *
+          </CampoFormulario>
+          <CampoFormulario rotulo="E-mail do contato" obrigatorio classe="rotulo">
             <input v-model.trim="formLead.contato_email" class="campo" type="email" maxlength="191" required />
-          </label>
-          <label class="rotulo">Telefone do contato
+          </CampoFormulario>
+          <CampoFormulario rotulo="Telefone do contato" classe="rotulo">
             <input v-model.trim="formLead.contato_telefone" class="campo" maxlength="30" />
-          </label>
-          <label class="rotulo">Idade do administrador *
+          </CampoFormulario>
+          <CampoFormulario rotulo="Idade do administrador" obrigatorio classe="rotulo">
             <input
               v-model.number="formLead.contato_idade"
               class="campo"
@@ -126,8 +132,8 @@
               max="120"
               required
             />
-          </label>
-          <label class="rotulo">Senha inicial do administrador *
+          </CampoFormulario>
+          <CampoFormulario rotulo="Senha inicial do administrador" obrigatorio classe="rotulo">
             <input
               v-model="formLead.senha_administrador"
               class="campo"
@@ -136,21 +142,21 @@
               autocomplete="new-password"
               required
             />
-          </label>
+          </CampoFormulario>
         </div>
 
-        <label class="rotulo">Status inicial
+        <CampoFormulario rotulo="Status inicial" classe="rotulo">
           <select v-model="formLead.status" class="campo">
             <option v-for="status in statusDisponiveis" :key="status.valor" :value="status.valor">{{ status.label }}</option>
           </select>
-        </label>
+        </CampoFormulario>
         <p v-if="erroForm" class="aviso aviso-erro">{{ erroForm }}</p>
         <div class="admin-modal-acoes">
           <button type="button" class="btn btn-sec" :disabled="salvando" @click="fecharModal">Cancelar</button>
           <button type="submit" class="btn btn-pri" :disabled="salvando">{{ salvando ? 'Salvando...' : 'Adicionar lead' }}</button>
         </div>
       </form>
-    </div>
+    </ModalBase>
   </div>
 </template>
 
@@ -159,6 +165,9 @@ import SidebarNav from '@/components/Sidebar.vue';
 import { useAuthStore } from '@/store/store';
 import api from '@/Axios';
 import carregandoTela from '@/components/carregandoTela.vue';
+import ModalBase from '@/components/ModalBase.vue';
+import CampoFormulario from '@/components/CampoFormulario.vue';
+import TabelaDados from '@/components/TabelaDados.vue';
 
 const STATUS_LEAD = [
   { valor: 'nao_contatado', label: 'Não contatado' },
@@ -170,7 +179,7 @@ const STATUS_LEAD = [
 
 export default {
   name: 'ComercialView',
-  components: { SidebarNav, carregandoTela },
+  components: { SidebarNav, carregandoTela, ModalBase, CampoFormulario, TabelaDados },
   data() {
     return {
       usuario: null,
@@ -185,6 +194,14 @@ export default {
       erroForm: '',
       modalLead: false,
       statusDisponiveis: STATUS_LEAD,
+      colunasLeads: [
+        { key: 'empresa', label: 'Empresa' },
+        { key: 'cnpj', label: 'CNPJ' },
+        { key: 'contato', label: 'Contato' },
+        { key: 'email', label: 'E-mail' },
+        { key: 'equipe', label: 'Equipe' },
+        { key: 'status', label: 'Status' },
+      ],
       formLead: { nome: '', cnpj: '', telefone: '', endereco: '', contato_nome: '',
         contato_email: '', contato_telefone: '', contato_idade: null, senha_administrador: '', status: 'nao_contatado' },
     };
