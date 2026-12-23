@@ -222,11 +222,18 @@ export default {
 </script>
 <style scoped>
 .ativo {
-  background-color: #f2f4f7;
   color: #2b2b2b !important;
   font-weight: 500;
-  border-radius: 8px 0 0 8px;
   padding-left: 0;
+}
+
+.sidebar .list-group-item:has(.ativo) {
+  background-color: #f2f4f7;
+  border-radius: 8px 0 0 8px;
+  margin-right: 0;
+}
+
+.sidebar.recolhida .list-group-item:has(.ativo) {
   box-shadow: inset 3px 0 0 var(--verde-escuro);
 }
 
@@ -331,6 +338,10 @@ export default {
 .sidebar .list-group-item:hover {
   color: rgb(41, 41, 41);
   background-color: #f7f8fa;
+}
+
+.sidebar .list-group-item:hover:has(.ativo) {
+  background-color: #f2f4f7;
 }
 
 a {

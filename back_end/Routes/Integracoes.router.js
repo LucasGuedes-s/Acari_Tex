@@ -544,4 +544,68 @@ router.get(
   }
 });
 
+router.get(
+  '/whatsapp/monitoramento/gestores',
+  validarChaveIntegracao,
+  async (req, res) => {
+    try {
+      const estabelecimentos = await prisma.estabelecimento.findMany({
+        select: {
+          cnpj: true,
+          nome: true,
+          usuarios: {
+            where: {
+              status: 'ativo',
+              telefone: { not: null },
+              OR: [
+                { permissoes: 1 },
+                { permissoes: 3 },
+                { superAdmin: true }
+              ]
+            },
+            select: {
+              nome: true,
+              telefone: true,
+              permissoes: true,
+              superAdmin: true
+            }
+          }
+        }
+      });
+
+      const resultado = estabelecimentos
+        .map(estabelecimento => ({
+          cnpj: estabelecimento.cnpj,
+          nome: estabelecimento.nome,
+          gestores: estabelecimento.usuarios
+            .filter(usuario =>
+              usuario.telefone &&
+              usuario.telefone.replace(/\D/g, '').length >= 10
+            )
+            .map(usuario => ({
+              nome: usuario.nome,
+              telefone: usuario.telefone.replace(/\D/g, '')
+            }))
+        }))
+        .filter(estabelecimento => estabelecimento.gestores.length > 0);
+
+      return res.json({
+        sucesso: true,
+        total: resultado.length,
+        estabelecimentos: resultado
+      });
+
+    } catch (error) {
+      console.error(
+        'Erro ao consultar gestores para monitoramento:',
+        error
+      );
+
+      return res.status(500).json({
+        erro: 'Erro ao consultar gestores dos estabelecimentos.'
+      });
+    }
+  }
+);
+
 module.exports = router;
