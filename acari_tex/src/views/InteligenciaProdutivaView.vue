@@ -267,20 +267,6 @@
           <p v-if="resultado.explicacaoIA?.texto" class="medio">
             {{ resultado.explicacaoIA.texto }}
           </p>
-          <div v-if="!recomendacao" class="medio" style="margin-bottom:1rem">
-            <button type="button" class="btn-secundario" @click="exportarCSV">Exportar CSV</button>
-            <button type="button" class="btn-secundario" style="margin-left:.5rem" @click="exportarPDF">Exportar PDF</button>
-          </div>
-
-          <div v-if="resultado.explicacaoIA?.opcoes?.length" class="medio">
-            <div v-for="(opcao, i) in resultado.explicacaoIA.opcoes" :key="i" class="card-padrao" style="margin-bottom:.75rem">
-              <strong>{{ opcao.funcionario }}</strong>
-              <span> · {{ opcao.origem }} → {{ opcao.destino }} · {{ opcao.minutos }} min</span>
-              <p>Ganho geral: {{ opcao.ganho }} pp · Origem: {{ opcao.impactoOrigem }} pp · Destino: {{ opcao.impactoDestino }} pp</p>
-              <p>Confiança: {{ opcao.confianca }}<span v-if="opcao.riscoGargalo"> · Risco de gargalo na origem</span></p>
-              <p>{{ opcao.motivo }}</p>
-            </div>
-          </div>
 
           <!-- ── Recomendação principal ── -->
           <section v-if="recomendacao" v-show="mostrarRecomendacao" id="analise-realocacao" class="card-padrao recomendacao">
