@@ -176,7 +176,10 @@ async function postSimularRealocacao(req, res) {
       return res.status(validacao.status).json({ message: validacao.message })
     }
 
-    const resultado = await service.analisar(cnpj, validacao.params)
+    const resultado = await service.analisar(cnpj, {
+      ...validacao.params,
+      incluirFila: req.body.incluirFila === true,
+    })
     if (req.body.explicarComIA === true && !resultado.explicacaoLocal && !resultado.recomendacao?.avisoSimulacao) {
       resultado.explicacaoIA = await explicar(cnpj, resultado)
     }

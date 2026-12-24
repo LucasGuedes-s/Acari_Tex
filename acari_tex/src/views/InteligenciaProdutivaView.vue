@@ -259,11 +259,6 @@
                 <span class="card-sub">{{ resultado.profissionaisElegiveis.length }} {{ resultado.profissionaisElegiveis.length === 1 ? 'elegível' : 'elegíveis' }} na simulação</span>
               </div>
             </div>
-
-            <div v-if="etapasBaixaEficiencia.length" class="indicadores-alerta" role="alert">
-              <strong>Atenção: etapas abaixo da eficiência esperada.</strong>
-              <span>{{ nomesEtapasAlerta }}.</span>
-            </div>
           </section>
 
           <p v-if="avisoIA || resultado.explicacaoIA?.aviso" class="medio" role="status">
@@ -280,7 +275,11 @@
                   </svg>
                 </span>
                 <div>
-                  <span class="selo">{{ recomendacao.avisoSimulacao ? 'Simulação hipotética' : 'Recomendação inteligente' }}</span>
+                  <span class="selo" role="status" aria-atomic="true">
+                    {{ recomendacao.avisoSimulacao ? 'Simulação hipotética' : 'Recomendação inteligente' }}
+                    <template v-if="!recomendacao.avisoSimulacao"> · {{ indiceFila + 1 }} de {{ fila.length }}</template>
+                    <span class="visually-hidden">{{ recomendacao.funcionario }} para {{ recomendacao.etapaDestino }}</span>
+                  </span>
                   <h2 class="titulo-recomendacao">{{ recomendacao.funcionario }}</h2>
                   <p class="origem">
                     <strong>{{ recomendacao.etapaOrigem }} → {{ recomendacao.etapaDestino }}</strong>
@@ -364,6 +363,15 @@
                 type="button" class="btn-acao" :disabled="confirmando || carregando" @click="confirmar">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>
                 {{ confirmando ? 'Registrando...' : 'Confirmar realocação' }}
+              </button>
+              <button v-if="!recomendacao.avisoSimulacao" type="button" class="btn-secundario"
+                :disabled="fila.length < 2 || confirmando || carregando" @click="moverFila(1)">
+                <i class="bi bi-clock" aria-hidden="true"></i>
+                {{ fila.length > 1 && indiceFila === fila.length - 1 ? 'Rever adiadas' : 'Deixar para depois' }}
+              </button>
+              <button v-if="fila.length > 1" type="button" class="btn-secundario"
+                :disabled="indiceFila === 0 || confirmando || carregando" @click="moverFila(-1)">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Anterior
               </button>
               <button type="button" class="btn-secundario" :aria-expanded="mostrarDetalhes" @click="mostrarDetalhes = !mostrarDetalhes">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h1m-1 6h1m-1 6h1M8 6h13M8 12h13M8 18h13" /></svg>
@@ -490,7 +498,7 @@
                     <th class="num">Lacuna</th>
                     <th class="num">Pendente</th>
                     <th>Classificação</th>
-                    <th>Por que (não) é prioridade</th>
+                    <th>Situação da realocação</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -509,8 +517,8 @@
                         {{ labelClassificacao(etapa.classificacao) }}
                       </span>
                     </td>
-                    <td class="motivo-classificacao">
-                      {{ etapa.motivoNaoPrioridade || 'Reúne evidência suficiente para prioridade' }}
+                    <td class="situacao-realocacao">
+                      {{ textoSituacao(etapa.situacaoRealocacao) }}
                     </td>
                   </tr>
                 </tbody>
@@ -700,7 +708,40 @@ const refazendoAnalise = ref(false)
 const gerandoIA = ref(false)
 const avisoIA = ref('')
 const erro = ref('')
-const resultado = ref(null)
+const analise = ref(null)
+const indiceFila = ref(0)
+const fila = computed(() => {
+  const dados = analise.value
+  return dados?.recomendacao ? [dados.recomendacao, ...dados.outrasOportunidades] : []
+})
+
+function moverFila(passo) {
+  if (fila.value.length < 2 || carregando.value || confirmando.value) return
+  indiceFila.value = (indiceFila.value + passo + fila.value.length) % fila.value.length
+  mostrarDetalhes.value = false
+}
+
+// O card, os indicadores e as exportações usam a mesma sugestão.
+const resultado = computed(() => {
+  const dados = analise.value
+  const r = fila.value[indiceFila.value]
+  if (!r || !indiceFila.value) return dados
+  const destino = dados.destinosFila?.[r.etapaDestinoId]
+  return {
+    ...dados,
+    ...destino,
+    recomendacao: r,
+    comparativo: r.comparativo,
+    explicacaoIA: null,
+    resumo: {
+      ...dados.resumo,
+      etapaPrioritaria: destino?.etapaPrioritaria ?? dados.etapaPrioritaria,
+      eficienciaGeralEstimada: r.depois.eficienciaGeral,
+      diferencaPp: r.deltaGeralPp,
+      duracaoRecomendadaMin: r.duracaoMinutos,
+    },
+  }
+})
 const historico = ref([])
 const erroHistorico = ref(false)
 const agoraHistorico = ref(Date.now())
@@ -711,12 +752,24 @@ function emAndamento(item) {
 }
 const confirmando = ref(false)
 
-const etapasAnalisadas = computed(() => (resultado.value?.etapasPrioritarias || []).filter(e => e.classificacao !== 'sem_producao'))
+const etapasAnalisadas = computed(() =>
+  (resultado.value?.etapasPrioritarias || []).filter(etapa => etapa.podeSerPrioridade),
+)
 
-const etapasBaixaEficiencia = computed(() => {
-  const etapas = etapasAnalisadas.value
-  return etapas.filter(e => e.classificacao === 'baixa_eficiencia' || (e.eficienciaAtual != null && e.eficienciaAtual < 70))
-})
+const SITUACOES = {
+  sem_elegiveis: 'Nenhum profissional elegível',
+  demanda_coberta: 'A equipe atual consegue atender à demanda',
+  sem_ganho: 'Nenhuma realocação gera ganho produtivo',
+  sem_tempo: 'Sem tempo disponível no expediente',
+  hipotetica: 'Apenas simulação hipotética para esta duração',
+}
+
+function textoSituacao(situacao) {
+  if (situacao?.status === 'disponivel') {
+    return situacao.quantidade === 1 ? '1 sugestão disponível' : `${situacao.quantidade} sugestões disponíveis`
+  }
+  return SITUACOES[situacao?.status] || 'Análise indisponível'
+}
 const mostrarDetalhes = ref(false)
 const mostrarRecomendacao = ref(false)
 const graficoCanvas = ref(null)
@@ -728,9 +781,6 @@ const jornadaMinutos = computed(
 )
 
 const resumo = computed(() => resultado.value?.resumo || {})
-const nomesEtapasAlerta = computed(() => new Intl.ListFormat('pt-BR').format(
-  etapasBaixaEficiencia.value.map(etapa => etapa.descricao || String(etapa.idEtapa)),
-))
 const duracaoIndicador = computed(() => {
   const minutos = resumo.value.duracaoRecomendadaMin
   if (!minutos) return '—'
@@ -776,7 +826,10 @@ const tituloDemanda = computed(() => {
   return demanda.pendente ? 'A equipe prevista deve atender à demanda' : 'Etapa sem peças pendentes'
 })
 const gargaloEmDestaque = computed(() => !tituloDemanda.value && etapaEmDestaque.value?.podeSerPrioridade)
-const oportunidades = computed(() => resultado.value?.outrasOportunidades || [])
+const oportunidades = computed(() => [
+  ...fila.value.slice(indiceFila.value + 1),
+  ...fila.value.slice(0, indiceFila.value),
+])
 
 
 function metodoPrevisao(op) {
@@ -817,7 +870,7 @@ const labelModo = computed(() => {
 })
 
 const etapasOpcoes = computed(() =>
-  (resultado.value?.etapasPrioritarias || [])
+  etapasAnalisadas.value
     .map(etapa => ({ id: etapa.idEtapa, descricao: etapa.descricao }))
     .sort((a, b) => a.descricao.localeCompare(b.descricao)),
 )
@@ -859,14 +912,19 @@ async function analisar(comIA = false, manterAberta = false, minutos = null) {
   try {
     const { data } = await api.post(
       '/inteligencia-produtiva/simular-realocacao',
-      { ...params, explicarComIA: gerandoIA.value },
+      { ...params, incluirFila: true, explicarComIA: gerandoIA.value },
       { headers: authHeaders(), timeout: 30000 },
     )
-    if (!manterAberta || data.etapaPrioritaria?.idEtapa !== etapaEmDestaque.value?.idEtapa) {
-      mostrarRecomendacao.value = comIA === true
+    const anterior = manterAberta && recomendacao.value
+    analise.value = data
+    indiceFila.value = anterior ? Math.max(0, fila.value.findIndex(r =>
+      r.funcionarioEmail === anterior.funcionarioEmail &&
+      r.etapaOrigemId === anterior.etapaOrigemId && r.etapaDestinoId === anterior.etapaDestinoId,
+    )) : 0
+    if (!manterAberta || anterior?.etapaDestinoId !== recomendacao.value?.etapaDestinoId) {
+      mostrarRecomendacao.value = comIA === true || (manterAberta && mostrarRecomendacao.value)
       mostrarDetalhes.value = false
     }
-    resultado.value = data
     if (!etapasOpcoes.value.some(etapa => etapa.id === form.etapaDestinoId)) {
       form.etapaDestinoId = ''
     }
@@ -1067,9 +1125,10 @@ async function confirmar() {
     confirmando.value = false
   }
 
-  resultado.value = null
+  analise.value = null
+  indiceFila.value = 0
   mostrarDetalhes.value = false
-  await analisar()
+  await analisar(false, true)
 }
 
 /* ── Gráfico ── */
@@ -1633,7 +1692,8 @@ onBeforeUnmount(() => {
   background: var(--verde-700);
 }
 
-.btn-acao:disabled {
+.btn-acao:disabled,
+.btn-secundario:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -1644,7 +1704,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--verde-200);
 }
 
-.btn-secundario:hover {
+.btn-secundario:hover:not(:disabled) {
   background: var(--verde-50);
 }
 
@@ -1671,7 +1731,6 @@ onBeforeUnmount(() => {
 
 .indicadores-topo,
 .btn-exportar,
-.indicadores-alerta,
 .card-valor {
   display: flex;
   align-items: center;
@@ -1768,26 +1827,6 @@ onBeforeUnmount(() => {
   text-wrap: balance;
 }
 
-.indicadores-alerta {
-  margin-top: 6px;
-  padding: .35em 2.5%;
-  background: #fff0c9;
-  border: 1px solid #ffd17a;
-  border-radius: 16px;
-  color: #923400;
-  font-size: clamp(.9rem, 1.35cqw, 1.45rem);
-  line-height: 1.35;
-  text-align: left;
-}
-
-.indicadores-alerta strong { flex-shrink: 0; }
-.indicadores-alerta span {
-  border-left: 1px solid currentColor;
-  margin-left: 1.5cqw;
-  padding-left: 2.2cqw;
-  overflow-wrap: anywhere;
-}
-
 @container (max-width: 1150px) {
   .grid-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 1rem; }
   .card-indicador:nth-child(4) { border-left: 0; }
@@ -1799,8 +1838,6 @@ onBeforeUnmount(() => {
   .card-indicador:nth-child(odd) { border-left: 0; }
   .card-indicador:nth-child(even) { border-left: 1px solid #cfdadf; }
   .card-valor { gap: .35rem; }
-  .indicadores-alerta { flex-direction: column; align-items: flex-start; gap: .2rem; }
-  .indicadores-alerta span { border: 0; width: 100%; margin: 0; padding: 0; }
 }
 
 @container (max-width: 320px) {
@@ -1861,9 +1898,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.tabela-etapas .motivo-classificacao {
-  font-size: 0.8rem;
-  color: var(--tinta-suave);
+.tabela-etapas .situacao-realocacao {
   width: 33%;
   white-space: normal;
   overflow-wrap: anywhere;

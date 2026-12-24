@@ -515,6 +515,37 @@ function main() {
       r.recomendacao?.funcionarioEmail, 'maria@x.com')
   }
 
+  {
+    const params = { modoTempo: 'restante', incluirFila: true }
+    const r = service.analisarContexto(contexto, params)
+    const fila = [r.recomendacao, ...r.outrasOportunidades]
+    igual('Fila: ordena por benefício entre destinos', fila.map(s => s.etapaDestinoId).join(','), '30,20')
+    for (const etapa of r.etapasPrioritarias.filter(e => e.podeSerPrioridade)) {
+      igual('Fila: situação do destino ' + etapa.idEtapa, etapa.situacaoRealocacao,
+        { status: 'disponivel', quantidade: fila.filter(s => s.etapaDestinoId === etapa.idEtapa).length })
+    }
+    const alternativa = fila[1]
+    verificar('Fila: justificativa e comparativo próprios', alternativa.justificativa.includes(alternativa.funcionario)
+      && alternativa.comparativo[0].diferencaPp === alternativa.deltaGeralPp)
+    verificar('Fila: equipe do destino alternativo', r.destinosFila[20].profissionaisElegiveis
+      .some(p => p.funcionarioEmail === alternativa.funcionarioEmail))
+    const manual = service.analisarContexto(contexto, { ...params, etapaDestinoId: 20 })
+    igual('Fila: respeita destino manual', manual.recomendacao.etapaDestinoId, 20)
+    igual('Fila: sem outras etapas no modo manual', manual.outrasOportunidades.length, 0)
+    igual('Fila: a tabela preserva o outro gargalo no modo manual',
+      manual.etapasPrioritarias.find(e => e.idEtapa === 30).situacaoRealocacao.quantidade, 1)
+    const adequada = service.analisarContexto(contexto, { ...params, etapaDestinoId: 10 })
+    igual('Fila: não recomenda destino com eficiência adequada', adequada.recomendacao, null)
+    const reservas = [{ funcionarioEmail: fila[0].funcionarioEmail }]
+    const nova = service.analisarContexto({ ...contexto, reservas }, params)
+    verificar('Fila: exclui pessoa reservada', [nova.recomendacao, ...nova.outrasOportunidades]
+      .every(s => s.funcionarioEmail !== reservas[0].funcionarioEmail))
+    const repetida = { ...alternativa, duracaoMinutos: 5, score: alternativa.score - 1 }
+    const unica = service.gerarRecomendacao({ simulacoes: [repetida, alternativa] })
+    igual('Fila: não repete o trajeto com outra duração', unica.outrasOportunidades.length, 0)
+    igual('Fila: mantém a duração de melhor resultado', unica.recomendacao.duracaoMinutos, alternativa.duracaoMinutos)
+  }
+
   // Uma decisão em andamento não muda a seleção na simulação.
   {
     const funcionariosRealocados = new Set(['maria@x.com', 'joao@x.com'])
@@ -880,7 +911,9 @@ function main() {
     igual('9j: prioridade anterior à janela histórica', r.etapaPrioritaria?.idEtapa, 20)
     igual('9j: exclui OP encerrada da mesma etapa', r.etapaPrioritaria?.metaPendente, 90)
     igual('9j: OP nova sem saldo', r.etapasPrioritarias.find(e => e.idEtapa === 10).metaPendente, 0)
-    const semHoje = service.analisarContexto({ ...ctx, producoesHistorico: [] })
+    const semHoje = service.analisarContexto({ ...ctx, producoesHistorico: [] }, { incluirFila: true })
+    igual('9j: gargalo acumulado sem equipe elegível', semHoje.etapaPrioritaria.situacaoRealocacao,
+      { status: 'sem_elegiveis', quantidade: 0 })
     igual('9j: mantém alerta sem apontamentos hoje', semHoje.etapaPrioritaria?.idEtapa, 20)
     igual('9j: não presume presença anterior', semHoje.resumo.profissionaisAnalisados, 0)
     igual('9j: sem realocação sem presença', semHoje.recomendacao, null)
@@ -973,10 +1006,12 @@ function main() {
       ] })
       ctx.agora = AGORA_20H30
       ctx.opsAtivas[0].etapas = [{ id_da_funcao: 20, quantidade_meta: 35 + saldo }]
-      return service.analisarContexto(ctx, { etapaDestinoId, modoTempo: 'restante' })
+      return service.analisarContexto(ctx, { etapaDestinoId, modoTempo: 'restante', incluirFila: true })
     }
     for (const id of [null, 20]) {
       const r = analisarSaldo(500, id)
+      igual('Saldo: situação sem ganho', analisarSaldo(500, id, 10).etapaPrioritaria.situacaoRealocacao,
+        { status: 'sem_ganho', quantidade: 0 })
       igual('Saldo: previsão de 350 peças em 10 horas', r.demandaDestino?.pecasEquipe, 350)
       igual('Saldo: transfere por 2h30', r.recomendacao?.duracaoMinutos, 150)
       const opcoes = r.recomendacao.duracoesComparadas
@@ -991,6 +1026,8 @@ function main() {
       igual('Saldo: próximo turno considera apenas os 1200 minutos previstos', r.recomendacao?.deltaGeralPp, 2.1)
       for (const saldo of [0, 1, 350]) {
         const sem = analisarSaldo(saldo, id)
+        if (saldo > 0) igual('Saldo: demanda coberta pela equipe', sem.etapaPrioritaria.situacaoRealocacao,
+          { status: 'demanda_coberta', quantidade: 0 })
         igual('Saldo coberto: bloqueia transferência', sem.recomendacao, null)
         igual('Saldo coberto: bloqueia alternativas', sem.outrasOportunidades.length, 0)
       }

@@ -1669,7 +1669,22 @@ function gerarRecomendacao({ simulacoes = [], etapaPrioritaria = null, janela = 
   const ordenadas = [...validas].sort((a, b) =>
     Number(!!a.avisoSimulacao) - Number(!!b.avisoSimulacao) || b.score - a.score || b.deltaGeralPp - a.deltaGeralPp)
   const melhor = ordenadas[0]
+  const vistas = new Set()
+  const fila = []
+  for (const s of ordenadas) {
+    const chave = JSON.stringify([s.funcionarioEmail, s.etapaOrigemId, s.etapaDestinoId])
+    if (vistas.has(chave) || (s.avisoSimulacao && s !== melhor)) continue
+    vistas.add(chave)
+    fila.push(detalharRecomendacao(s, etapaPrioritaria, janela))
+  }
+  return {
+    recomendacao: fila[0],
+    mensagem: melhor.avisoSimulacao || 'Recomendação gerada com base nos dados reais do estabelecimento.',
+    outrasOportunidades: fila.slice(1),
+  }
+}
 
+function detalharRecomendacao(melhor, etapaPrioritaria, janela) {
   const destino = etapaPrioritaria && String(etapaPrioritaria.idEtapa) === String(melhor.etapaDestinoId)
     ? etapaPrioritaria
     : null
@@ -1707,25 +1722,21 @@ function gerarRecomendacao({ simulacoes = [], etapaPrioritaria = null, janela = 
   }
 
   return {
-    recomendacao: {
-      ...melhor,
-      justificativa: partes.join(' '),
-      comparativo: compararCenarios(melhor),
-      janela: janela
-        ? {
-            modoTempo: janela.modoTempo,
-            inicio: janela.inicioTurnoLabel,
-            fim: janela.fimTurnoLabel,
-            restanteMin: janela.restanteTurnoMin,
-          }
-        : null,
-      aviso: (melhor.metodoPrevisao === 'ridge'
-        ? 'Estimativa com ritmos previstos por regressão Ridge. '
-        : 'Estimativa com ritmos médios do histórico. ') +
-        'A eficiência realizada pode diferir da previsão.',
-    },
-    mensagem: melhor.avisoSimulacao || 'Recomendação gerada com base nos dados reais do estabelecimento.',
-    outrasOportunidades: ordenadas.slice(1).filter(s => !s.avisoSimulacao).slice(0, 5),
+    ...melhor,
+    justificativa: partes.join(' '),
+    comparativo: compararCenarios(melhor),
+    janela: janela
+      ? {
+          modoTempo: janela.modoTempo,
+          inicio: janela.inicioTurnoLabel,
+          fim: janela.fimTurnoLabel,
+          restanteMin: janela.restanteTurnoMin,
+        }
+      : null,
+    aviso: (melhor.metodoPrevisao === 'ridge'
+      ? 'Estimativa com ritmos previstos por regressão Ridge. '
+      : 'Estimativa com ritmos médios do histórico. ') +
+      'A eficiência realizada pode diferir da previsão.',
   }
 }
 
@@ -2059,6 +2070,9 @@ function prepararAnalise(contexto, parametros) {
   resultado.resumo.profissionaisAnalisados = projecao.profissionais.size
   if (expediente.equipe) resultado.expediente.observacao = 'Expediente conforme a escala cadastrada.'
   if (!projecao.profissionais.size) {
+    for (const etapa of prioridades.etapas) {
+      if (etapa.podeSerPrioridade) etapa.situacaoRealocacao = { status: 'sem_elegiveis', quantidade: 0 }
+    }
     resultado.profissionaisDescartados = profissionaisCadastrados.map(p => ({
       funcionarioEmail: p.email, funcionario: p.nome, motivo: projecao.motivos.get(p.email) || 'sem histórico recente',
     }))
@@ -2066,7 +2080,7 @@ function prepararAnalise(contexto, parametros) {
     return { resultado }
   }
 
-  if (!prioridades.prioridade) {
+  if (!prioridades.prioridade && !(parametros.incluirFila === true && etapaDestinoId != null)) {
     resultado.mensagem = prioridades.mensagem || MENSAGEM_SEM_DADOS_PRIORIDADE
     return { resultado }
   }
@@ -2077,6 +2091,7 @@ function prepararAnalise(contexto, parametros) {
 
   return {
     resultado, contexto, estado: projecao, perfis, referenciasPorEtapa, destinoId, janela,
+    incluirFila: parametros.incluirFila === true,
     dadosPecas: {
       ordens: contexto.ordensPeriodo ?? ops, ativas: opsAtivas, etapas: estado.todasEtapas,
       historico: producoesValidas, realizadas: janela.dentroDoExpediente ? registrosAtuais : [],
@@ -2125,7 +2140,74 @@ function explicarSemElegiveis(etapa, descartados, total) {
   }
 }
 
+function destinosDaFila({ prioridades, incluirFila }) {
+  if (!incluirFila) return [prioridades.prioridade]
+  return prioridades.etapas.filter(e => e.podeSerPrioridade)
+}
+
+function situacaoRealocacao(r) {
+  if (r.janela.duracaoDisponivelMin <= 0) return { status: 'sem_tempo', quantidade: 0 }
+  if (r.demandaDestino?.necessidadeAdicional === 0) return { status: 'demanda_coberta', quantidade: 0 }
+  if (!r.profissionaisElegiveis.length) return { status: 'sem_elegiveis', quantidade: 0 }
+  if (!r.recomendacao) return { status: 'sem_ganho', quantidade: 0 }
+  if (r.recomendacao.avisoSimulacao) return { status: 'hipotetica', quantidade: 0 }
+  return { status: 'disponivel', quantidade: 1 + r.outrasOportunidades.length }
+}
+
 function concluirAnalise(analise, producoesAnteriores = []) {
+  if (analise.destinoId == null) return analise.resultado
+  if (!analise.incluirFila) return analisarDestino(analise, producoesAnteriores)
+  const destinos = destinosDaFila(analise)
+  const resultados = destinos.map(etapa => analisarDestino({
+    ...analise,
+    destinoId: etapa.idEtapa,
+    prioridades: { ...analise.prioridades, prioridade: etapa },
+    resultado: {
+      ...analise.resultado,
+      etapaPrioritaria: etapa,
+      resumo: { ...analise.resultado.resumo, etapaPrioritaria: etapa },
+    },
+  }, producoesAnteriores.filter(p => p.id_da_funcao === etapa.idEtapa)))
+
+  // A tabela mostra todos os gargalos, mesmo com a fila restrita a um destino.
+  for (const r of resultados) {
+    r.etapaPrioritaria.situacaoRealocacao = situacaoRealocacao(r)
+  }
+  if (analise.resultado.parametros.etapaDestinoId != null) {
+    const selecionado = resultados.find(r => r.etapaPrioritaria.idEtapa === analise.destinoId)
+    if (selecionado) return selecionado
+    const etapa = analise.resultado.etapaPrioritaria
+    analise.resultado.mensagem = etapa?.metaPendente === 0
+      ? etapa.descricao + ' não tem peças pendentes nas OPs em andamento.'
+      : 'A etapa selecionada não atende mais aos critérios de realocação.'
+    return analise.resultado
+  }
+
+  // Cada destino compartilha os mesmos dados de equipe entre suas sugestões.
+  const porDestino = new Map()
+  const fila = []
+  for (const r of resultados) {
+    if (!r.recomendacao || r.recomendacao.avisoSimulacao) continue
+    porDestino.set(r.etapaPrioritaria.idEtapa, r)
+    fila.push(r.recomendacao, ...r.outrasOportunidades)
+  }
+  if (!fila.length) return resultados.find(r => r.recomendacao) || resultados[0]
+
+  // O score da simulação desconta a perda na origem. Em empate, prioriza o gargalo.
+  const prioridade = s => porDestino.get(s.etapaDestinoId).etapaPrioritaria.score
+  fila.sort((a, b) => b.score - a.score || prioridade(b) - prioridade(a) || b.deltaGeralPp - a.deltaGeralPp)
+  const principal = porDestino.get(fila[0].etapaDestinoId)
+  principal.outrasOportunidades = fila.slice(1)
+  principal.destinosFila = {}
+  for (const [id, r] of porDestino) {
+    if (r === principal) continue
+    const { etapaPrioritaria, demandaDestino, profissionaisElegiveis, profissionaisDescartados } = r
+    principal.destinosFila[id] = { etapaPrioritaria, demandaDestino, profissionaisElegiveis, profissionaisDescartados }
+  }
+  return principal
+}
+
+function analisarDestino(analise, producoesAnteriores) {
   const {
     resultado, contexto, estado, perfis, referenciasPorEtapa, destinoId, janela,
     jornadaMinutos, profissionaisCadastrados, prioridades, demanda, etapasEmAndamento,
@@ -2172,7 +2254,7 @@ function concluirAnalise(analise, producoesAnteriores = []) {
     etapaDoEstado(estado, destinoId), equipe, etapa.metaPendente, periodo,
   )
   resultado.demandaDestino = demandaDestino
-  if (demandaDestino.necessidadeAdicional === 0 && !duracaoFixa) {
+  if (demandaDestino.necessidadeAdicional === 0 && (!duracaoFixa || analise.incluirFila)) {
     const pecas = n => n === 1 ? '1 peça' : n.toLocaleString('pt-BR') + ' peças'
     resultado.mensagem = etapa.metaPendente === 0
       ? etapa.descricao + ' não tem peças pendentes nas OPs em andamento.'
@@ -2421,14 +2503,16 @@ async function analisar(cnpj, parametros = {}) {
   }
   if (destinoId == null) return analise.resultado
 
-  const semHistoricoRecente = [...estado.profissionais.keys()].filter(email =>
-    !perfis.porFuncionario.get(email)?.porEtapa.has(destinoId),
-  )
+  const semHistoricoRecente = destinosDaFila(analise).map(({ idEtapa }) => ({
+    id_da_funcao: idEtapa,
+    id_funcionario: { in: [...estado.profissionais.keys()].filter(email =>
+      !perfis.porFuncionario.get(email)?.porEtapa.has(idEtapa),
+    ) },
+  })).filter(filtro => filtro.id_funcionario.in.length)
   const anteriores = semHistoricoRecente.length ? await prisma.producao.findMany({
     where: {
       id_Estabelecimento: cnpj,
-      id_da_funcao: destinoId,
-      id_funcionario: { in: semHistoricoRecente },
+      OR: semHistoricoRecente,
       data_inicio: { lt: contexto.inicioConsulta },
       quantidade_pecas: { gt: 0 },
     },
