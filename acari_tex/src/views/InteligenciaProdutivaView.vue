@@ -264,6 +264,27 @@
           <p v-if="avisoIA || resultado.explicacaoIA?.aviso" class="medio" role="status">
             {{ avisoIA || resultado.explicacaoIA?.aviso }}
           </p>
+          <p v-if="resultado.explicacaoIA?.texto" class="medio">
+            {{ resultado.explicacaoIA.texto }}
+          </p>
+          <div v-if="resultado && etapasBaixaEficiencia.length" class="medio" role="alert" style="margin-bottom:1rem;color:#b00020">
+            Atenção: {{ etapasBaixaEficiencia.map(e => e.descricao || e.idEtapa).join(', ') }} abaixo do limite de eficiência.
+          </div>
+
+          <div v-if="resultado" class="medio" style="margin-bottom:1rem">
+            <button type="button" class="btn-secundario" @click="exportarCSV">Exportar CSV</button>
+            <button type="button" class="btn-secundario" style="margin-left:.5rem" @click="exportarPDF">Exportar PDF</button>
+          </div>
+
+          <div v-if="resultado.explicacaoIA?.opcoes?.length" class="medio">
+            <div v-for="(opcao, i) in resultado.explicacaoIA.opcoes" :key="i" class="card-padrao" style="margin-bottom:.75rem">
+              <strong>{{ opcao.funcionario }}</strong>
+              <span> · {{ opcao.origem }} → {{ opcao.destino }} · {{ opcao.minutos }} min</span>
+              <p>Ganho geral: {{ opcao.ganho }} pp · Origem: {{ opcao.impactoOrigem }} pp · Destino: {{ opcao.impactoDestino }} pp</p>
+              <p>Confiança: {{ opcao.confianca }}<span v-if="opcao.riscoGargalo"> · Risco de gargalo na origem</span></p>
+              <p>{{ opcao.motivo }}</p>
+            </div>
+          </div>
 
           <!-- ── Recomendação principal ── -->
           <section v-if="recomendacao" v-show="mostrarRecomendacao" id="analise-realocacao" class="card-padrao recomendacao">
@@ -631,6 +652,7 @@
                       <span :class="['badge-confianca', { alta: emAndamento(item) }]">
                         {{ emAndamento(item) ? 'Em andamento' : (item.status === 'revertida' ? 'Revertida' : 'Período encerrado') }}
                       </span>
+                      <button v-if="item.reversivel" type="button" class="btn-secundario" style="margin-left:.5rem" @click="reverter(item)">Desfazer</button>
                     </td>
                     <td class="num">{{ fmtDuracao(item.duracaoMinutos) }}</td>
                     <td class="num">{{ fmtData(item.terminoPrevisto) }}</td>

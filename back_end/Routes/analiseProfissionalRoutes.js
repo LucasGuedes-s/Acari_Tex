@@ -16,7 +16,8 @@ const express = require('express')
 const router = express.Router()
 const analiseController = require('../Controllers/analiseProfissionalController')
 const jwtMiddleware = require('../middlewares/auth')
+const cacheResposta = require('../utils/cacheResposta')
 
-router.get('/producao/profissional/:id', jwtMiddleware, analiseController.analisarProfissional)
+router.get('/producao/profissional/:id', jwtMiddleware, cacheResposta.middleware, analiseController.analisarProfissional)
 
 module.exports = router

@@ -94,7 +94,7 @@ export function useMonitorProdutividade(opts = {}) {
    * a regra já decidida pelo chamador (Ficha ou Referência) e decide se
    * dispara alerta, respeitando a trava por período configurável.
    */
-  function verificar({ funcionario, linha, eficiencia, esperadoPorHora, registradoPorHora, quantidade, tempoTrabalhado, opNome, empresaId, tempoPadrao, tempoReferencia, token }) {
+  function verificar({ funcionario, linha, eficiencia, esperadoPorHora, registradoPorHora, quantidade, tempoTrabalhado, tempoUtilizado, opNome, empresaId, tempoPadrao, tempoReferencia, token }) {
     if (!linha?.etapaId) return
     // Sem volume suficiente pra avaliar ainda — não julga com dado incompleto.
     if (!tempoTrabalhado || !quantidade || !eficiencia || eficiencia <= 0) return
@@ -131,7 +131,8 @@ export function useMonitorProdutividade(opts = {}) {
           opId: linha.opId,
           etapaId: linha.etapaId,
           eficiencia,
-          tempoUtilizado: tempoTrabalhado,
+          tempoUtilizado,
+          tempoTrabalhado,
           tempoPadrao,
           tempoReferencia,
           quantidadeProduzida: quantidade,
@@ -175,7 +176,8 @@ export function useMonitorProdutividade(opts = {}) {
       opId: linha.opId,
       etapaId: linha.etapaId,
       eficiencia,
-      tempoUtilizado: tempoTrabalhado,
+      tempoUtilizado: tempoUtilizado ?? tempoTrabalhado,
+      tempoTrabalhado,
       tempoPadrao,
       tempoReferencia,
       quantidadeProduzida: quantidade,

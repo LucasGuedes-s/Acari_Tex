@@ -135,6 +135,7 @@ async function registrarAlertaProdutividade(dados) {
     tipo = 'baixa_produtividade',
     eficiencia,
     tempoUtilizado,
+    tempoTrabalhado,
     tempoPadrao,
     tempoReferencia,
     quantidadeProduzida,
@@ -179,6 +180,9 @@ async function registrarAlertaProdutividade(dados) {
   }
 
   partes.push(`Tempo utilizado: ${tempoUtilizado} min`);
+  if (tempoTrabalhado) {
+    partes.push(`Tempo trabalhado: ${tempoTrabalhado} min`);
+  }
   partes.push(`Quantidade produzida: ${quantidadeProduzida}`);
 
   // Guarda em memória (não grava no banco).
