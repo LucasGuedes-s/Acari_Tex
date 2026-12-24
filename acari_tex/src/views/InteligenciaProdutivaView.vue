@@ -264,7 +264,7 @@
           <p v-if="avisoIA || resultado.explicacaoIA?.aviso" class="medio" role="status">
             {{ avisoIA || resultado.explicacaoIA?.aviso }}
           </p>
-          <p v-if="resultado.explicacaoIA?.texto" class="medio">
+          <p v-if="recomendacao && resultado.explicacaoIA?.texto" class="medio">
             {{ resultado.explicacaoIA.texto }}
           </p>
 
@@ -326,6 +326,7 @@
                   :class="{ destino: item.campo === 'Destino', queda: item.delta < 0 }">
                   <span>{{ item.rotulo }}</span>
                   <strong>{{ item.etapa }}</strong>
+                  <small v-if="item.historica">Média histórica da etapa → previsão</small>
                   <div class="percentuais">{{ fmtPct(item.antes) }} <span>→</span> <b>{{ fmtPct(item.depois) }}</b></div>
                   <span v-if="item.delta != null" class="variacao">{{ fmtPp(item.delta) }}</span>
                   <small v-else>Sem base de comparação</small>
@@ -407,7 +408,11 @@
                 <li><span>Histórico individual na origem</span><strong>{{ fmtPct(recomendacao.eficienciaOrigem) }}</strong></li>
                 <li><span>Histórico individual no destino</span><strong>{{ fmtPct(recomendacao.eficienciaDestino) }}</strong></li>
                 <li><span>Impacto na etapa de origem</span><strong>{{ fmtPp(recomendacao.deltaOrigemPp) }}</strong></li>
-                <li><span>Impacto na etapa de destino</span><strong>{{ fmtPp(recomendacao.deltaDestinoPp) }}</strong></li>
+                <li v-if="recomendacao.referenciaHistoricaDestino">
+                  <span>Diferença em relação à média histórica do destino</span>
+                  <strong>{{ fmtPp(recomendacao.referenciaHistoricaDestino.diferencaPp) }}</strong>
+                </li>
+                <li v-else><span>Impacto na etapa de destino</span><strong>{{ fmtPp(recomendacao.deltaDestinoPp) }}</strong></li>
                 <li><span>Peças adicionais estimadas no destino</span><strong>+{{ recomendacao.pecasAdicionaisDestino }}</strong></li>
                 <li><span>Peças a menos previstas na origem</span><strong>−{{ recomendacao.pecasPerdidasOrigem }}</strong></li>
                 <template v-if="resultado.previsaoPecas">
@@ -591,7 +596,10 @@
                     <td class="num">{{ op.duracaoLabel }}</td>
                     <td class="num" :class="op.deltaGeralPp > 0 ? 'bom' : 'ruim'">{{ fmtPp(op.deltaGeralPp) }}</td>
                     <td class="num">{{ fmtPp(op.deltaOrigemPp) }}</td>
-                    <td class="num">{{ fmtPp(op.deltaDestinoPp) }}</td>
+                    <td class="num">
+                      {{ fmtPp(op.referenciaHistoricaDestino?.diferencaPp ?? op.deltaDestinoPp) }}
+                      <small v-if="op.referenciaHistoricaDestino" class="d-block neutro">vs. média histórica</small>
+                    </td>
                     <td><span :class="['badge-confianca', op.confianca]">{{ op.confianca }}</span></td>
                   </tr>
                 </tbody>
@@ -806,20 +814,23 @@ const comparativo = computed(() => {
 })
 const recomendacao = computed(() => resultado.value?.recomendacao || null)
 const minutosFixos = computed(() => resultado.value?.parametros?.duracaoFixa ? resultado.value.parametros.minutos : null)
-const rotuloSem = computed(() => recomendacao.value ? 'Sem realocação' : 'Atual')
+const rotuloSem = computed(() => {
+  if (!recomendacao.value) return 'Atual'
+  return recomendacao.value.referenciaHistoricaDestino ? 'Referência' : 'Sem realocação'
+})
 const rotuloCom = computed(() => recomendacao.value ? 'Com realocação' : 'Simulado')
 const impactos = computed(() => {
   const r = recomendacao.value
   if (!r) return []
   return [
-    { rotulo: 'Etapa de destino', campo: 'Destino', etapa: r.etapaDestino },
+    { rotulo: 'Etapa de destino', campo: 'Destino', etapa: r.etapaDestino, historica: r.referenciaHistoricaDestino },
     { rotulo: 'Etapa de origem', campo: 'Origem', etapa: r.etapaOrigem },
     { rotulo: 'Resultado', campo: 'Geral', etapa: 'Eficiência geral' },
   ].map(item => ({
     ...item,
-    antes: r.antes['eficiencia' + item.campo],
+    antes: item.historica?.eficiencia ?? r.antes['eficiencia' + item.campo],
     depois: r.depois['eficiencia' + item.campo],
-    delta: r['delta' + item.campo + 'Pp'],
+    delta: item.historica?.diferencaPp ?? r['delta' + item.campo + 'Pp'],
   }))
 })
 const etapaEmDestaque = computed(() => resultado.value?.etapaPrioritaria)
@@ -945,6 +956,16 @@ async function analisar(comIA = false, manterAberta = false, minutos = null) {
   }
 }
 
+function linhasHistoricoDestino(r) {
+  const referencia = r.referenciaHistoricaDestino
+  if (!referencia) return []
+  return [
+    ['Média histórica da etapa de destino', fmtPct(referencia.eficiencia)],
+    ['Eficiência prevista no destino', fmtPct(r.depois.eficienciaDestino)],
+    ['Diferença em relação à média histórica', fmtPp(referencia.diferencaPp)],
+  ]
+}
+
 function exportarCSV() {
   if (!resultado.value) return
   const r = resultado.value
@@ -962,6 +983,7 @@ function exportarCSV() {
     linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
     linhas.push(['Confiança', r.recomendacao.confianca])
     linhas.push(['Ganho geral (pp)', r.recomendacao.deltaGeralPp])
+    linhas.push(...linhasHistoricoDestino(r.recomendacao))
   }
   if (r.explicacaoIA?.opcoes?.length) {
     linhas.push(['', ''])
@@ -992,6 +1014,7 @@ function exportarPDF() {
     linhas.push([r.recomendacao.avisoSimulacao ? 'Simulação' : 'Recomendação', r.recomendacao.funcionario])
     if (r.recomendacao.avisoSimulacao) linhas.push(['Aviso', r.recomendacao.avisoSimulacao])
     linhas.push(['Trajeto', `${r.recomendacao.etapaOrigem} -> ${r.recomendacao.etapaDestino}`])
+    linhas.push(...linhasHistoricoDestino(r.recomendacao))
     linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
     linhas.push(['Confiança', r.recomendacao.confianca])
   }

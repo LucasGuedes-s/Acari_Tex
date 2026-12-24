@@ -978,6 +978,20 @@ function main() {
       duracaoMinutos: 300,
     }
     const completa = service.simularRealocacao(opcoes)
+    igual('Sem histórico mantém destino sem referência', completa.referenciaHistoricaDestino, null)
+    const perfis = { porEtapa: new Map([[2, { tempoTrabalhado: 120, eficiencia: 78.5 }]]) }
+    const historica = service.simularRealocacao({ ...opcoes, perfis, equipe: [] })
+    igual('Destino sem equipe usa média da etapa', historica.referenciaHistoricaDestino,
+      { eficiencia: 78.5, diferencaPp: 21.5 })
+    igual('Comparativo identifica média do destino', service.compararCenarios(historica)[2].atual, '78.5%')
+    igual('Histórico não vira produção atual', historica.antes.eficienciaDestino, null)
+    igual('Interrupção mantém origem sem eficiência', historica.depois.eficienciaOrigem, null)
+    igual('Interrupção mantém aviso', historica.origemSemEquipe, true)
+    const atual = service.simularRealocacao({
+      ...opcoes, perfis, equipe: [{ email: 'ana', id: 2, ritmo: 0.6, minutos: 300 }],
+    })
+    igual('Eficiência disponível tem prioridade', atual.antes.eficienciaDestino, 60)
+    igual('Com eficiência disponível dispensa média', atual.referenciaHistoricaDestino, null)
     const fixa = service.simularRealocacao({ ...opcoes, duracaoFixa: true, duracaoMinutos: 180 })
     igual('Duração fixa não escolhe o ótimo intermediário', fixa?.duracaoMinutos, 180)
     verificar('Duração fixa sem benefício líquido gera apenas simulação',

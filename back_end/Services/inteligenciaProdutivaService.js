@@ -1518,6 +1518,15 @@ function simularRealocacao({
   alternativas.set(D, ponto)
   const destinoDepois = eficienciaEtapa(destino, futuroDestino, D, adicional)
   const deltaDestinoPp = destinoAntes == null ? null : destinoDepois - destinoAntes
+  // Referência para exibição. O cenário sem realocação continua sem eficiência.
+  const perfilDestino = perfis?.porEtapa?.get(candidato.etapaDestinoId)
+  const referenciaHistoricaDestino = destinoAntes == null && perfilDestino?.tempoTrabalhado > 0 &&
+    Number.isFinite(perfilDestino.eficiencia)
+    ? {
+        eficiencia: perfilDestino.eficiencia,
+        diferencaPp: arredondar1(arredondar1(destinoDepois) - perfilDestino.eficiencia),
+      }
+    : null
 
   // Converte apenas os minutos futuros pelo roteiro médio das OPs abertas.
   const capacidade = ponderada => {
@@ -1575,6 +1584,7 @@ function simularRealocacao({
     eficienciaIndividualPrevistaOrigem: arredondar1(ritmoOrigem * 100),
     eficienciaIndividualPrevistaDestino: arredondar1(ritmoDestino * 100),
     origemSemEquipe: futuroOrigem.pessoas === 0,
+    referenciaHistoricaDestino,
     minutosProjetadosEquipe: tempoGeral - estado.tempoTotal,
     antes: {
       eficienciaGeral: Math.round(geralAntes * 10) / 10,
@@ -1629,10 +1639,12 @@ function compararCenarios(simulacao) {
       diferencaPp: simulacao.deltaOrigemPp,
     },
     {
-      indicador: 'Eficiência do destino',
-      atual: simulacao.antes.eficienciaDestino == null ? '—' : `${simulacao.antes.eficienciaDestino}%`,
+      indicador: simulacao.referenciaHistoricaDestino ? 'Eficiência do destino (média histórica)' : 'Eficiência do destino',
+      atual: simulacao.referenciaHistoricaDestino
+        ? `${simulacao.referenciaHistoricaDestino.eficiencia}%`
+        : simulacao.antes.eficienciaDestino == null ? '—' : `${simulacao.antes.eficienciaDestino}%`,
       simulado: `${simulacao.depois.eficienciaDestino}%`,
-      diferencaPp: simulacao.deltaDestinoPp,
+      diferencaPp: simulacao.referenciaHistoricaDestino?.diferencaPp ?? simulacao.deltaDestinoPp,
     },
     {
       indicador: 'Produção final estimada',
@@ -2280,6 +2292,7 @@ function analisarDestino(analise, producoesAnteriores) {
   const simulacoes = elegiveis
     .map(candidato => simularRealocacao({
       estado,
+      perfis,
       equipe,
       candidato,
       demandaDestino,
