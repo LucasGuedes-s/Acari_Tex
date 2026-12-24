@@ -6,24 +6,38 @@
       <div class="conteudo">
 
         <!-- ── Cabeçalho ── -->
-        <section class="cabecalho">
-          <div>
-            <p class="eyebrow">Apoio à decisão — análise e simulação a qualquer horário</p>
-            <h1>Inteligência Produtiva</h1>
+        <header class="cabecalho">
+          <svg class="ondas" viewBox="0 0 500 200" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M80 104C315 125 378 35 500 -6V103C367 52 239 132 80 104Z" />
+            <path d="M145 200C262 151 315 41 500 103C339 65 310 155 218 200Z" />
+          </svg>
+          <div class="simbolo-cabecalho" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round">
+              <path d="M2 10 16 3 30 10 16 17Z M2 16l14 7 14-7 M2 22l14 7 14-7" />
+            </svg>
+          </div>
+          <div class="cabecalho-texto">
+            <p class="eyebrow">Apoio à decisão</p>
+            <h1>Inteligência Produtiva
+              <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+                <path d="M9 1Q10 8 17 9Q10 10 9 17Q8 10 1 9Q8 8 9 1M22 11Q23 20 32 21Q23 22 22 31Q21 22 12 21Q21 20 22 11" />
+              </svg>
+            </h1>
             <p class="sub">
-              Realocação inteligente de profissionais por eficiência — não por volume de peças.
+              Realocação inteligente de profissionais por eficiência — <span>não por volume de peças.</span>
             </p>
           </div>
           <div class="cabecalho-meta">
             <span class="badge-jornada">
-              <i class="bi bi-clock-history"></i>
-              Jornada: {{ fmtDuracao(jornadaMinutos) }}
+              <i class="bi bi-clock" aria-hidden="true"></i>
+              <strong>Jornada: {{ fmtDuracao(jornadaMinutos) }}</strong>
             </span>
             <span v-if="base" class="badge-base">
-              Base: {{ baseLabel }}
+              <i class="bi bi-calendar3" aria-hidden="true"></i>
+              <span><strong>Base:</strong> {{ baseLabel }}</span>
             </span>
           </div>
-        </section>
+        </header>
 
         <section v-if="etapaEmDestaque && !erro" class="aviso-etapa" :class="{ gargalo: gargaloEmDestaque }">
           <svg class="aviso-etapa-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -43,7 +57,8 @@
               A etapa <strong>“{{ etapaEmDestaque.descricao }}”</strong> está com eficiência acumulada de
               <strong>{{ fmtPct(etapaEmDestaque.eficienciaAtual) }}</strong>, abaixo da meta.
               Isso pode atrasar as OPs em andamento.
-              <template v-if="recomendacao">Consulte a recomendação de realocação para reduzir o gargalo.</template>
+              <template v-if="recomendacao?.avisoSimulacao">Confira a simulação para o período escolhido.</template>
+              <template v-else-if="recomendacao">Consulte a recomendação de realocação para reduzir o gargalo.</template>
             </p>
             <p v-else>Confira a análise de realocação para <strong>{{ etapaEmDestaque.descricao }}</strong>.</p>
           </div>
@@ -54,7 +69,7 @@
               <rect x="9" y="2" width="6" height="4" rx="1" />
               <path d="M9 4H4v18h16V4h-5 M8 13l3 3 5-6" />
             </svg>
-            {{ mostrarRecomendacao ? 'Ocultar' : 'Ver' }} {{ recomendacao ? 'recomendações' : 'análise' }}
+            {{ mostrarRecomendacao ? 'Ocultar' : 'Ver' }} {{ recomendacao?.avisoSimulacao ? 'simulação' : recomendacao ? 'recomendações' : 'análise' }}
             <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path :d="mostrarRecomendacao ? 'M3 13l7-7 7 7' : 'M3 7l7 7 7-7'" />
@@ -65,19 +80,26 @@
         <!-- ── Configuração da análise ── -->
         <section class="card-padrao config">
           <div class="bloco">
-            <h2 class="titulo-secao">
-              <i class="bi bi-hourglass-split"></i> Período da realocação
-            </h2>
+            <header class="config-topo">
+              <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+              <div>
+                <h2 id="titulo-periodo" class="titulo-secao">Período da realocação</h2>
+                <p>Defina o intervalo de análise da realocação</p>
+              </div>
+            </header>
 
-            <div class="chips-periodo">
+            <div class="chips-periodo" role="group" aria-labelledby="titulo-periodo">
               <button
                 v-for="opcao in opcoesPeriodo"
                 :key="opcao.id"
                 type="button"
-                :class="['chip', { ativo: form.modoTempo === opcao.id }]"
+                class="chip"
+                :aria-pressed="form.modoTempo === opcao.id"
                 @click="form.modoTempo = opcao.id"
               >
-                {{ opcao.label }}
+                <i :class="['bi', opcao.icone]" aria-hidden="true"></i>
+                <span>{{ opcao.label }}</span>
+                <i v-if="form.modoTempo === opcao.id" class="bi bi-check-circle-fill selecionado" aria-hidden="true"></i>
               </button>
             </div>
 
@@ -97,35 +119,43 @@
               </label>
             </div>
 
-            <div class="linha-campos">
-              <label class="campo">
-                <span>Intervalo previsto no período (min)</span>
-                <input v-model.number="form.intervaloMinutos" type="number" min="0" max="180" step="5" class="input-num" />
-              </label>
-              <p class="hint">
+            <label class="campo-intervalo">
+              <i class="bi bi-clock" aria-hidden="true"></i>
+              <span>Intervalo previsto no período (min)</span>
+              <input v-model.number="form.intervaloMinutos" type="number" min="0" max="180" step="5" class="input-num" />
+            </label>
+            <p class="hint">
+              <i class="bi bi-info-circle" aria-hidden="true"></i>
+              <span>
                 A análise usa a escala cadastrada ou, na ausência dela, a abertura histórica e a jornada
                 da fábrica. Fora do expediente, a previsão considera o próximo turno.
-              </p>
-            </div>
+              </span>
+            </p>
           </div>
 
-          <div class="bloco">
-            <h2 class="titulo-secao">
-              <i class="bi bi-diagram-3"></i> Etapa de destino
-            </h2>
+          <div class="bloco destino">
+            <header class="config-topo">
+              <i class="bi bi-diagram-3" aria-hidden="true"></i>
+              <div>
+                <h2 id="titulo-destino" class="titulo-secao">Etapa de destino</h2>
+                <p>Selecione para onde realocar a atividade</p>
+              </div>
+            </header>
 
-            <select v-model="form.etapaDestinoId" class="input-select">
-              <option value="">Automática (maior necessidade de intervenção)</option>
+            <select v-model="form.etapaDestinoId" class="input-select" aria-labelledby="titulo-destino">
+              <option value="">{{ destinoCompacto ? 'Automática' : 'Automática (maior necessidade de intervenção)' }}</option>
               <option v-for="etapa in etapasOpcoes" :key="etapa.id" :value="etapa.id">
                 {{ etapa.descricao }}
               </option>
             </select>
+            <small v-if="destinoCompacto && form.etapaDestinoId === ''" class="destino-ajuda">
+              Seleciona a etapa com maior necessidade de intervenção.
+            </small>
 
             <button type="button" class="btn-acao btn-analisar" :disabled="carregando || confirmando" @click="analisar(true)">
               <i class="bi bi-stars"></i>
               {{ carregando ? 'Analisando...' : 'Analisar realocação' }}
             </button>
-            <small class="disclaimer">Ao analisar, o Gemini recebe indicadores sem nomes ou dados cadastrais.</small>
           </div>
         </section>
 
@@ -160,70 +190,74 @@
           </div>
 
           <!-- ── Indicadores principais ── -->
-          <section class="grid-cards">
-            <div class="card-indicador destaque">
-              <span class="card-label">Eficiência geral de hoje</span>
-              <span :class="['card-valor', classeEficiencia(resumo.eficienciaGeralAtual)]">
-                {{ resumo.tempoTrabalhadoTotal > 0 ? fmtPct(resumo.eficienciaGeralAtual) : '—' }}
+          <section class="indicadores" aria-labelledby="titulo-indicadores">
+            <header class="indicadores-topo">
+              <h2 id="titulo-indicadores" class="titulo-secao">
+                <i class="bi bi-bar-chart" aria-hidden="true"></i> Indicadores
+              </h2>
+              <span class="indicadores-periodo">
+                {{ resultado.janela.foraDoExpediente ? 'Dados de: ' + resultado.janela.diaConsideradoLabel : 'Análise dos dados de hoje' }}
               </span>
-              <span class="card-sub">
-                {{ fmtDuracao(resultado.resumo.tempoTrabalhadoTotal) }} trabalhadas ·
-                {{ resultado.base.profissionaisPresentes }} {{ resultado.base.profissionaisPresentes === 1 ? 'profissional' : 'profissionais' }}
-              </span>
-            </div>
+            </header>
 
-            <div class="card-indicador">
-              <span class="card-label">{{ recomendacao ? 'Com realocação' : 'Eficiência estimada' }}</span>
-              <span :class="['card-valor', classeEficiencia(resumo.eficienciaGeralEstimada)]">
-                {{ fmtPct(resumo.eficienciaGeralEstimada) }}
-              </span>
-              <span class="card-sub" v-if="recomendacao">Sem realocação: {{ fmtPct(recomendacao.antes.eficienciaGeral) }}</span>
-              <span class="card-sub" v-else>Sem realocação recomendada</span>
-            </div>
+            <div class="grid-cards">
+              <div class="card-indicador">
+                <span class="card-label">Eficiência atual</span>
+                <span :class="['card-valor', resumo.tempoTrabalhadoTotal > 0 ? classeEficiencia(resumo.eficienciaGeralAtual) : 'neutro']">
+                  {{ resumo.tempoTrabalhadoTotal > 0 ? fmtPct(resumo.eficienciaGeralAtual) : '—' }}
+                </span>
+                <span class="card-sub">
+                  {{ fmtDuracao(resultado.resumo.tempoTrabalhadoTotal) }} trabalhadas ·
+                  {{ resultado.base.profissionaisPresentes }} {{ resultado.base.profissionaisPresentes === 1 ? 'profissional' : 'profissionais' }}
+                </span>
+              </div>
 
-            <div class="card-indicador">
-              <span class="card-label">Diferença estimada</span>
-              <span :class="['card-valor', resumo.diferencaPp > 0 ? 'bom' : resumo.diferencaPp < 0 ? 'ruim' : 'neutro']">
-                {{ fmtPp(resumo.diferencaPp) }}
-              </span>
-              <span class="card-sub">Em relação à previsão sem realocação</span>
-            </div>
+              <div class="card-indicador">
+                <span class="card-label">Eficiência projetada</span>
+                <span class="card-valor projetada">
+                  {{ fmtPct(resumo.eficienciaGeralEstimada) }}
+                </span>
+                <span class="card-sub" v-if="recomendacao">Sem realocação: {{ fmtPct(recomendacao.antes.eficienciaGeral) }}</span>
+                <span class="card-sub" v-else>Sem realocação recomendada</span>
+              </div>
 
-            <div v-if="resultado.etapaPrioritaria" class="card-indicador">
-              <span class="card-label">Etapa prioritária</span>
-              <span class="card-valor texto-md">
-                {{ resultado.etapaPrioritaria.descricao }}
-              </span>
-              <span class="card-sub">
-                Eficiência acumulada {{ fmtPct(resultado.etapaPrioritaria.eficienciaAtual) }}
-                · {{ labelClassificacao(resultado.etapaPrioritaria.classificacao) }}
-                <template v-if="resultado.etapaPrioritaria.metaPendente">
-                  · {{ resultado.etapaPrioritaria.metaPendente }} peças pendentes
-                </template>
-              </span>
-            </div>
+              <div class="card-indicador">
+                <span class="card-label">Ganho estimado</span>
+                <span :class="['card-valor ganho', resumo.diferencaPp > 0 ? 'bom' : resumo.diferencaPp < 0 ? 'ruim' : 'neutro']">
+                  {{ fmtPp(resumo.diferencaPp) }}
+                </span>
+                <span class="card-sub">{{ recomendacao ? 'Com realocação' : 'Sem projeção' }}</span>
+              </div>
 
-            <div class="card-indicador">
-              <span class="card-label">Duração recomendada</span>
-              <span class="card-valor texto-md">
-                {{ resumo.duracaoRecomendadaMin ? fmtDuracao(resumo.duracaoRecomendadaMin) : '—' }}
-              </span>
-              <span class="card-sub">
-                <template v-if="resultado.janela.foraDoExpediente">
-                  Previsão {{ resultado.janela.diaConsideradoLabel }}
-                  · {{ resultado.janela.inicioTurnoLabel }}–{{ resultado.janela.fimTurnoLabel }}
-                </template>
-                <template v-else>
-                  Expediente {{ resultado.janela.inicioTurnoLabel }}–{{ resultado.janela.fimTurnoLabel }}
-                  · restam {{ fmtDuracao(resultado.janela.restanteTurnoMin) }}
-                </template>
-              </span>
-            </div>
+              <div class="card-indicador">
+                <span class="card-label">Etapa prioritária</span>
+                <span class="card-valor texto-md">
+                  {{ resultado.etapaPrioritaria?.descricao || '—' }}
+                </span>
+                <span class="card-sub">
+                  <template v-if="resultado.etapaPrioritaria?.metaPendente != null">
+                    {{ resultado.etapaPrioritaria.metaPendente }}
+                    {{ resultado.etapaPrioritaria.metaPendente === 1 ? 'peça pendente' : 'peças pendentes' }}
+                  </template>
+                  <template v-else>Sem prioridade definida</template>
+                </span>
+              </div>
 
-            <div class="card-indicador">
-              <span class="card-label">Profissionais analisados</span>
-              <span class="card-valor">{{ resumo.profissionaisAnalisados }}</span>
-              <span class="card-sub">{{ resultado.profissionaisElegiveis.length }} {{ resultado.profissionaisElegiveis.length === 1 ? 'elegível' : 'elegíveis' }} na simulação</span>
+              <div class="card-indicador">
+                <span class="card-label">{{ minutosFixos ? 'Duração escolhida' : 'Duração recomendada' }}</span>
+                <span class="card-valor texto-md">
+                  {{ duracaoIndicador }}
+                </span>
+                <span class="card-sub">Expediente {{ resultado.janela.inicioTurnoLabel }}–{{ resultado.janela.fimTurnoLabel }}</span>
+              </div>
+
+              <div class="card-indicador">
+                <span class="card-label">Profissionais analisados</span>
+                <span class="card-valor texto-md">
+                  {{ resumo.profissionaisAnalisados }}
+                </span>
+                <span class="card-sub">{{ resultado.profissionaisElegiveis.length }} {{ resultado.profissionaisElegiveis.length === 1 ? 'elegível' : 'elegíveis' }} na simulação</span>
+              </div>
             </div>
           </section>
 
@@ -262,11 +296,16 @@
                   </svg>
                 </span>
                 <div>
-                  <span class="selo">Recomendação inteligente</span>
+                  <span class="selo" role="status" aria-atomic="true">
+                    {{ recomendacao.avisoSimulacao ? 'Simulação hipotética' : 'Recomendação inteligente' }}
+                    <template v-if="!recomendacao.avisoSimulacao"> · {{ indiceFila + 1 }} de {{ fila.length }}</template>
+                    <span class="visually-hidden">{{ recomendacao.funcionario }} para {{ recomendacao.etapaDestino }}</span>
+                  </span>
                   <h2 class="titulo-recomendacao">{{ recomendacao.funcionario }}</h2>
                   <p class="origem">
                     <strong>{{ recomendacao.etapaOrigem }} → {{ recomendacao.etapaDestino }}</strong>
                     · {{ recomendacao.duracaoLabel }}
+                    <span v-if="recomendacao.avisoSimulacao" role="status"> - {{ recomendacao.avisoSimulacao }}</span>
                   </p>
                 </div>
               </div>
@@ -275,6 +314,17 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6q0 6 8 10 8-4 8-10V6Z M9 12l2 2 4-5" /></svg>
                   Confiança {{ recomendacao.confianca === 'intermediaria' ? 'intermediária' : recomendacao.confianca }}
                 </span>
+                <div class="dropdown">
+                  <button type="button" class="btn-exportar" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-download" aria-hidden="true"></i>
+                    Exportar
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    <li><button class="dropdown-item" type="button" @click="exportarCSV">Exportar CSV</button></li>
+                    <li><button class="dropdown-item" type="button" @click="exportarPDF">Exportar PDF</button></li>
+                  </ul>
+                </div>
               </div>
             </div>
 
@@ -285,7 +335,7 @@
                   A eficiência individual prevista para {{ recomendacao.funcionario }} é de
                   <strong>{{ fmtPct(recomendacao.eficienciaIndividualPrevistaDestino) }}</strong> em {{ recomendacao.etapaDestino }}
                   e <strong>{{ fmtPct(recomendacao.eficienciaIndividualPrevistaOrigem) }}</strong> em {{ recomendacao.etapaOrigem }}.
-                  Recomendamos a realocação por
+                  {{ minutosFixos ? 'Simulação de realocação por' : 'Recomendamos a realocação por' }}
                   <strong>{{ recomendacao.duracaoLabel }}.</strong>
                 </p>
               </div>
@@ -322,22 +372,41 @@
             </div>
 
             <div class="recomendacao-acoes">
-              <span v-if="resultado.janela.foraDoExpediente">Refaça a análise no início do turno para confirmar a realocação.</span>
-              <button v-else type="button" class="btn-acao" :disabled="confirmando || carregando" @click="confirmar">
+              <span v-if="!recomendacao.avisoSimulacao && resultado.janela.foraDoExpediente"
+                class="aviso-previsao aviso-turno" role="status">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                <span><strong>Refaça a análise no início do turno</strong> para confirmar a realocação.</span>
+              </span>
+              <button v-if="!recomendacao.avisoSimulacao && !resultado.janela.foraDoExpediente"
+                type="button" class="btn-acao" :disabled="confirmando || carregando" @click="confirmar">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>
                 {{ confirmando ? 'Registrando...' : 'Confirmar realocação' }}
+              </button>
+              <button v-if="!recomendacao.avisoSimulacao" type="button" class="btn-secundario"
+                :disabled="fila.length < 2 || confirmando || carregando" @click="moverFila(1)">
+                <i class="bi bi-clock" aria-hidden="true"></i>
+                {{ fila.length > 1 && indiceFila === fila.length - 1 ? 'Rever adiadas' : 'Deixar para depois' }}
+              </button>
+              <button v-if="fila.length > 1" type="button" class="btn-secundario"
+                :disabled="indiceFila === 0 || confirmando || carregando" @click="moverFila(-1)">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Anterior
               </button>
               <button type="button" class="btn-secundario" :aria-expanded="mostrarDetalhes" @click="mostrarDetalhes = !mostrarDetalhes">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h1m-1 6h1m-1 6h1M8 6h13M8 12h13M8 18h13" /></svg>
                 {{ mostrarDetalhes ? 'Ocultar cálculos' : 'Ver cálculos' }}
               </button>
               <span class="acoes-rapidas">
-                Simular por:
+                <span role="status">{{ refazendoAnalise ? 'Refazendo a análise...' : 'Simular por:' }}</span>
                 <button v-for="min in [30, 60, 120]" :key="min" type="button" class="btn-min"
-                  :aria-pressed="resultado.parametros?.modoTempo === 'personalizado' && resultado.parametros.minutos === min"
+                  :aria-pressed="minutosFixos === min"
                   :disabled="confirmando || carregando" @click="refazerCom(min)">
                   {{ fmtDuracao(min) }}
                 </button>
+                <button v-if="minutosFixos" type="button" class="btn-min"
+                  :disabled="confirmando || carregando" @click="refazerCom(null)">Automático</button>
               </span>
             </div>
 
@@ -392,6 +461,8 @@
               <p v-if="resultado.explicacaoLocal?.equipe">{{ resultado.explicacaoLocal.equipe }}</p>
               <p v-else-if="resultado.mensagem">{{ resultado.mensagem }}</p>
               <p v-else>Não identificamos oportunidades de realocação para melhorar a eficiência no período atual.</p>
+              <button v-if="minutosFixos" type="button" class="btn-secundario" :disabled="carregando"
+                @click="refazerCom(null)">{{ carregando ? 'Refazendo a análise...' : 'Voltar à duração recomendada' }}</button>
             </div>
           </section>
 
@@ -437,16 +508,9 @@
           <!-- ── Classificação das etapas ── -->
           <section v-if="etapasAnalisadas.length" class="card-padrao">
             <h2 class="titulo-secao"><i class="bi bi-list-check"></i> Etapas analisadas</h2>
-            <p class="legenda-classificacao">
-              A produção e a eficiência acumulam os lançamentos desde o início de cada OP em andamento.
-              O saldo pendente é calculado por OP. Sem apontamento no turno, a simulação estima a origem pelo histórico e considera a escala disponível.
-              A eficiência é baixa até 60%, intermediária acima de 60% até 75% e adequada acima de 75%.
-              A lacuna compara a eficiência com 100%. A prioridade automática exige baixa eficiência,
-              produção registrada e demanda pendente.
-            </p>
 
             <div class="tabela-scroll">
-              <table class="tabela">
+              <table class="tabela tabela-etapas">
                 <thead>
                   <tr>
                     <th>Etapa</th>
@@ -455,7 +519,7 @@
                     <th class="num">Lacuna</th>
                     <th class="num">Pendente</th>
                     <th>Classificação</th>
-                    <th>Por que (não) é prioridade</th>
+                    <th>Situação da realocação</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -474,8 +538,8 @@
                         {{ labelClassificacao(etapa.classificacao) }}
                       </span>
                     </td>
-                    <td class="motivo-classificacao">
-                      {{ etapa.motivoNaoPrioridade || 'Reúne evidência suficiente para prioridade' }}
+                    <td class="situacao-realocacao">
+                      {{ textoSituacao(etapa.situacaoRealocacao) }}
                     </td>
                   </tr>
                 </tbody>
@@ -492,7 +556,7 @@
             </div>
 
             <div v-else class="tabela-scroll">
-              <table class="tabela">
+              <table class="tabela tabela-elegiveis">
                 <thead>
                   <tr>
                     <th>Profissional</th>
@@ -555,7 +619,9 @@
 
           <!-- ── Histórico de decisões ── -->
           <section class="card-padrao">
-            <h2 class="titulo-secao"><i class="bi bi-clock-history"></i> Últimas decisões registradas</h2>
+            <h2 id="titulo-historico" class="titulo-secao">
+              <i class="bi bi-clock-history" aria-hidden="true"></i> Últimas decisões registradas
+            </h2>
 
             <div v-if="erroHistorico" class="vazio">Não foi possível atualizar as decisões.
               <button type="button" class="btn-secundario" @click="carregarHistorico">Tentar novamente</button>
@@ -563,22 +629,23 @@
             <div v-else-if="!historico.length" class="vazio">Nenhuma realocação confirmada até agora.</div>
 
             <div v-else class="tabela-scroll">
-              <table class="tabela">
+              <table class="tabela tabela-historico" aria-labelledby="titulo-historico">
                 <thead>
                   <tr>
-                    <th>Início</th>
+                    <th class="num">Início</th>
                     <th>Profissional</th>
                     <th>Trajeto</th>
                     <th>Situação</th>
                     <th class="num">Duração</th>
-                    <th>Término previsto</th>
+                    <th class="num">Término previsto</th>
                     <th class="num">Previsto (geral)</th>
                     <th class="num">Realizado (destino)</th>
+                    <th class="acoes-decisao">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="item in historico" :key="item.id">
-                    <td>{{ fmtData(item.criadoEm) }}</td>
+                    <td class="num">{{ fmtData(item.criadoEm) }}</td>
                     <td>{{ item.funcionario }}</td>
                     <td>{{ item.etapaOrigem || item.etapaOrigemId }} → {{ item.etapaDestino || item.etapaDestinoId }}</td>
                     <td>
@@ -588,7 +655,7 @@
                       <button v-if="item.reversivel" type="button" class="btn-secundario" style="margin-left:.5rem" @click="reverter(item)">Desfazer</button>
                     </td>
                     <td class="num">{{ fmtDuracao(item.duracaoMinutos) }}</td>
-                    <td>{{ fmtData(item.terminoPrevisto) }}</td>
+                    <td class="num">{{ fmtData(item.terminoPrevisto) }}</td>
                     <td class="num">
                       {{ item.previsao.eficienciaGeralAntes == null
                         ? '—'
@@ -598,6 +665,17 @@
                       {{ item.realizado.eficienciaDestino == null
                         ? 'Aguardando produção'
                         : fmtPct(item.realizado.eficienciaDestino) }}
+                    </td>
+                    <td class="acoes-decisao">
+                      <button v-if="item.reversivel" type="button" class="btn-desfazer"
+                        :aria-label="'Desfazer realocação de ' + item.funcionario" @click="reverter(item)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"
+                          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M8 4 3 9l5 5M3 9h12a5 5 0 0 1 0 10H9" />
+                        </svg>
+                        Desfazer
+                      </button>
+                      <span v-else>—</span>
                     </td>
                   </tr>
                 </tbody>
@@ -633,19 +711,59 @@ const form = reactive({
   intervaloMinutos: 0,
 })
 
+const telaEstreita = window.matchMedia('(max-width: 560px)')
+const destinoCompacto = ref(telaEstreita.matches)
+function ajustarDestino(evento) {
+  destinoCompacto.value = evento.matches
+}
+
 const opcoesPeriodo = [
-  { id: 'dia_inteiro', label: 'Dia inteiro' },
-  { id: 'restante', label: 'Até o fim do expediente' },
-  { id: 'personalizado', label: 'Por tempo determinado' },
+  { id: 'dia_inteiro', label: 'Dia inteiro', icone: 'bi-calendar3' },
+  { id: 'restante', label: 'Até o fim do expediente', icone: 'bi-calendar2-week' },
+  { id: 'personalizado', label: 'Por tempo determinado', icone: 'bi-stopwatch' },
 ]
 
 const duracoesSugeridas = [30, 60, 120, 180]
 
 const carregando = ref(false)
+const refazendoAnalise = ref(false)
 const gerandoIA = ref(false)
 const avisoIA = ref('')
 const erro = ref('')
-const resultado = ref(null)
+const analise = ref(null)
+const indiceFila = ref(0)
+const fila = computed(() => {
+  const dados = analise.value
+  return dados?.recomendacao ? [dados.recomendacao, ...dados.outrasOportunidades] : []
+})
+
+function moverFila(passo) {
+  if (fila.value.length < 2 || carregando.value || confirmando.value) return
+  indiceFila.value = (indiceFila.value + passo + fila.value.length) % fila.value.length
+  mostrarDetalhes.value = false
+}
+
+// O card, os indicadores e as exportações usam a mesma sugestão.
+const resultado = computed(() => {
+  const dados = analise.value
+  const r = fila.value[indiceFila.value]
+  if (!r || !indiceFila.value) return dados
+  const destino = dados.destinosFila?.[r.etapaDestinoId]
+  return {
+    ...dados,
+    ...destino,
+    recomendacao: r,
+    comparativo: r.comparativo,
+    explicacaoIA: null,
+    resumo: {
+      ...dados.resumo,
+      etapaPrioritaria: destino?.etapaPrioritaria ?? dados.etapaPrioritaria,
+      eficienciaGeralEstimada: r.depois.eficienciaGeral,
+      diferencaPp: r.deltaGeralPp,
+      duracaoRecomendadaMin: r.duracaoMinutos,
+    },
+  }
+})
 const historico = ref([])
 const erroHistorico = ref(false)
 const agoraHistorico = ref(Date.now())
@@ -656,12 +774,24 @@ function emAndamento(item) {
 }
 const confirmando = ref(false)
 
-const etapasAnalisadas = computed(() => (resultado.value?.etapasPrioritarias || []).filter(e => e.classificacao !== 'sem_producao'))
+const etapasAnalisadas = computed(() =>
+  (resultado.value?.etapasPrioritarias || []).filter(etapa => etapa.podeSerPrioridade),
+)
 
-const etapasBaixaEficiencia = computed(() => {
-  const etapas = etapasAnalisadas.value
-  return etapas.filter(e => e.classificacao === 'baixa_eficiencia' || (e.eficienciaAtual != null && e.eficienciaAtual < 70))
-})
+const SITUACOES = {
+  sem_elegiveis: 'Nenhum profissional elegível',
+  demanda_coberta: 'A equipe atual consegue atender à demanda',
+  sem_ganho: 'Nenhuma realocação gera ganho produtivo',
+  sem_tempo: 'Sem tempo disponível no expediente',
+  hipotetica: 'Apenas simulação hipotética para esta duração',
+}
+
+function textoSituacao(situacao) {
+  if (situacao?.status === 'disponivel') {
+    return situacao.quantidade === 1 ? '1 sugestão disponível' : `${situacao.quantidade} sugestões disponíveis`
+  }
+  return SITUACOES[situacao?.status] || 'Análise indisponível'
+}
 const mostrarDetalhes = ref(false)
 const mostrarRecomendacao = ref(false)
 const graficoCanvas = ref(null)
@@ -673,6 +803,12 @@ const jornadaMinutos = computed(
 )
 
 const resumo = computed(() => resultado.value?.resumo || {})
+const duracaoIndicador = computed(() => {
+  const minutos = resumo.value.duracaoRecomendadaMin
+  if (!minutos) return '—'
+  if (minutos % 60) return fmtDuracao(minutos)
+  return minutos === 60 ? '1 hora' : `${minutos / 60} horas`
+})
 const base = computed(() => resultado.value?.base || null)
 const comparativoDisponivel = computed(() =>
   !!resultado.value?.recomendacao || (
@@ -688,6 +824,7 @@ const comparativo = computed(() => {
   return [{ indicador: 'Eficiência geral', atual, simulado: atual }]
 })
 const recomendacao = computed(() => resultado.value?.recomendacao || null)
+const minutosFixos = computed(() => resultado.value?.parametros?.duracaoFixa ? resultado.value.parametros.minutos : null)
 const rotuloSem = computed(() => recomendacao.value ? 'Sem realocação' : 'Atual')
 const rotuloCom = computed(() => recomendacao.value ? 'Com realocação' : 'Simulado')
 const impactos = computed(() => {
@@ -711,7 +848,10 @@ const tituloDemanda = computed(() => {
   return demanda.pendente ? 'A equipe prevista deve atender à demanda' : 'Etapa sem peças pendentes'
 })
 const gargaloEmDestaque = computed(() => !tituloDemanda.value && etapaEmDestaque.value?.podeSerPrioridade)
-const oportunidades = computed(() => resultado.value?.outrasOportunidades || [])
+const oportunidades = computed(() => [
+  ...fila.value.slice(indiceFila.value + 1),
+  ...fila.value.slice(0, indiceFila.value),
+])
 
 
 function metodoPrevisao(op) {
@@ -720,6 +860,7 @@ function metodoPrevisao(op) {
 
 const baseLabel = computed(() => {
   if (!base.value) return '—'
+  if (minutosFixos.value) return `simulação de ${fmtDuracao(minutosFixos.value)} com os demais profissionais nos horários previstos`
   const janela = resultado.value.janela
   if (janela.foraDoExpediente) return `somente o turno previsto de ${fmtDataCurta(janela.diaConsiderado)}`
   return base.value.minutosRealizadosNaSimulacao > 0
@@ -751,7 +892,7 @@ const labelModo = computed(() => {
 })
 
 const etapasOpcoes = computed(() =>
-  (resultado.value?.etapasPrioritarias || [])
+  etapasAnalisadas.value
     .map(etapa => ({ id: etapa.idEtapa, descricao: etapa.descricao }))
     .sort((a, b) => a.descricao.localeCompare(b.descricao)),
 )
@@ -775,11 +916,13 @@ function paramsAnalise() {
   return params
 }
 
-async function analisar(comIA = false, manterAberta = false) {
+async function analisar(comIA = false, manterAberta = false, minutos = null) {
   if (carregando.value) return
   erro.value = ''
 
-  if (form.modoTempo === 'personalizado' && (!form.minutos || Number(form.minutos) <= 0)) {
+  const params = paramsAnalise()
+  if (minutos) Object.assign(params, { modoTempo: 'personalizado', minutos, duracaoFixa: true })
+  if (params.modoTempo === 'personalizado' && !(params.minutos > 0)) {
     erro.value = 'Informe um tempo personalizado maior que zero.'
     return
   }
@@ -791,14 +934,19 @@ async function analisar(comIA = false, manterAberta = false) {
   try {
     const { data } = await api.post(
       '/inteligencia-produtiva/simular-realocacao',
-      { ...paramsAnalise(), explicarComIA: gerandoIA.value },
+      { ...params, incluirFila: true, explicarComIA: gerandoIA.value },
       { headers: authHeaders(), timeout: 30000 },
     )
-    if (!manterAberta || data.etapaPrioritaria?.idEtapa !== etapaEmDestaque.value?.idEtapa) {
-      mostrarRecomendacao.value = comIA === true
+    const anterior = manterAberta && recomendacao.value
+    analise.value = data
+    indiceFila.value = anterior ? Math.max(0, fila.value.findIndex(r =>
+      r.funcionarioEmail === anterior.funcionarioEmail &&
+      r.etapaOrigemId === anterior.etapaOrigemId && r.etapaDestinoId === anterior.etapaDestinoId,
+    )) : 0
+    if (!manterAberta || anterior?.etapaDestinoId !== recomendacao.value?.etapaDestinoId) {
+      mostrarRecomendacao.value = comIA === true || (manterAberta && mostrarRecomendacao.value)
       mostrarDetalhes.value = false
     }
-    resultado.value = data
     if (!etapasOpcoes.value.some(etapa => etapa.id === form.etapaDestinoId)) {
       form.etapaDestinoId = ''
     }
@@ -826,7 +974,8 @@ function exportarCSV() {
   linhas.push(['Eficiência geral atual', r.resumo?.eficienciaGeralAtual ?? ''])
   if (r.recomendacao) {
     linhas.push(['', ''])
-    linhas.push(['Recomendação', r.recomendacao.funcionario])
+    linhas.push([r.recomendacao.avisoSimulacao ? 'Simulação' : 'Recomendação', r.recomendacao.funcionario])
+    if (r.recomendacao.avisoSimulacao) linhas.push(['Aviso', r.recomendacao.avisoSimulacao])
     linhas.push(['Origem', r.recomendacao.etapaOrigem])
     linhas.push(['Destino', r.recomendacao.etapaDestino])
     linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
@@ -859,7 +1008,8 @@ function exportarPDF() {
     ['Eficiência geral atual', r.resumo?.eficienciaGeralAtual ?? '—'],
   ]
   if (r.recomendacao) {
-    linhas.push(['Recomendação', r.recomendacao.funcionario])
+    linhas.push([r.recomendacao.avisoSimulacao ? 'Simulação' : 'Recomendação', r.recomendacao.funcionario])
+    if (r.recomendacao.avisoSimulacao) linhas.push(['Aviso', r.recomendacao.avisoSimulacao])
     linhas.push(['Trajeto', `${r.recomendacao.etapaOrigem} -> ${r.recomendacao.etapaDestino}`])
     linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
     linhas.push(['Confiança', r.recomendacao.confianca])
@@ -923,13 +1073,16 @@ async function alternarRecomendacao() {
 }
 
 async function refazerCom(minutos) {
-  form.modoTempo = 'personalizado'
-  form.minutos = minutos
-  await analisar(true, true)
+  refazendoAnalise.value = true
+  try {
+    await analisar(true, true, minutos)
+  } finally {
+    refazendoAnalise.value = false
+  }
 }
 
 async function confirmar() {
-  if (!recomendacao.value || confirmando.value || carregando.value) return
+  if (!recomendacao.value || recomendacao.value.avisoSimulacao || confirmando.value || carregando.value) return
 
   const r = recomendacao.value
   const confirmacao = await Swal.fire({
@@ -994,9 +1147,10 @@ async function confirmar() {
     confirmando.value = false
   }
 
-  resultado.value = null
+  analise.value = null
+  indiceFila.value = 0
   mostrarDetalhes.value = false
-  await analisar()
+  await analisar(false, true)
 }
 
 /* ── Gráfico ── */
@@ -1115,11 +1269,12 @@ let atualizarTimer = null
 function agendarAtualizacao() {
   if (atualizarTimer) clearTimeout(atualizarTimer)
   atualizarTimer = setTimeout(() => {
-    analisar(false, true)
+    analisar(false, true, minutosFixos.value)
   }, 800)
 }
 
 onMounted(() => {
+  telaEstreita.addEventListener('change', ajustarDestino)
   analisar()
   const cnpj = store.pegar_usuario?.cnpj
   if (cnpj) {
@@ -1129,6 +1284,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  telaEstreita.removeEventListener('change', ajustarDestino)
   clearInterval(atualizarPeriodo)
   if (atualizarTimer) clearTimeout(atualizarTimer)
   if (socket) {
@@ -1173,62 +1329,144 @@ onBeforeUnmount(() => {
 
 /* Cabeçalho */
 .cabecalho {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 11.6% minmax(0, 1fr) 36.6%;
+  align-items: center;
+  border-radius: 18px;
+  background: linear-gradient(110deg, #06392c, #004534 48%, #006046);
+  box-shadow: 0 6px 18px #083a291a;
+  text-align: left;
+  color: white;
+}
+
+.ondas {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 37%;
+  height: 100%;
+  z-index: -1;
+  fill: #00b883;
+  opacity: .18;
+}
+
+.simbolo-cabecalho {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 6.4cqw;
+  aspect-ratio: 1;
+  background: #80efc833;
+  border-radius: 25%;
+}
+.simbolo-cabecalho svg { width: 55%; }
+
+.cabecalho-texto {
+  position: relative;
+  padding: 1.35cqw 2cqw 1.6cqw;
+}
+.cabecalho-texto::before {
+  content: '';
+  position: absolute;
+  inset: 16% auto 16% 0;
+  border-left: 1px solid #baffeb85;
+}
+.cabecalho h1 {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 24px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--verde-900), var(--verde-700));
+  gap: .4em;
+  margin: 0;
+  font-size: clamp(1.55rem, 2.6cqw, 2.8rem);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  font-weight: 800;
   color: #fff;
 }
 
-.cabecalho h1 {
-  margin: 0;
-  font-size: 1.7rem;
-  font-weight: 700;
-}
+.cabecalho h1 svg { width: .86em; flex: none; color: #a7f3d0; transform: translateY(-.2em); }
 
 .eyebrow {
-  margin: 0 0 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.72rem;
-  color: var(--verde-200);
+  width: fit-content;
+  margin: 0 0 .45cqw;
+  padding: .28em 1em;
+  border-radius: 999px;
+  font-size: clamp(.76rem, 1.15cqw, 1.1rem);
+  font-weight: 700;
+  line-height: 1.3;
+  background: #187455;
+  color: #c2ffe7;
 }
 
 .cabecalho .sub {
-  margin: 6px 0 0;
-  color: var(--verde-100);
-  max-width: 620px;
+  margin: .5cqw 0 0;
+  font-size: clamp(.8rem, 1.25cqw, 1.23rem);
+  line-height: 1.38;
+  font-weight: 500;
+  color: #bcf6df;
 }
+
+.cabecalho .sub span { display: inline-block; }
 
 .cabecalho-meta {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  align-items: flex-end;
+  gap: .85cqw;
+  align-items: flex-start;
+  padding: 0 1.8cqw 0 2.7cqw;
+  border-left: 1px solid #baffeb55;
+  min-width: 0;
 }
 
 .badge-jornada,
 .badge-base {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: .8em;
+  padding: .65em 1.2em;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  font-size: 0.82rem;
+  background: #8af3cc24;
+  border: 1px solid #dcfff74a;
+  font-size: clamp(.78rem, 1.15cqw, 1.1rem);
+  line-height: 1.35;
+  font-weight: 500;
+}
+.cabecalho-meta i { font-size: 1.18em; line-height: 1; }
+.cabecalho-meta strong { font-weight: 700; }
+
+@container (max-width: 840px) {
+  .simbolo-cabecalho { grid-column: 1; width: 8cqw; }
+  .cabecalho-texto { grid-column: 2 / -1; padding: 14px 18px; }
+  .cabecalho-meta {
+    grid-column: 1 / -1;
+    flex-flow: row wrap;
+    border: 0;
+    padding: 0 16px 12px;
+    gap: 8px;
+  }
+  .ondas { width: 70%; }
+}
+
+@container (max-width: 540px) {
+  .simbolo-cabecalho { position: absolute; top: 12px; left: 16px; width: 34px; }
+  .cabecalho-texto { grid-column: 1 / -1; padding: 17px 16px 9px; }
+  .cabecalho-texto::before { display: none; }
+  .eyebrow { margin: 0 0 12px 44px; }
+  .cabecalho h1 { font-size: clamp(1.12rem, 5.5cqw, 1.55rem); }
+  .cabecalho .sub { margin-top: 6px; font-size: .75rem; }
+  .badge-base { border-radius: 16px; }
 }
 
 /* Cards */
 .card-padrao {
+  --recuo-card: 20px;
+  min-width: 0;
   background: #fff;
   border: 1px solid var(--borda);
   border-radius: 12px;
-  padding: 20px;
+  padding: var(--recuo-card);
 }
 
 .titulo-secao {
@@ -1245,24 +1483,116 @@ onBeforeUnmount(() => {
   color: var(--verde-600);
 }
 
+.card-padrao > .titulo-secao {
+  margin: calc(-1 * var(--recuo-card)) calc(-1 * var(--recuo-card)) 14px;
+  padding: 10px var(--recuo-card);
+  border-radius: 11px 11px 0 0;
+  border-bottom: 1px solid #dce8e4;
+  overflow-wrap: anywhere;
+}
+
 .config {
+  --recuo: clamp(16px, 1.5vw, 24px);
+  --separacao: clamp(18px, 2vw, 36px);
+  --espaco-topo: 16px;
+  overflow: hidden;
+  --linha: #d7dfe2;
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+  gap: var(--separacao);
+  padding: var(--espaco-topo) var(--recuo);
+  border-color: #dfe5e8;
+  border-radius: 18px;
+  box-shadow: 0 6px 18px #153b3210;
+  text-align: left;
+  color: #122827;
 }
 
 .bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
 }
 
-.chips-periodo {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+.bloco.destino {
+  border-left: 1px solid var(--linha);
+  padding-left: var(--separacao);
 }
 
-.chip,
+.config-topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  margin: calc(-1 * var(--espaco-topo)) calc(-1 * var(--separacao)) 0 calc(-1 * var(--recuo));
+  padding: calc(var(--espaco-topo) - 6px) var(--separacao) 6px var(--recuo);
+  box-shadow: inset 0 -1px #dce8e4;
+}
+
+.destino .config-topo {
+  margin-inline: calc(-1 * var(--separacao)) calc(-1 * var(--recuo));
+  padding-inline: var(--separacao) var(--recuo);
+}
+
+.config-topo > i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--verde-600);
+  font-size: 1.02rem;
+}
+
+.config-topo .titulo-secao { margin: 0; font-size: 1.02rem; line-height: 1.25; }
+.config-topo p { margin: 0; color: #52656e; font-size: .78rem; line-height: 1.25; }
+
+.chips-periodo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 5px;
+  gap: 10px;
+}
+
+.chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 18px;
+  min-height: 62px;
+  background: white;
+  border: 1px solid var(--linha);
+  border-radius: 11px;
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  line-height: 1.23;
+  color: inherit;
+  cursor: pointer;
+}
+
+.chip span { max-width: 14ch; text-wrap: balance; }
+.chip i { font-size: 1.22rem; color: #007954; line-height: 1; }
+.chip:hover { border-color: var(--verde-600); }
+.chip[aria-pressed="true"] {
+  background: var(--verde-600);
+  border-color: var(--verde-600);
+  color: white;
+}
+.chip[aria-pressed="true"] i { color: #bcf6e6; }
+.chip[aria-pressed="true"] .selecionado {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  font-size: .85rem;
+  color: white;
+}
+.config :focus-visible {
+  outline: 3px solid #10b981;
+  outline-offset: 3px;
+}
+
 .chip-min,
 .btn-min {
   font: inherit;
@@ -1276,7 +1606,6 @@ onBeforeUnmount(() => {
   transition: all 0.15s;
 }
 
-.chip.ativo,
 .chip-min.ativo {
   background: var(--verde-600);
   border-color: var(--verde-600);
@@ -1298,44 +1627,67 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
-  margin-top: 10px;
+  margin-bottom: 10px;
 }
 
-.campo,
 .campo-min {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 0.82rem;
   color: var(--tinta-suave);
-}
-
-.campo-min {
-  min-width: 150px;
+  flex: 1 1 150px;
+  min-width: 0;
 }
 
 .input-num,
 .input-select {
   font: inherit;
-  padding: 8px 10px;
-  border: 1px solid var(--borda);
-  border-radius: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 11px;
   background: #fff;
   color: var(--tinta);
-  min-width: 120px;
+  min-width: 0;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .input-select {
-  width: 100%;
-  margin-bottom: 14px;
+  margin-top: 5px;
+  padding-block: 6px;
+  height: 41px;
+  font-size: .93rem;
+  font-weight: 500;
 }
 
-.hint {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--tinta-suave);
-  max-width: 340px;
+.campo-intervalo {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(76px, 30%);
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 0 12px;
+  background: #f9faf9;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: .88rem;
 }
+.campo-intervalo i { color: #465c60; font-size: 1.1rem; }
+.destino-ajuda { margin: -3px 0 0; color: #52656e; font-size: .78rem; line-height: 1.3; }
+.campo-intervalo input { font-weight: 500; font-size: .94rem; height: 41px; padding-block: 4px; }
+
+.hint {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  font-size: .77rem;
+  line-height: 1.3;
+  padding: 5px 10px;
+  min-height: 43px;
+  box-sizing: border-box;
+}
+.hint { align-items: center; background: #edf9f5; border-radius: 12px; }
+.hint i { color: #008457; font-size: 1.18rem; }
 
 .btn-acao,
 .btn-secundario {
@@ -1362,7 +1714,8 @@ onBeforeUnmount(() => {
   background: var(--verde-700);
 }
 
-.btn-acao:disabled {
+.btn-acao:disabled,
+.btn-secundario:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -1373,60 +1726,145 @@ onBeforeUnmount(() => {
   border: 1px solid var(--verde-200);
 }
 
-.btn-secundario:hover {
+.btn-secundario:hover:not(:disabled) {
   background: var(--verde-50);
 }
 
-.btn-analisar {
+.config .btn-analisar {
   width: 100%;
   justify-content: center;
+  min-height: 46px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  box-shadow: 0 5px 12px #00764d30;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 /* Indicadores */
+.indicadores {
+  container-type: inline-size;
+  background: #fff;
+  border: 1px solid #dce8e4;
+  border-radius: 20px;
+  box-shadow: 0 3px 14px #11392b10;
+  color: #202732;
+}
+
+.indicadores-topo,
+.btn-exportar,
+.card-valor {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.indicadores-topo {
+  padding: 8px 1.8%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.indicadores-topo .titulo-secao {
+  margin: 0 auto 0 0;
+}
+
+.indicadores-periodo {
+  font-size: clamp(.85rem, 1.1cqw, 1.2rem);
+}
+
+.btn-exportar {
+  background: #f5fffa;
+  color: #00592e;
+  border: 1px solid var(--verde-500);
+  border-radius: 12px;
+  padding: .65em 1em;
+  font-weight: 700;
+  font-size: .95em;
+  line-height: 1.25;
+}
+
+.btn-exportar:hover,
+.btn-exportar[aria-expanded="true"] {
+  background: var(--verde-100);
+}
+
 .grid-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  background: #fff;
+  padding: clamp(12px, 1cqw, 18px) 0;
+  border-radius: 18px;
+  box-shadow: 0 1px 5px #11392b18;
 }
 
 .card-indicador {
-  background: #fff;
-  border: 1px solid var(--borda);
-  border-radius: 12px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.card-indicador.destaque {
-  border-color: var(--verde-500);
-  background: linear-gradient(180deg, var(--verde-50), #fff);
-}
-
-.card-label {
-  font-size: 0.76rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--tinta-suave);
-  font-weight: 600;
-}
-
-.card-valor {
-  font-size: 1.55rem;
-  font-weight: 700;
-  color: var(--verde-900);
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  align-items: center;
+  row-gap: .3rem;
+  padding: 0 .65rem;
+  text-align: center;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
-.card-valor.texto-md {
-  font-size: 1.15rem;
+.card-indicador + .card-indicador {
+  border-left: 1px solid #cfdadf;
 }
 
+.card-label {
+  text-wrap: balance;
+}
+
+.card-valor {
+  justify-content: center;
+  color: var(--verde-950);
+  font-size: clamp(1.75rem, 2.7cqw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+.card-valor.projetada {
+  color: #005731;
+}
+
+.card-valor.texto-md,
+.card-valor.ganho {
+  font-size: clamp(1.3rem, 2cqw, 2.3rem);
+}
+
+.card-valor.ganho {
+  justify-self: center;
+  border-radius: 2em;
+  padding: .1em .65em;
+}
+
+.ganho.bom { background: #ccfae9; }
+.ganho.ruim { background: #ffe4e4; }
+
 .card-sub {
-  font-size: 0.78rem;
-  color: var(--tinta-suave);
+  font-size: clamp(.8rem, 1cqw, 1.15rem);
+  text-wrap: balance;
+}
+
+@container (max-width: 1150px) {
+  .grid-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 1rem; }
+  .card-indicador:nth-child(4) { border-left: 0; }
+}
+
+@container (max-width: 740px) {
+  .indicadores-topo { padding: 8px 12px; }
+  .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-indicador:nth-child(odd) { border-left: 0; }
+  .card-indicador:nth-child(even) { border-left: 1px solid #cfdadf; }
+  .card-valor { gap: .35rem; }
+}
+
+@container (max-width: 320px) {
+  .grid-cards { grid-template-columns: 1fr; }
+  .card-indicador:nth-child(even) { border: 0; }
 }
 
 .bom {
@@ -1472,12 +1910,6 @@ onBeforeUnmount(() => {
 }
 
 /* Classificação das etapas */
-.legenda-classificacao {
-  margin: -6px 0 12px;
-  font-size: 0.78rem;
-  color: var(--tinta-suave);
-}
-
 .selo-classificacao {
   display: inline-block;
   border-radius: 999px;
@@ -1488,10 +1920,11 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.motivo-classificacao {
-  font-size: 0.8rem;
-  color: var(--tinta-suave);
-  max-width: 280px;
+.tabela-etapas .situacao-realocacao {
+  width: 33%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 /* Recomendação */
@@ -1579,7 +2012,9 @@ onBeforeUnmount(() => {
   --texto: #18332c;
   border: 1px solid var(--contorno);
   border-radius: clamp(20px, 2vw, 36px);
-  padding: clamp(12px, 1vw, 18px) clamp(14px, 1.6vw, 30px);
+  --recuo-card: clamp(14px, 1.6vw, 30px);
+  --recuo-vertical: clamp(12px, 1vw, 18px);
+  padding: var(--recuo-vertical) var(--recuo-card);
   background: #fff;
   text-align: left;
   color: var(--texto);
@@ -1607,8 +2042,12 @@ onBeforeUnmount(() => {
 
 .recomendacao-topo {
   justify-content: space-between;
+  margin: calc(-1 * var(--recuo-vertical)) calc(-1 * var(--recuo-card)) 0;
+  padding: var(--recuo-vertical) var(--recuo-card) 10px;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
   border-bottom: 1px solid #dfe9e3;
-  padding-bottom: 10px;
 }
 
 .identidade { flex-wrap: nowrap; gap: 1.85cqw; }
@@ -1668,7 +2107,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: clamp(14px, 1.5vw, 28px);
   padding: clamp(16px, 2vw, 34px) clamp(18px, 2.1vw, 36px);
-  background: #fbfbfc;
   border: 2px solid #d6dbdf;
   border-radius: clamp(16px, 1.6vw, 28px);
   box-shadow: 0 9px 12px -5px rgb(18 76 68 / 12%);
@@ -1710,8 +2148,9 @@ onBeforeUnmount(() => {
   border-radius: clamp(16px, 1.5cqw, 24px);
 }
 .explicacao-recomendacao {
+  --recuo-explicacao: 1.45cqw;
   position: relative;
-  padding: 12px 1.45cqw 12px 22px;
+  padding: 0 var(--recuo-explicacao) 12px 22px;
   border: 1px solid #dbe7e0;
   font-size: clamp(.91rem, 1.16cqw, 1.08rem);
   line-height: 1.38;
@@ -1725,7 +2164,12 @@ onBeforeUnmount(() => {
   background: #00a65a;
 }
 .explicacao-recomendacao h3 {
-  margin: 0 0 5px;
+  margin: 0 calc(-1 * var(--recuo-explicacao)) 6px -22px;
+  padding: 9px var(--recuo-explicacao) 8px 22px;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom: 1px solid #dce8e4;
   font-size: 1em;
   font-weight: 700;
   color: #006435;
@@ -1777,6 +2221,13 @@ onBeforeUnmount(() => {
 .alerta svg { width: 1.35em; height: 1.35em; color: #714500; }
 .alerta.disponibilidade { background: var(--menta); color: var(--verde-800); }
 .recomendacao-acoes { margin-top: 12px; }
+.aviso-turno {
+  align-items: center;
+  gap: .6em;
+  padding: .55em .85em;
+  font-size: inherit;
+  line-height: 1.35;
+}
 .recomendacao-acoes button { border-radius: .75em; padding: .55em 1.2em; font-weight: 700; justify-content: center; gap: .65em; }
 .recomendacao-acoes .btn-acao { background: var(--principal); border-color: var(--principal); font-size: 1.06em; }
 .recomendacao-acoes .btn-secundario { color: #073f2c; border-color: var(--contorno); }
@@ -1798,7 +2249,7 @@ onBeforeUnmount(() => {
 }
 @container (max-width: 1040px) {
   .recomendacao-corpo { grid-template-columns: 1fr; gap: 8px; }
-  .explicacao-recomendacao { padding: 10px 10px 10px 22px; }
+  .explicacao-recomendacao { --recuo-explicacao: 10px; padding-bottom: 10px; }
   .impactos { padding: 10px; }
   .explicacao-recomendacao h3 { margin-bottom: 6px; }
   .impacto { padding: 7px; }
@@ -1809,7 +2260,7 @@ onBeforeUnmount(() => {
   .icone-recomendacao { width: 44px; }
   .selo { font-size: .66em; }
   .titulo-recomendacao { font-size: 1.6em; }
-  .recomendacao-badges > span { font-size: .85em; padding: .55em 1em; }
+  .recomendacao-badges > span, .btn-exportar { font-size: .85em; padding: .55em 1em; }
   .impactos { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 4px; }
   .impacto { grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 3px; }
   .impacto strong { grid-area: 1 / 2; text-align: right; font-size: 1.04em; }
@@ -1898,6 +2349,25 @@ onBeforeUnmount(() => {
   overflow-x: auto;
 }
 
+.tabela .acoes-decisao { text-align: center; }
+.btn-desfazer {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  padding: .55em .85em;
+  border: 1px solid #e13232;
+  border-radius: 10px;
+  background: #fff1f0;
+  color: #ba1717;
+  cursor: pointer;
+  font: inherit;
+  font-size: .9em;
+  font-weight: 700;
+}
+.btn-desfazer svg { width: 1.15em; height: 1.15em; }
+.btn-desfazer:hover { background: #ffe1de; }
+.btn-desfazer:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
 .tabela {
   width: 100%;
   border-collapse: collapse;
@@ -1912,8 +2382,10 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.card-label,
 .tabela th {
   font-size: 0.74rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--tinta-suave);
@@ -1921,6 +2393,41 @@ onBeforeUnmount(() => {
 
 .tabela .num {
   text-align: right;
+}
+
+.tabela-etapas .num,
+.tabela-elegiveis .num,
+.tabela-historico .num {
+  text-align: center;
+}
+
+.tabela-etapas th,
+.tabela-etapas td,
+.tabela-historico th,
+.tabela-historico td {
+  padding-inline: 7px;
+}
+
+.tabela-etapas th,
+.tabela-etapas td:first-child {
+  white-space: normal;
+}
+
+.tabela-historico td:nth-child(2),
+.tabela-historico td:nth-child(3) {
+  white-space: normal;
+  min-width: 8em;
+}
+
+@media (max-width: 1450px) {
+  .tabela-historico th,
+  .tabela-historico td {
+    padding-inline: 5px;
+  }
+  .tabela-historico th,
+  .tabela-historico td:nth-child(8) {
+    white-space: normal;
+  }
 }
 
 .destaque-valor {
@@ -1973,10 +2480,36 @@ onBeforeUnmount(() => {
     padding-left: 0;
   }
 
-  .config,
   .grid-comparacao {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 1020px) {
+  .config { --separacao: var(--recuo); grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .bloco.destino { border-left: 0; border-top: 1px solid var(--linha); padding: var(--espaco-topo) 0 0; }
+}
+
+@media (max-width: 600px) {
+  .config { --recuo: 10px; --espaco-topo: 10px; }
+  .config-topo { gap: 10px; }
+  .config-topo .titulo-secao { font-size: 1rem; }
+  .config-topo p { font-size: .78rem; }
+  .chips-periodo { grid-template-columns: 1fr; gap: 4px; }
+  .chip {
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 5px 30px 5px 10px;
+    min-height: 37px;
+    font-size: .85rem;
+    text-align: left;
+  }
+  .chip span { max-width: none; }
+  .chip i { font-size: 1.15rem; }
+  .chip[aria-pressed="true"] .selecionado { top: 50%; transform: translateY(-50%); }
+  .campo-intervalo { padding-left: 6px; gap: 6px; font-size: .8rem; }
+  .campo-intervalo input { padding: 8px; }
+  .hint { padding: 6px; gap: 8px; font-size: .78rem; }
 }
 
 @media (max-width: 768px) {
@@ -1984,25 +2517,9 @@ onBeforeUnmount(() => {
     padding: 16px;
   }
 
-  .cabecalho {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .cabecalho-meta {
-    align-items: flex-start;
-  }
-
-  .cabecalho h1 {
-    font-size: 1.4rem;
-  }
-
   .acoes-rapidas {
     margin-left: 0;
   }
 
-  .card-valor {
-    font-size: 1.3rem;
-  }
 }
 </style>
