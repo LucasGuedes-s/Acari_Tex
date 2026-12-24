@@ -688,6 +688,7 @@ import Swal from 'sweetalert2'
 import Chart from 'chart.js/auto'
 
 import SidebarNav from '@/components/Sidebar.vue'
+import { useRoute } from 'vue-router'
 import api from '@/Axios'
 import { useAuthStore } from '@/store/store'
 import { jsPDF } from 'jspdf'
@@ -695,6 +696,7 @@ import autoTable from 'jspdf-autotable'
 import { saveAs } from 'file-saver'
 
 const store = useAuthStore()
+const route = useRoute()
 
 const form = reactive({
   modoTempo: 'restante',
@@ -1290,9 +1292,27 @@ function agendarAtualizacao() {
   }, 800)
 }
 
+async function abrirAnaliseInicial() {
+  const sugestao = window.history.state?.sugestaoDashboard
+  const etapa = Number(route.query.etapa)
+  if (Number.isInteger(etapa) && etapa > 0) form.etapaDestinoId = etapa
+  await analisar()
+  if (!sugestao || !analise.value) return
+  const indice = fila.value.findIndex(r => r.funcionarioEmail === sugestao.funcionarioEmail &&
+    r.etapaOrigemId === sugestao.etapaOrigemId && r.etapaDestinoId === sugestao.etapaDestinoId)
+  if (indice < 0) {
+    avisoIA.value = 'Essa recomendação não está mais disponível. A análise foi atualizada.'
+    return
+  }
+  indiceFila.value = indice
+  mostrarRecomendacao.value = true
+  await nextTick()
+  document.getElementById('analise-realocacao')?.scrollIntoView({ block: 'start' })
+}
+
 onMounted(() => {
   telaEstreita.addEventListener('change', ajustarDestino)
-  analisar()
+  abrirAnaliseInicial()
   const cnpj = store.pegar_usuario?.cnpj
   if (cnpj) {
     socket = io('https://linhatex.cloud', { transports: ['websocket'] })

@@ -8,7 +8,7 @@
       </div>
 
       <div v-else class="container-fluid my-4 mt-md-0 mt-3">
-        <ConteinersDashboard />
+        <ConteinersDashboard ref="painel" />
 
         <div>
           <div class="acoes-container">
@@ -304,6 +304,7 @@ export default {
     atualizarAposEvento() {
       invalidar(chaveGet('/pecas'));
       invalidar(chaveGet('/intercorrencias'));
+      this.$refs.painel?.carregarSugestoes();
       invalidar(chaveGet('/producao/equipe', { filtro: this.filtro }));
 
       this.carregarSecoes();
@@ -427,6 +428,7 @@ export default {
         this.fecharModalImprodutivo();
         // Atualiza APENAS a seção afetada (não recarrega peças/produção).
         invalidar(chaveGet('/intercorrencias'));
+        this.$refs.painel?.carregarSugestoes();
         this.getIntercorrencias();
       } catch (err) {
         this.fecharModalImprodutivo();
