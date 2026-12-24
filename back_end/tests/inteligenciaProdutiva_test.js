@@ -204,6 +204,39 @@ function testarPrevisaoPecas() {
     data_inicio: new Date(dia), id_da_op: 1, id_da_funcao: etapa, quantidade_pecas: quantidade,
   })
   const hoje = '2026-12-20'
+  {
+    const dia = '2026-12-24'
+    const dados = {
+      dia, hoje: dia, finais: new Map([[1, new Set([2])]]),
+      historico: [
+        registro('2026-11-19', 2, 5000), registro('2026-11-26', 2, 1000),
+        registro('2026-12-03', 2, 1400), registro('2026-12-10', 2, 1600),
+        registro('2026-12-17', 2, 500), registro('2026-12-17', 2, -500),
+        registro('2026-12-17', 1, 300), registro('2026-12-23', 2, 900),
+        registro(dia, 2, 250),
+      ],
+      realizadas: [registro(dia, 2, 250)],
+    }
+    const referencia = service.referenciaCapacidade(dados)
+    igual('Quintas completas incluem a quinta zerada por estorno', referencia.media, 1000)
+    igual('Realizado hoje fica fora da média', referencia.concluidas, 250)
+    igual('Sem histórico de conclusões usa o roteiro', service.referenciaCapacidade({ ...dados, historico: [] }), null)
+    const opcoes = {
+      referencia: { ...referencia, equipeHabitual: 2 }, jornada: 480, periodo: 360,
+      janela: { dentroDoExpediente: true, inicioTurno: 480, expedienteConhecido: true },
+      agoraMinutos: 600, equipe: [{ minutos: 360 }, { minutos: 360 }],
+    }
+    const projetar = ajustes => service.projetarCapacidade({ ...opcoes, ...ajustes })
+    igual('Projeção das seis horas restantes', projetar().futuras, 750)
+    igual('Não estima novamente produção registrada', projetar().estimadas, 0)
+    igual('Sem registros estima o tempo transcorrido', projetar({
+      semRegistros: true, referencia: { ...referencia, concluidas: 0 },
+    }).estimadas, 250)
+    igual('Ausência reduz capacidade futura', projetar({ equipe: [{ minutos: 360 }] }).futuras, 375)
+    igual('Período de duas horas', projetar({ periodo: 120 }).futuras, 250)
+    const parada = { etapa: 'Coletiva', data_ocorrencia: new Date(dia + 'T10:00:00-03:00'), tempo_perda: 120 }
+    igual('Paradas sobrepostas descontadas uma vez', projetar({ paradas: [parada, parada] }).futuras, 500)
+  }
   function prever({ ativas = [op], realizadas = [], ...outros } = {}) {
     return service.prepararPrevisaoPecas({
       hoje, ativas, ordens: ativas, etapas, jornada: 480, periodo: 300, realizadas,
@@ -268,17 +301,32 @@ function main() {
     igual('Produtos diferentes usam seus próprios tempos',
       calcular([op, { id_da_op: 101, tempo_padrao: 3 }],
         [registro, { ...registro, id_da_op: 101 }]).capacidadeTotal, 60)
-    const simular = ritmoDestino => service.simularRealocacao({
+    const simular = (ritmoDestino, ajustes = {}) => service.simularRealocacao({
       estado,
       candidato: {
         funcionarioEmail: registro.id_funcionario,
         etapaOrigemId: 10, etapaDestinoId: 20, ritmoOrigem: 0.6, ritmoDestino, registrosDestino: 1,
       },
       duracaoMinutos: 150,
+      ...ajustes,
     })
     igual('Capacidade inclui 40 peças realizadas e 60 projetadas', simular(0.6).antes.capacidade, 100)
     igual('Mesmo ritmo mantém a mesma capacidade nos dois cenários', simular(0.6).depois.capacidade, 100)
     igual('Ganho de 30 minutos produtivos equivale a 20 peças', simular(0.8).deltaCapacidade, 20)
+    const previsaoPecas = {
+      capacidade: { media: 1000, concluidas: 400, estimadas: 0, futuras: 600 },
+      estimar: () => 100, antes: 100,
+    }
+    const hibrida = simular(0.8, { previsaoPecas })
+    igual('Base histórica soma realizadas e futuras', hibrida.antes.capacidade, 1000)
+    igual('Eficiência de 60% para 72% projeta 20% a mais', hibrida.depois.capacidade, 1200)
+    igual('A nova base não muda a classificação', hibrida.score, simular(0.8).score)
+    igual('Fluxo em queda bloqueia o ganho', simular(0.8, {
+      previsaoPecas: { ...previsaoPecas, estimar: () => 80 },
+    }).deltaCapacidade, 0)
+    igual('Interrupção de origem pendente bloqueia o ganho', simular(0.8, {
+      previsaoPecas, demandaOrigem: { pendente: 20 },
+    }).deltaCapacidade, 0)
   }
   console.log('\n=== 1–5: JANELAS, ETAPA MANUAL E PRIORIDADE AUTOMÁTICA ===')
 

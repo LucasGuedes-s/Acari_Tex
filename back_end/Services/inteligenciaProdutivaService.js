@@ -35,6 +35,7 @@ const {
   dateToSP,
   diaDaProducao,
   montarEtapasFinaisPorOp,
+  analisarLancamentos,
   calcularEficiencia,
   calcularEficienciaExata,
   resolverSAMPorProducao,
@@ -570,16 +571,79 @@ function tempoDoRoteiro(op, etapas) {
   return Math.max(cadastrado, soma) || null
 }
 
-function prepararPrevisaoPecas({
-  ordens, ativas, etapas, demanda, historico, realizadas, hoje, pecaFinal, jornada, periodo, equipe,
-}) {
+function finaisDasOrdens(ordens, etapas, pecaFinal) {
   const mapa = new Map(etapas.map(e => [e.idEtapa, e]))
-  const finais = montarEtapasFinaisPorOp({
+  return montarEtapasFinaisPorOp({
     opsComEtapas: ordens.map(op => ({
       ...op,
       etapas: (op.etapas || []).map(e => ({ ...e, etapa: mapa.get(e.id_da_funcao) })),
     })),
     pecaFinalConfigurada: pecaFinal,
+  })
+}
+
+// A mesma contagem do Dashboard, inclusive estornos e dias úteis sem produção.
+// Calculada uma vez por análise, independentemente do número de sugestões.
+function referenciaCapacidade({ dia, hoje, historico, realizadas, finais }) {
+  const semana = diaDaSemana(dia)
+  if (!semana || semana === 6) return null
+  const fim = dia > hoje ? hoje : somarDias(hoje, -1)
+  const inicio = somarDias(fim, -29)
+  const registros = historico.filter(p => {
+    const data = diaDaProducao(p.data_inicio)
+    return data >= inicio && data <= fim && diaDaSemana(data) === semana
+  })
+  const opcoes = { etapasFinaisPorOp: finais }
+  const { porDia } = analisarLancamentos(registros, opcoes)
+  const total = porDia.reduce((soma, d) => soma + d.producaoConcluida, 0)
+  if (!total) return null
+  let dias = 0
+  for (let i = 0; i < 30; i++) {
+    if (diaDaSemana(somarDias(inicio, i)) === semana) dias++
+  }
+  return {
+    dia, inicio, fim, dias, media: total / dias,
+    diasComConclusao: porDia.filter(d => d.producaoConcluida > 0).length,
+    equipeHabitual: media(porDia.map(d => d.profissionais).filter(n => n > 0)),
+    concluidas: analisarLancamentos(realizadas, opcoes).resumo.producaoConcluida,
+  }
+}
+
+function projetarCapacidade({ referencia, jornada, periodo, equipe, janela, agoraMinutos, paradas = [], semRegistros }) {
+  if (!referencia) return null
+  const { media: diaria, equipeHabitual, dia } = referencia
+  const inicio = janela.dentroDoExpediente ? agoraMinutos : janela.inicioTurno
+  const decorrido = janela.dentroDoExpediente && semRegistros && janela.expedienteConhecido
+    ? Math.max(0, inicio - janela.inicioTurno) : 0
+  // Desconta apenas a interseção com o tempo projetado. Registros sobrepostos
+  // não representam duas paradas da fábrica no mesmo minuto.
+  const indisponiveis = new Set()
+  for (const p of paradas) {
+    if (p.etapa !== 'Coletiva' || p.classificacao === 'Pessoal') continue
+    const quando = agoraEmSaoPaulo(p.data_ocorrencia)
+    if (quando.dia !== dia) continue
+    const fim = Math.min(inicio + periodo, quando.minutos + Number(p.tempo_perda))
+    for (let m = Math.max(inicio - decorrido, quando.minutos); m < fim; m++) indisponiveis.add(m)
+  }
+  const antes = [...indisponiveis].filter(m => m < inicio).length
+  const tempoFuturo = Math.max(0, periodo - (indisponiveis.size - antes))
+  const minutosEquipe = equipe.reduce((s, p) => s + Math.min(p.minutos, tempoFuturo), 0)
+  // A média já incorpora a equipe habitual. Não extrapolar em dias com mais pessoas.
+  const habitual = equipeHabitual || equipe.length || 1
+  const tempo = Math.min(tempoFuturo, minutosEquipe / habitual)
+  const passado = Math.min(jornada, decorrido - antes) * Math.min(1, equipe.length / habitual)
+  const estimadas = diaria * passado / jornada
+  const futuras = diaria * Math.min(jornada - passado, tempo) / jornada
+  return { ...referencia, estimadas, futuras, paradaMin: indisponiveis.size }
+}
+
+function prepararPrevisaoPecas({
+  ordens, ativas, etapas, demanda, historico, realizadas, hoje, pecaFinal, jornada, periodo, equipe,
+  finais = finaisDasOrdens(ordens, etapas, pecaFinal), referencia, janela, agoraMinutos, paradas = [],
+}) {
+  const mapa = new Map(etapas.map(e => [e.idEtapa, e]))
+  const capacidade = projetarCapacidade({
+    referencia, jornada, periodo, equipe, janela, agoraMinutos, paradas, semRegistros: !realizadas.length,
   })
   const finalizada = p => finais.get(p.id_da_op)?.has(p.id_da_funcao)
     ? Math.max(0, Number(p.quantidade_pecas) || 0) : 0
@@ -666,6 +730,7 @@ function prepararPrevisaoPecas({
   }
 
   return {
+    capacidade,
     tempoMedio: temposCompletos && unidades ? carga / unidades : null,
     antes: estimar(),
     estimar,
@@ -1534,8 +1599,6 @@ function simularRealocacao({
     if (estado.pecasEquivalentes == null || !Number.isFinite(tempo) || tempo <= 0) return null
     return Math.floor(estado.pecasEquivalentes + (ponderada - estado.ponderadaTotal) / tempo)
   }
-  const capacidadeAntes = capacidade(ponderadaGeralAntes)
-  const capacidadeDepois = capacidade(ponderadaGeralDepois)
 
   const avisoOrigem = avaliarOrigem({
     candidato,
@@ -1558,7 +1621,34 @@ function simularRealocacao({
   if (duracaoFixa && (deltaGeralPp <= GANHO_MINIMO_PP || score <= 0 || ponto.pecasAdicionaisDestino < 1)) {
     avisos.push('O ganho previsto não compensa a realocação nesse período.')
   }
+  const finalizadasAntes = (extensao ? previsaoPecas?.estimar(null, extensao) : previsaoPecas?.antes) ?? null
+  const finalizadasDepois = previsaoPecas?.estimar({
+    origem: candidato.etapaOrigemId, destino: candidato.etapaDestinoId,
+    perda: ritmoOrigem * D, ganho: adicional,
+  }, extensao) ?? null
+  const base = previsaoPecas?.capacidade
+  let capacidadeAntes, capacidadeDepois, projecaoCapacidade
+  if (base && geralAntes > 0) {
+    const { concluidas, estimadas, futuras } = base
+    const total = concluidas + estimadas + futuras
+    // A razão das eficiências gerais já pondera a duração da transferência.
+    // Minutos passados sem apontamento não entram na eficiência simulada.
+    const ganho = futuras > 0 ? (concluidas + futuras) * (geralDepois / geralAntes - 1) : 0
+    const quedaFluxo = finalizadasAntes != null && finalizadasDepois != null && finalizadasDepois < finalizadasAntes
+    const interrupcao = futuroOrigem.pessoas === 0 && D === disponivel && demandaOrigem?.pendente > 0
+    const limitado = ganho > 0 && (quedaFluxo || interrupcao)
+    capacidadeAntes = Math.round(total)
+    capacidadeDepois = Math.round(Math.max(concluidas + estimadas, total + (limitado ? 0 : ganho)))
+    projecaoCapacidade = {
+      ...base, media: arredondar1(base.media), estimadas: Math.round(estimadas),
+      futuras: Math.round(futuras), limitado,
+    }
+  } else {
+    capacidadeAntes = capacidade(ponderadaGeralAntes)
+    capacidadeDepois = capacidade(ponderadaGeralDepois)
+  }
   return {
+    projecaoCapacidade,
     avisoSimulacao: avisos.join(' '),
     funcionarioEmail: candidato.funcionarioEmail,
     funcionario: candidato.funcionario,
@@ -1591,17 +1681,14 @@ function simularRealocacao({
       eficienciaOrigem: Math.round(origemAntes * 10) / 10,
       eficienciaDestino: destinoAntes == null ? null : arredondar1(destinoAntes),
       capacidade: capacidadeAntes,
-      finalizadas: (extensao ? previsaoPecas?.estimar(null, extensao) : previsaoPecas?.antes) ?? null,
+      finalizadas: finalizadasAntes,
     },
     depois: {
       eficienciaGeral: Math.round(geralDepois * 10) / 10,
       eficienciaOrigem: origemDepois == null ? null : arredondar1(origemDepois),
       eficienciaDestino: Math.round(destinoDepois * 10) / 10,
       capacidade: capacidadeDepois,
-      finalizadas: previsaoPecas?.estimar({
-        origem: candidato.etapaOrigemId, destino: candidato.etapaDestinoId,
-        perda: ritmoOrigem * D, ganho: adicional,
-      }, extensao) ?? null,
+      finalizadas: finalizadasDepois,
     },
     deltaGeralPp: Math.round(deltaGeralPp * 10) / 10,
     deltaOrigemPp: deltaOrigemPp == null ? null : arredondar1(deltaOrigemPp),
@@ -1887,9 +1974,8 @@ function prepararAnalise(contexto, parametros) {
   const diaBase = hoje
 
   const { producoes: producoesValidas } = removerProducoesDuplicadas(producoesHistorico)
-  const producoesBase = producoesValidas.filter(
-    p => diaDaProducao(p.data_inicio) === diaBase && Number(p.quantidade_pecas) > 0,
-  )
+  const lancamentosHoje = producoesValidas.filter(p => diaDaProducao(p.data_inicio) === diaBase)
+  const producoesBase = lancamentosHoje.filter(p => Number(p.quantidade_pecas) > 0)
 
   const referenciasPorEtapa = agruparReferenciasPorEtapa(referencias)
 
@@ -1932,12 +2018,13 @@ function prepararAnalise(contexto, parametros) {
 
   // O realizado é informativo fora do expediente. Durante o turno, exclua
   // apontamentos de jornadas anteriores do mesmo dia, inclusive da equipe.
-  const registrosAtuais = janela.dentroDoExpediente && expediente.equipe
-    ? producoesBase.filter(p => {
+  const lancamentosTurno = janela.dentroDoExpediente && expediente.equipe
+    ? lancamentosHoje.filter(p => {
         const hora = minutosDaProducao(p)
         return hora != null && hora >= janela.inicioTurno && hora < janela.fimTurno
       })
-    : producoesBase
+    : lancamentosHoje
+  const registrosAtuais = lancamentosTurno.filter(p => Number(p.quantidade_pecas) > 0)
   const estado = calcularEstadoAtual({
     producoesBase: registrosAtuais,
     ordens: contexto.ordensPeriodo ?? ops,
@@ -2101,13 +2188,21 @@ function prepararAnalise(contexto, parametros) {
     ? etapaDestinoId
     : prioridades.prioridade.idEtapa
 
+  const ordens = contexto.ordensPeriodo ?? ops
+  const finais = finaisDasOrdens(ordens, estado.todasEtapas, estabelecimento?.peca_final)
+  const realizadas = janela.dentroDoExpediente ? registrosAtuais : []
+  const referencia = referenciaCapacidade({
+    dia: janela.diaConsiderado || hoje, hoje, finais,
+    historico: contexto.historicoCapacidade || producoesValidas,
+    realizadas: janela.dentroDoExpediente ? lancamentosTurno : [],
+  })
   return {
     resultado, contexto, estado: projecao, perfis, referenciasPorEtapa, destinoId, janela,
     incluirFila: parametros.incluirFila === true,
     dadosPecas: {
-      ordens: contexto.ordensPeriodo ?? ops, ativas: opsAtivas, etapas: estado.todasEtapas,
-      historico: producoesValidas, realizadas: janela.dentroDoExpediente ? registrosAtuais : [],
-      hoje, pecaFinal: estabelecimento?.peca_final, jornada: jornadaMinutos,
+      ordens, ativas: opsAtivas, etapas: estado.todasEtapas, finais,
+      historico: producoesValidas, realizadas, referencia, janela, agoraMinutos,
+      hoje, jornada: jornadaMinutos, paradas: contexto.paradas,
     },
     jornadaMinutos, profissionaisCadastrados, prioridades, demanda, etapasEmAndamento,
   }
@@ -2371,6 +2466,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
   const hoje = dateToSP(new Date())
   const dataInicio = diaAnterior(hoje, dias - 1)
   const { gte, lt } = rangeConsultaAmpliada(dataInicio, hoje)
+  const inicioLeitura = rangeConsultaAmpliada(diaAnterior(hoje, Math.max(30, dias - 1)), hoje).gte
 
   const [
     estabelecimento,
@@ -2380,7 +2476,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     etapas,
     ordensPeriodo,
     producoesAtivasAnteriores,
-    faltas, reservas, escala,
+    faltas, reservas, escala, paradas,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
       where: { cnpj },
@@ -2388,7 +2484,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     }),
 
     prisma.producao.findMany({
-      where: { id_Estabelecimento: cnpj, data_inicio: { gte, lt } },
+      where: { id_Estabelecimento: cnpj, data_inicio: { gte: inicioLeitura, lt } },
       include: {
         producao_funcionario: { select: { email: true, nome: true, foto: true } },
         producao_peca: { select: { status: true } },
@@ -2434,7 +2530,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
         id_Estabelecimento: cnpj,
         OR: [
           { status: STATUS_OP_EM_ANDAMENTO },
-          { producao_peca: { some: { data_inicio: { gte, lt } } } },
+          { producao_peca: { some: { data_inicio: { gte: inicioLeitura, lt } } } },
         ],
       },
       select: {
@@ -2473,6 +2569,10 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
         if (err.code === 'P2010' && String(err.meta?.code) === '1054') return []
         throw err
       }),
+    prisma.intercorrencias.findMany({
+      where: { estabelecimentoCnpj: cnpj, data_ocorrencia: { gte: new Date(hoje), lt: new Date(somarDias(hoje, 9)) } },
+      select: { data_ocorrencia: true, etapa: true, classificacao: true, tempo_perda: true },
+    }),
   ])
 
   if (!estabelecimento) {
@@ -2484,8 +2584,9 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
   return {
     cnpj,
     estabelecimento,
-    producoesHistorico: producoes,
-    faltas, reservas,
+    producoesHistorico: producoes.filter(p => p.data_inicio >= gte),
+    historicoCapacidade: removerProducoesDuplicadas(producoes).producoes,
+    faltas, reservas, paradas,
     turnos: escala[0]?.monitoramento?.ativo ? escala[0].monitoramento.turnos : [],
     inicioConsulta: gte,
     producoesAtivasAnteriores,
@@ -2914,6 +3015,8 @@ module.exports = {
 
   // Estado / prioridade / elegibilidade
   calcularEstadoAtual,
+  referenciaCapacidade,
+  projetarCapacidade,
   prepararPrevisaoPecas,
   calcularDemandaPorEtapa,
   identificarEtapaPrioritaria,

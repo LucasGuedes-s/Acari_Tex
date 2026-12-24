@@ -473,6 +473,9 @@
                         <small v-if="linha.unidade === 'pecas' && linha.atual == null" class="d-block neutro">
                           Roteiro ou tempos insuficientes.
                         </small>
+                        <small v-else-if="linha.unidade === 'pecas' && !capacidade" class="d-block neutro">
+                          Peças equivalentes pelo tempo das etapas.
+                        </small>
                       </td>
                       <td class="num">{{ linha.atual?.toLocaleString('pt-BR') ?? '—' }}</td>
                       <td class="num destaque-valor">{{ linha.simulado?.toLocaleString('pt-BR') ?? '—' }}</td>
@@ -480,6 +483,18 @@
                   </tbody>
                 </table>
               </div>
+              <small v-if="capacidade" class="d-block neutro mt-2">
+                A média de {{ diaCapacidade }} foi de <strong>{{ capacidade.media.toLocaleString('pt-BR') }} peças</strong>
+                entre {{ fmtDataCurta(capacidade.inicio) }} e {{ fmtDataCurta(capacidade.fim) }}.
+                <span v-if="capacidade.diasComConclusao < capacidade.dias">
+                  Houve peças concluídas em {{ capacidade.diasComConclusao }} de {{ capacidade.dias }} dias. Os demais entraram com zero.
+                </span>
+                A projeção considera a equipe e o tempo disponível.
+                <span v-if="capacidade.estimadas">Sem registros no turno, estimamos {{ capacidade.estimadas }} peças até agora.</span>
+                <span v-else-if="capacidade.concluidas">Inclui {{ capacidade.concluidas }} peças já concluídas.</span>
+                <span v-if="capacidade.paradaMin">Foram descontados {{ capacidade.paradaMin }} min de parada coletiva.</span>
+                <strong v-if="capacidade.limitado">O risco de gargalo impede projetar ganho em peças.</strong>
+              </small>
             </div>
 
             <div class="card-padrao">
@@ -813,6 +828,10 @@ const comparativo = computed(() => {
   return [{ indicador: 'Eficiência geral', atual, simulado: atual }]
 })
 const recomendacao = computed(() => resultado.value?.recomendacao || null)
+const capacidade = computed(() => recomendacao.value?.projecaoCapacidade)
+const diaCapacidade = computed(() => capacidade.value
+  ? new Date(capacidade.value.dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' })
+  : '')
 const minutosFixos = computed(() => resultado.value?.parametros?.duracaoFixa ? resultado.value.parametros.minutos : null)
 const rotuloSem = computed(() => {
   if (!recomendacao.value) return 'Atual'
@@ -956,10 +975,19 @@ async function analisar(comIA = false, manterAberta = false, minutos = null) {
   }
 }
 
-function linhasHistoricoDestino(r) {
+function linhasProjecao(r) {
   const referencia = r.referenciaHistoricaDestino
-  if (!referencia) return []
+  const linhas = [
+    ['Capacidade sem realocação', r.antes.capacidade ?? '—'],
+    ['Capacidade com realocação', r.depois.capacidade ?? '—'],
+  ]
+  if (r.projecaoCapacidade) {
+    linhas.push(['Média histórica do dia da semana (peças)', r.projecaoCapacidade.media])
+    if (r.projecaoCapacidade.limitado) linhas.push(['Ganho em peças', 'Limitado por risco de gargalo'])
+  } else if (r.antes.capacidade != null) linhas.push(['Base da capacidade', 'Peças equivalentes pelo tempo das etapas'])
+  if (!referencia) return linhas
   return [
+    ...linhas,
     ['Média histórica da etapa de destino', fmtPct(referencia.eficiencia)],
     ['Eficiência prevista no destino', fmtPct(r.depois.eficienciaDestino)],
     ['Diferença em relação à média histórica', fmtPp(referencia.diferencaPp)],
@@ -983,7 +1011,7 @@ function exportarCSV() {
     linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
     linhas.push(['Confiança', r.recomendacao.confianca])
     linhas.push(['Ganho geral (pp)', r.recomendacao.deltaGeralPp])
-    linhas.push(...linhasHistoricoDestino(r.recomendacao))
+    linhas.push(...linhasProjecao(r.recomendacao))
   }
   if (r.explicacaoIA?.opcoes?.length) {
     linhas.push(['', ''])
@@ -1014,7 +1042,7 @@ function exportarPDF() {
     linhas.push([r.recomendacao.avisoSimulacao ? 'Simulação' : 'Recomendação', r.recomendacao.funcionario])
     if (r.recomendacao.avisoSimulacao) linhas.push(['Aviso', r.recomendacao.avisoSimulacao])
     linhas.push(['Trajeto', `${r.recomendacao.etapaOrigem} -> ${r.recomendacao.etapaDestino}`])
-    linhas.push(...linhasHistoricoDestino(r.recomendacao))
+    linhas.push(...linhasProjecao(r.recomendacao))
     linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
     linhas.push(['Confiança', r.recomendacao.confianca])
   }
