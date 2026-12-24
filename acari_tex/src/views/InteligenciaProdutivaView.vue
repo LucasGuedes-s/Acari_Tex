@@ -267,11 +267,7 @@
           <p v-if="resultado.explicacaoIA?.texto" class="medio">
             {{ resultado.explicacaoIA.texto }}
           </p>
-          <div v-if="resultado && etapasBaixaEficiencia.length" class="medio" role="alert" style="margin-bottom:1rem;color:#b00020">
-            Atenção: {{ etapasBaixaEficiencia.map(e => e.descricao || e.idEtapa).join(', ') }} abaixo do limite de eficiência.
-          </div>
-
-          <div v-if="resultado" class="medio" style="margin-bottom:1rem">
+          <div v-if="!recomendacao" class="medio" style="margin-bottom:1rem">
             <button type="button" class="btn-secundario" @click="exportarCSV">Exportar CSV</button>
             <button type="button" class="btn-secundario" style="margin-left:.5rem" @click="exportarPDF">Exportar PDF</button>
           </div>
@@ -652,7 +648,6 @@
                       <span :class="['badge-confianca', { alta: emAndamento(item) }]">
                         {{ emAndamento(item) ? 'Em andamento' : (item.status === 'revertida' ? 'Revertida' : 'Período encerrado') }}
                       </span>
-                      <button v-if="item.reversivel" type="button" class="btn-secundario" style="margin-left:.5rem" @click="reverter(item)">Desfazer</button>
                     </td>
                     <td class="num">{{ fmtDuracao(item.duracaoMinutos) }}</td>
                     <td class="num">{{ fmtData(item.terminoPrevisto) }}</td>
