@@ -6,24 +6,36 @@
       <div class="card border-0 shadow-sm h-100 text-start p-3 bg-white">
         <div class="card-body d-flex flex-column p-1 painel-avisos">
 
-          <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
-            <svg width="23" height="23" viewBox="0 0 24 24" class="desenho" aria-hidden="true">
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <svg width="23" height="23" viewBox="0 0 24 24" class="desenho flex-shrink-0" aria-hidden="true">
               <path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 8H3c0-2 2-3 2-8ZM10 21q2 2 4 0M12 2v1"/>
             </svg>
-            <h6 class="fw-bold mb-0">Notificações</h6>
-            <span v-if="avisos.length" class="contador">{{ avisos.length }}</span>
+            <div v-if="podeAnalisar" class="abas-avisos" role="tablist" aria-label="Avisos do dashboard">
+              <button v-for="(aba, i) in abas" :key="aba.id" type="button" role="tab"
+                :id="'aba-' + aba.id" aria-controls="avisos-dashboard"
+                :aria-selected="aba.id === abaAtual.id" :tabindex="aba.id === abaAtual.id ? 0 : -1"
+                @click="abaSelecionada = aba.id" @keydown="navegarAbas($event, i)">
+                {{ aba.nome }} <span class="contador">{{ aba.itens.length }}</span>
+              </button>
+            </div>
+            <template v-else>
+              <h6 id="aba-notificacoes" class="fw-bold mb-0">Notificações</h6>
+              <span class="contador">{{ notificacoes.length }}</span>
+            </template>
           </div>
 
-          <div v-if="!avisos.length && (loading || analisando)" class="text-center text-muted small">
-            Carregando notificações...
-          </div>
-          <div v-else-if="!avisos.length && !falhaAnalise" class="text-center text-muted small">
-            Nenhuma notificação no momento.
-          </div>
-
-          <div id="avisos-dashboard" class="notificacoes-list">
-            <template v-for="{ chave, sugestao, gargalo, notif, acao } in avisos" :key="chave">
-              <div v-if="!notif" class="aviso-com-visto">
+          <div id="avisos-dashboard" :key="abaAtual.id" class="notificacoes-list"
+            :role="podeAnalisar ? 'tabpanel' : 'region'" :aria-labelledby="'aba-' + abaAtual.id" tabindex="0">
+            <div v-if="!abaAtual.itens.length" class="text-center text-muted small py-3" role="status">
+              <template v-if="abaAtual.id === 'notificacoes' ? loading : analisando">Carregando...</template>
+              <template v-else-if="abaAtual.id !== 'notificacoes' && falhaAnalise">
+                Recomendações indisponíveis.
+                <button type="button" class="ver-todas" @click="carregarSugestoes">Tentar novamente</button>
+              </template>
+              <template v-else>{{ abaAtual.vazio }}</template>
+            </div>
+            <template v-for="{ chave, sugestao, gargalo, notif, acao } in abaAtual.itens" :key="chave">
+              <div v-if="!notif" :class="sugestao ? 'recomendacao' : 'aviso-com-visto'">
                 <router-link v-if="sugestao" class="aviso-inteligente" :to="destinoSugestao(sugestao)">
                   <svg class="icone-aviso desenho" viewBox="0 0 32 32" aria-hidden="true">
                     <path d="m14 3 2.8 8.2L25 14l-8.2 2.8L14 25l-2.8-8.2L3 14l8.2-2.8ZM25 20l1.4 3.6L30 25l-3.6 1.4L25 30l-1.4-3.6L20 25l3.6-1.4Z"/>
@@ -58,8 +70,24 @@
                     <small>Ver análise da etapa →</small>
                   </div>
                 </router-link>
-                <button type="button" class="acao-leitura visto-inteligente"
-                  :title="acao" @click="dispensarAviso({ chave, sugestao, gargalo })">
+                <div v-if="sugestao" class="acoes-recomendacao">
+                  <small v-if="analise.janela?.foraDoExpediente" class="w-100 text-muted">
+                    A confirmação estará disponível no início do turno.
+                  </small>
+                  <button type="button" class="btn btn-sm btn-success"
+                    :disabled="confirmando || analisando || analise.janela?.foraDoExpediente"
+                    @click="confirmarSugestao(sugestao)">Confirmar</button>
+                  <button v-if="abaAtual.id === 'realocacoes'" type="button" class="btn btn-sm btn-adiar"
+                    :disabled="confirmando" @click="dispensarAviso({ chave, sugestao })">
+                    <svg class="desenho" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9"/>
+                      <path d="M12 7v5l3 2"/>
+                    </svg>
+                    Deixar para depois
+                  </button>
+                </div>
+                <button v-else type="button" class="acao-leitura visto-inteligente"
+                  :title="acao" @click="dispensarAviso({ chave, gargalo })">
                   <span class="btn btn-sm btn-sm-notif" aria-hidden="true">✔</span>
                   <span>Marcar como lido</span>
                 </button>
@@ -81,10 +109,6 @@
               </div>
             </template>
           </div>
-          <small v-if="falhaAnalise" class="text-muted" role="status">
-            Recomendações indisponíveis.
-            <button type="button" class="ver-todas" @click="carregarSugestoes">Tentar novamente</button>
-          </small>
 
         </div>
       </div>
@@ -123,6 +147,7 @@ import api from "@/Axios"
 import { compartilhar, chaveGet } from "@/utils/requestControl"
 import Swal from "sweetalert2"
 import Chart from "chart.js/auto"
+import { confirmarRealocacao } from '@/utils/realocacao'
 import { chaveDosVistos, carregarVistos, salvarVistos, indicadoresDoAviso, mudouProducao } from '@/utils/avisosDashboard'
 
 export default {
@@ -135,6 +160,8 @@ export default {
       loading: true,
       analise: null,
       vistos: {},
+      abaSelecionada: 'notificacoes',
+      confirmando: false,
       analisando: false,
       falhaAnalise: false,
 
@@ -159,7 +186,6 @@ export default {
         .map(sugestao => ({
           chave: JSON.stringify([sugestao.funcionarioEmail, sugestao.etapaOrigemId, sugestao.etapaDestinoId]),
           sugestao,
-          acao: 'Dispensar sugestão',
         }))
       const gargalo = dados?.etapaPrioritaria
       if (gargalo?.podeSerPrioridade && dados.demandaDestino?.necessidadeAdicional !== 0) {
@@ -167,9 +193,30 @@ export default {
       }
       return sugestoes
     },
-    avisos() {
-      const tradicionais = this.notificacoes.map(notif => ({ chave: 'notif-' + notif.id, notif }))
-      return [...tradicionais, ...this.inteligentes.filter(aviso => !this.vistos[aviso.chave])]
+    adiadas() {
+      return this.inteligentes.filter(a => a.sugestao && this.vistos[a.chave])
+    },
+    podeAnalisar() {
+      return [1, 2].includes(useAuthStore().pegar_usuario?.permissoes)
+    },
+    abas() {
+      const abas = [{
+        id: 'notificacoes', nome: 'Notificações', vazio: 'Nenhuma notificação no momento.',
+        itens: this.notificacoes.map(notif => ({ chave: 'notif-' + notif.id, notif })),
+      }]
+      if (this.podeAnalisar) {
+        abas.push({
+          id: 'realocacoes', nome: 'Realocações', vazio: 'Nenhum gargalo ou sugestão de realocação no momento.',
+          itens: this.inteligentes.filter(aviso => !this.vistos[aviso.chave]),
+        }, {
+          id: 'adiadas', nome: 'Adiadas', vazio: 'Nenhuma recomendação adiada.',
+          itens: this.adiadas,
+        })
+      }
+      return abas
+    },
+    abaAtual() {
+      return this.abas.find(aba => aba.id === this.abaSelecionada) || this.abas[0]
     },
     horarioAnalise() {
       if (this.analise.janela?.foraDoExpediente) return 'Próximo turno'
@@ -181,12 +228,41 @@ export default {
     chaveVistos: {
       immediate: true,
       handler(chave) {
+        this.abaSelecionada = 'notificacoes'
         this.vistos = carregarVistos(chave)
       },
     },
   },
 
   methods: {
+    navegarAbas(evento, indice) {
+      const total = this.abas.length
+      const destino = {
+        ArrowRight: (indice + 1) % total,
+        ArrowLeft: (indice + total - 1) % total,
+        Home: 0,
+        End: total - 1,
+      }[evento.key]
+      if (destino == null) return
+      evento.preventDefault()
+      this.abaSelecionada = this.abas[destino].id
+      evento.currentTarget.parentElement.children[destino].focus()
+    },
+    async confirmarSugestao(sugestao) {
+      if (this.confirmando || this.analisando) return
+      const analise = this.analise
+      this.confirmando = true
+      try {
+        const atualizar = await confirmarRealocacao(sugestao, analise,
+          () => !this.analisando && analise === this.analise)
+        if (atualizar) {
+          this.analise = null
+          await this.carregarSugestoes()
+        }
+      } finally {
+        this.confirmando = false
+      }
+    },
     dispensarAviso(aviso) {
       this.vistos[aviso.chave] = indicadoresDoAviso(aviso)
       salvarVistos(this.chaveVistos, this.vistos)
@@ -225,7 +301,7 @@ export default {
     },
     async carregarSugestoes() {
       const store = useAuthStore()
-      if (![1, 2].includes(store.pegar_usuario?.permissoes)) return
+      if (!this.podeAnalisar) return
       if (this.analisando) {
         this._atualizarDepois = true
         return
@@ -478,6 +554,47 @@ export default {
 }
 </script>
 <style scoped>
+.abas-avisos {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  border-bottom: 1px solid #dce5e1;
+}
+.abas-avisos button {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  align-items: center;
+  gap: .3rem;
+  min-width: 0;
+  margin: 0;
+  padding: .65rem .15rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: #475569;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.abas-avisos button:hover { background: #f5f7f8; }
+.abas-avisos button[aria-selected="true"] {
+  color: #103c30;
+  border-bottom-color: #00683e;
+}
+.abas-avisos button:focus-visible { outline: 2px solid #374151; outline-offset: -2px; }
+.abas-avisos .contador {
+  background: #eef1f4;
+  color: #374151;
+  border-radius: 1rem;
+  min-width: 1.25rem;
+  line-height: 1.25rem;
+  padding: 0 .32rem;
+  font-size: .72rem;
+}
+@container (max-width: 421px) {
+  .abas-avisos button { flex-direction: column; font-size: .74rem; overflow-wrap: anywhere; }
+}
 .painel-avisos {
   color: #103c30;
   min-width: 0;
@@ -517,7 +634,42 @@ export default {
   right: 1rem;
   margin: 0;
 }
-.conteudo-aviso::before {
+.recomendacao {
+  margin-bottom: .7rem;
+  border: 1px solid #b9e4d3;
+  border-radius: 1rem;
+}
+.recomendacao .aviso-inteligente {
+  border: 0;
+  margin: 0;
+  box-shadow: none;
+}
+.acoes-recomendacao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: 0 .85rem .85rem;
+}
+.acoes-recomendacao button { flex: 1 0 auto; margin: 0; }
+.acoes-recomendacao .btn-adiar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  color: #374151;
+  background: #fff;
+  border: 1px solid #9ca3af;
+}
+.acoes-recomendacao .btn-adiar:hover:not(:disabled),
+.acoes-recomendacao .btn-adiar:focus-visible {
+  background: #f3f4f6;
+  border-color: #6b7280;
+}
+.acoes-recomendacao .btn-adiar:focus-visible {
+  outline: 2px solid #374151;
+  outline-offset: 2px;
+}
+.gargalo .conteudo-aviso::before {
   content: '';
   float: right;
   width: 4.9rem;

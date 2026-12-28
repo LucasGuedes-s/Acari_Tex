@@ -540,73 +540,67 @@
             </div>
           </section>
 
-          <!-- ── Profissionais elegíveis ── -->
-          <section v-if="resultado.etapaPrioritaria" class="card-padrao">
-            <h2 class="titulo-secao"><i class="bi bi-people"></i> Profissionais elegíveis para {{ resultado.etapaPrioritaria?.descricao }}</h2>
-
-            <div v-if="!resultado.profissionaisElegiveis.length" class="vazio">
-              Nenhum profissional elegível no período escolhido. É necessário ter produção registrada na etapa de destino.
+          <section v-if="resultado.etapaPrioritaria || candidatos.length" class="card-padrao">
+            <h2 id="titulo-candidatos" class="titulo-secao">
+              <i class="bi bi-people" aria-hidden="true"></i> Análise de oportunidades de realocação
+            </h2>
+            <div v-if="!candidatos.length" class="vazio">
+              Nenhum profissional elegível para {{ resultado.etapaPrioritaria?.descricao }} no período escolhido.
             </div>
-
             <div v-else class="tabela-scroll">
-              <table class="tabela tabela-elegiveis">
+              <table class="tabela tabela-candidatos" aria-labelledby="titulo-candidatos">
                 <thead>
                   <tr>
-                    <th>Profissional</th>
-                    <th>Origem</th>
-                    <th class="num">Eficiência origem</th>
-                    <th class="num">Eficiência destino</th>
-                    <th class="num">Tempo disponível</th>
-                    <th>Confiança</th>
+                    <th scope="col">Profissional</th>
+                    <th scope="col">Origem → Destino</th>
+                    <th scope="col" class="num">Eficiência no destino</th>
+                    <th scope="col" class="num">Duração sugerida</th>
+                    <th scope="col" class="num">Ganho geral</th>
+                    <th scope="col">Situação</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr v-for="prof in resultado.profissionaisElegiveis" :key="prof.funcionarioEmail">
-                    <td>{{ prof.funcionario }}</td>
-                    <td>{{ prof.etapaOrigem }}</td>
-                    <td class="num">{{ fmtPct(prof.eficienciaOrigem) }}</td>
-                    <td class="num">
-                      {{ fmtPct(prof.eficienciaDestino) }}
-                    </td>
-                    <td class="num">{{ fmtDuracao(prof.tempoDisponivelMin) }}</td>
+                <tbody v-for="({ chave, prof, op, situacao }, i) in candidatos" :key="chave">
+                  <tr class="linha-candidato" :class="{ aberta: expandida === chave }" @click="alternarLinha(chave)">
                     <td>
-                      <span :class="['badge-confianca', prof.confianca]">{{ prof.confianca }}</span>
+                      <button class="abrir-candidato" type="button" :aria-expanded="expandida === chave"
+                        :aria-controls="'detalhe-candidato-' + i" @click.stop="alternarLinha(chave)">
+                        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/>
+                        </svg>
+                        {{ prof.funcionario }}
+                        <span class="visually-hidden">para {{ prof.etapaDestino }}</span>
+                      </button>
                     </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-
-          <!-- ── Outras oportunidades ── -->
-          <section v-if="oportunidades.length" class="card-padrao">
-            <h2 class="titulo-secao"><i class="bi bi-shuffle"></i> Outras oportunidades simuladas</h2>
-            <div class="tabela-scroll">
-              <table class="tabela">
-                <thead>
-                  <tr>
-                    <th>Profissional</th>
-                    <th>Trajeto</th>
-                    <th class="num">Duração</th>
-                    <th class="num">Δ geral</th>
-                    <th class="num">Δ origem</th>
-                    <th class="num">Δ destino</th>
-                    <th>Confiança</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="op in oportunidades" :key="`${op.funcionarioEmail}-${op.etapaDestinoId}`">
-                    <td>{{ op.funcionario }}</td>
-                    <td>{{ op.etapaOrigem }} → {{ op.etapaDestino }}</td>
-                    <td class="num">{{ op.duracaoLabel }}</td>
-                    <td class="num" :class="op.deltaGeralPp > 0 ? 'bom' : 'ruim'">{{ fmtPp(op.deltaGeralPp) }}</td>
-                    <td class="num">{{ fmtPp(op.deltaOrigemPp) }}</td>
-                    <td class="num">
-                      {{ fmtPp(op.referenciaHistoricaDestino?.diferencaPp ?? op.deltaDestinoPp) }}
-                      <small v-if="op.referenciaHistoricaDestino" class="d-block neutro">vs. média histórica</small>
+                    <td>{{ prof.etapaOrigem }} → {{ prof.etapaDestino }}</td>
+                    <td class="num">{{ fmtPct(prof.eficienciaDestino) }}</td>
+                    <td class="num">{{ op?.duracaoLabel || '—' }}</td>
+                    <td class="num" :class="{ bom: op?.deltaGeralPp > 0, ruim: op?.deltaGeralPp < 0 }">
+                      {{ fmtPp(op?.deltaGeralPp) }}
                     </td>
-                    <td><span :class="['badge-confianca', op.confianca]">{{ op.confianca }}</span></td>
+                    <td><span :class="['situacao-candidato', situacao]">{{ rotulosSituacao[situacao] }}</span></td>
+                  </tr>
+                  <tr v-show="expandida === chave" :id="'detalhe-candidato-' + i">
+                    <td colspan="6" class="detalhe-candidato">
+                      <dl>
+                        <div><dt>Eficiência na origem</dt><dd>{{ fmtPct(prof.eficienciaOrigem) }}</dd></div>
+                        <div><dt>Eficiência no destino</dt><dd>{{ fmtPct(prof.eficienciaDestino) }}</dd></div>
+                        <div><dt>Tempo disponível</dt><dd>{{ prof.tempoDisponivelMin == null ? '—' : fmtDuracao(prof.tempoDisponivelMin) }}</dd></div>
+                        <div><dt>Impacto na origem</dt><dd>{{ fmtPp(op?.deltaOrigemPp) }}</dd></div>
+                        <div>
+                          <dt>Impacto no destino</dt>
+                          <dd>{{ fmtPp(op?.referenciaHistoricaDestino?.diferencaPp ?? op?.deltaDestinoPp) }}
+                            <small v-if="op?.referenciaHistoricaDestino">vs. média histórica</small>
+                          </dd>
+                        </div>
+                        <div><dt>Confiança</dt><dd>
+                          <span :class="['badge-confianca', prof.confianca]">
+                            {{ prof.confianca === 'intermediaria' ? 'Intermediária' : prof.confianca }}
+                          </span>
+                        </dd></div>
+                      </dl>
+                      <p v-if="!op">{{ prof.motivo || 'O profissional é elegível, mas a análise não sugeriu uma realocação para este trajeto.' }}</p>
+                      <p v-else-if="op.avisoSimulacao || op.alertaOrigem">{{ op.avisoSimulacao || op.alertaOrigem }}</p>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -687,7 +681,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { io } from 'socket.io-client'
-import Swal from 'sweetalert2'
+import { confirmarRealocacao } from '@/utils/realocacao'
 import Chart from 'chart.js/auto'
 
 import SidebarNav from '@/components/Sidebar.vue'
@@ -849,10 +843,45 @@ const tituloDemanda = computed(() => {
   return demanda.pendente ? 'A equipe prevista deve atender à demanda' : 'Etapa sem peças pendentes'
 })
 const gargaloEmDestaque = computed(() => !tituloDemanda.value && etapaEmDestaque.value?.podeSerPrioridade)
-const oportunidades = computed(() => [
-  ...fila.value.slice(indiceFila.value + 1),
-  ...fila.value.slice(0, indiceFila.value),
-])
+const expandida = ref(null)
+function alternarLinha(chave) {
+  expandida.value = expandida.value === chave ? null : chave
+}
+
+const rotulosSituacao = {
+  recomendada: 'Recomendada',
+  alternativa: 'Alternativa',
+  elegivel: 'Apenas elegível',
+  hipotetica: 'Simulação hipotética',
+}
+
+function chaveTrajeto(p) {
+  return JSON.stringify([p.funcionarioEmail, p.etapaOrigemId, p.etapaDestinoId])
+}
+
+const candidatos = computed(() => {
+  const dados = analise.value
+  if (!dados) return []
+  const perfis = new Map()
+  for (const destino of [dados, ...Object.values(dados.destinosFila || {})]) {
+    for (const prof of destino.profissionaisElegiveis || []) {
+      perfis.set(chaveTrajeto(prof), prof)
+    }
+  }
+
+  // A fila já está ordenada pelo benefício, considerando a perda na origem.
+  const linhas = fila.value.map((op, indice) => {
+    const chave = chaveTrajeto(op)
+    const prof = perfis.get(chave) || op
+    perfis.delete(chave)
+    const situacao = op.avisoSimulacao ? 'hipotetica' : indice === 0 ? 'recomendada' : 'alternativa'
+    return { chave, prof, op, situacao }
+  })
+  for (const [chave, prof] of perfis) {
+    linhas.push({ chave, prof, situacao: 'elegivel' })
+  }
+  return linhas
+})
 
 
 function metodoPrevisao(op) {
@@ -939,6 +968,7 @@ async function analisar(comIA = false, manterAberta = false, minutos = null) {
       { headers: authHeaders(), timeout: 30000 },
     )
     const anterior = manterAberta && recomendacao.value
+    expandida.value = null
     analise.value = data
     indiceFila.value = anterior ? Math.max(0, fila.value.findIndex(r =>
       r.funcionarioEmail === anterior.funcionarioEmail &&
@@ -1104,67 +1134,13 @@ async function refazerCom(minutos) {
 }
 
 async function confirmar() {
-  if (!recomendacao.value || recomendacao.value.avisoSimulacao || confirmando.value || carregando.value) return
-
+  if (confirmando.value || carregando.value) return
   const r = recomendacao.value
-  const confirmacao = await Swal.fire({
-    title: 'Confirmar realocação?',
-    html:
-      `<strong>${r.funcionario}</strong> de <strong>${r.etapaOrigem}</strong> ` +
-      `para <strong>${r.etapaDestino}</strong> por <strong>${r.duracaoLabel}</strong>.<br><br>` +
-      '<small>O período começa na confirmação. Durante esse tempo, o profissional ficará fora das novas recomendações. ' +
-      'A produção e a etapa cadastrada permanecem inalteradas.</small>',
-    icon: 'question',
-    showCancelButton: true,
-    confirmButtonText: 'Confirmar',
-    cancelButtonText: 'Cancelar',
-    confirmButtonColor: '#059669',
-  })
-
-  if (!confirmacao.isConfirmed || confirmando.value || carregando.value || r !== recomendacao.value) return
-
   confirmando.value = true
   try {
-    await api.post(
-      '/inteligencia-produtiva/confirmar-realocacao',
-      {
-        funcionarioEmail: r.funcionarioEmail,
-        etapaOrigemId: r.etapaOrigemId,
-        etapaDestinoId: r.etapaDestinoId,
-        duracaoMinutos: r.duracaoMinutos,
-        modoTempo: resultado.value?.parametros?.modoTempo || 'personalizado',
-        confianca: r.confianca,
-        eficienciaGeralAntes: r.antes.eficienciaGeral,
-        eficienciaGeralDepois: r.depois.eficienciaGeral,
-        eficienciaOrigemAntes: r.antes.eficienciaOrigem,
-        eficienciaOrigemDepois: r.depois.eficienciaOrigem,
-        eficienciaDestinoAntes: r.antes.eficienciaDestino,
-        eficienciaDestinoDepois: r.depois.eficienciaDestino,
-        capacidadeAntes: r.antes.capacidade,
-        capacidadeDepois: r.depois.capacidade,
-        justificativa: r.justificativa,
-        geradoEm: resultado.value?.geradoEm,
-      },
-      { headers: authHeaders() },
-    )
-
-    Swal.fire({
-      icon: 'success',
-      title: 'Decisão registrada',
-      text: 'Acompanhe o período da realocação em Últimas decisões registradas.',
-      confirmButtonColor: '#059669',
-    })
-  } catch (e) {
-    // O interceptor já avisa quando outra aba confirmou a realocação.
-    if (e.response?.status !== 409) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Não foi possível registrar',
-        text: e?.response?.data?.message || 'Tente novamente.',
-        confirmButtonColor: '#059669',
-      })
-      return
-    }
+    const atualizar = await confirmarRealocacao(r, resultado.value,
+      () => !carregando.value && r === recomendacao.value)
+    if (!atualizar) return
   } finally {
     confirmando.value = false
   }
@@ -2435,8 +2411,81 @@ onBeforeUnmount(() => {
   text-align: right;
 }
 
+.linha-candidato { cursor: pointer; }
+.linha-candidato:hover, .linha-candidato.aberta { background: #f3faf6; }
+.linha-candidato .abrir-candidato {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  padding: .3rem 0;
+  background: transparent;
+  color: var(--tinta);
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.abrir-candidato svg { color: var(--verde-800); flex-shrink: 0; }
+.aberta .abrir-candidato svg { transform: rotate(90deg); }
+.abrir-candidato:focus-visible { outline: 2px solid var(--verde-800); }
+.situacao-candidato {
+  display: inline-block;
+  padding: .25rem .65rem;
+  border-radius: 1rem;
+  font-size: .76rem;
+  font-weight: 600;
+  background: #eef2f5;
+  color: #475569;
+}
+.situacao-candidato.recomendada { background: var(--verde-100); color: var(--verde-800); }
+.situacao-candidato.alternativa { background: #e7f0ff; color: #214f98; }
+.situacao-candidato.hipotetica { background: var(--alerta-fundo); color: var(--alerta); }
+.tabela .detalhe-candidato {
+  background: #f8fbfa;
+  white-space: normal;
+  padding: 1rem;
+}
+.detalhe-candidato dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+.detalhe-candidato dt { font-size: .78rem; color: var(--tinta-suave); }
+.detalhe-candidato dd { margin: .25rem 0 0; }
+.detalhe-candidato p { margin: .8rem 0 0; color: var(--tinta-suave); }
+@media (max-width: 1100px) {
+  .tabela-candidatos, .tabela-candidatos tbody, .tabela-candidatos tr { display: block; }
+  .tabela-candidatos thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .tabela-candidatos tbody { border-bottom: 1px solid var(--borda); }
+  .tabela-candidatos .linha-candidato {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: .6rem;
+  }
+  .tabela-candidatos .linha-candidato td {
+    padding: .25rem;
+    white-space: normal;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .linha-candidato td:nth-child(6) { grid-area: 1 / 2; }
+  .linha-candidato td:nth-child(2) { grid-column: 1 / -1; }
+  .tabela-candidatos .linha-candidato .num {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+  }
+  .linha-candidato .num::before { color: var(--tinta-suave); }
+  .linha-candidato td:nth-child(3)::before { content: 'Eficiência no destino'; }
+  .linha-candidato td:nth-child(4)::before { content: 'Duração sugerida'; }
+  .linha-candidato td:nth-child(5)::before { content: 'Ganho geral'; }
+  .tabela-candidatos .detalhe-candidato { display: block; }
+}
+
 .tabela-etapas .num,
-.tabela-elegiveis .num,
+.tabela-candidatos .num,
 .tabela-historico .num {
   text-align: center;
 }
