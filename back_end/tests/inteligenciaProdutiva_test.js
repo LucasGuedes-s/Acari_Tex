@@ -501,13 +501,28 @@ function main() {
     const r = service.analisarContexto(contexto, { modoTempo: 'personalizado', minutos: 60 })
     igual('3: duração recomendada = 60 min', r.recomendacao?.duracaoMinutos, 60)
     igual('3: modo registrado', r.parametros.modoTempo, 'personalizado')
-    const simular = minutos => service.analisarContexto(contexto, {
-      modoTempo: 'personalizado', minutos, duracaoFixa: true,
+    const simular = (minutos, intervaloMinutos = 0) => service.analisarContexto(contexto, {
+      modoTempo: 'personalizado', minutos, intervaloMinutos, duracaoFixa: true,
     })
     for (const minutos of [30, 60, 120]) {
       const fixa = simular(minutos)
       igual('Atalho respeita ' + minutos + ' minutos', fixa.recomendacao?.duracaoMinutos, minutos)
       igual('Indicador acompanha o atalho', fixa.resumo.duracaoRecomendadaMin, minutos)
+    }
+    for (const [minutos, pausa] of [[30, 10], [60, 15], [120, 30]]) {
+      const liquido = minutos - pausa
+      const fixa = simular(minutos, pausa)
+      const referencia = simular(liquido)
+      igual('Mantém o atalho selecionado', fixa.parametros.minutos, minutos)
+      igual('Realocação usa minutos produtivos', fixa.recomendacao?.duracaoMinutos, liquido)
+      igual('Indicador desconta a pausa uma vez', fixa.resumo.duracaoRecomendadaMin, liquido)
+      igual('Demanda desconta a pausa', fixa.demandaDestino?.periodoMinutos, liquido)
+      igual('Produção da equipe equivale ao período líquido', fixa.demandaDestino?.pecasEquipe, referencia.demandaDestino?.pecasEquipe)
+      igual('Eficiência equivale ao período líquido', fixa.resumo.eficienciaGeralEstimada, referencia.resumo.eficienciaGeralEstimada)
+    }
+    for (const pausa of [30, 45]) {
+      const semTempo = simular(30, pausa)
+      verificar('Sem recomendação quando a pausa ocupa todo o período', !semTempo.recomendacao && semTempo.janela.duracaoDisponivelMin === 0)
     }
     const fimTurno = { ...contexto, agora: new Date('2026-11-21T16:29:00-03:00') }
     for (const minutos of [60, 120]) {

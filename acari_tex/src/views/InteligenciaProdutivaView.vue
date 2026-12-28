@@ -244,9 +244,12 @@
               </div>
 
               <div class="card-indicador">
-                <span class="card-label">{{ minutosFixos ? 'Duração escolhida' : 'Duração recomendada' }}</span>
+                <span class="card-label">{{ minutosFixos ? 'Tempo produtivo' : 'Duração recomendada' }}</span>
                 <span class="card-valor texto-md">
                   {{ duracaoIndicador }}
+                </span>
+                <span v-if="minutosFixos && resultado.janela.intervaloMinutos" class="card-sub">
+                  {{ fmtDuracao(minutosFixos) }} − {{ fmtDuracao(resultado.janela.intervaloMinutos) }} de intervalo
                 </span>
                 <span class="card-sub">Expediente {{ resultado.janela.inicioTurnoLabel }}–{{ resultado.janela.fimTurnoLabel }}</span>
               </div>
@@ -858,7 +861,7 @@ function metodoPrevisao(op) {
 
 const baseLabel = computed(() => {
   if (!base.value) return '—'
-  if (minutosFixos.value) return `simulação de ${fmtDuracao(minutosFixos.value)} com os demais profissionais nos horários previstos`
+  if (minutosFixos.value) return `simulação de ${duracaoIndicador.value} de produção com os demais profissionais nos horários previstos`
   const janela = resultado.value.janela
   if (janela.foraDoExpediente) return `somente o turno previsto de ${fmtDataCurta(janela.diaConsiderado)}`
   return base.value.minutosRealizadosNaSimulacao > 0

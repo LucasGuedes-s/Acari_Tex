@@ -2356,7 +2356,9 @@ function analisarDestino(analise, producoesAnteriores) {
   })
   const etapa = resultado.etapaPrioritaria
   const { duracaoFixa, minutos } = resultado.parametros
-  const periodo = duracaoFixa ? minutos : janela.duracaoDisponivelMin
+  // O atalho permite simular além do fim do turno, mas exclui a pausa.
+  // No automático, a janela já descontou o intervalo.
+  const periodo = duracaoFixa ? minutos - janela.intervaloMinutos : janela.duracaoDisponivelMin
   const demandaDestino = projetarDemandaDestino(
     etapaDoEstado(estado, destinoId), equipe, etapa.metaPendente, periodo,
   )
