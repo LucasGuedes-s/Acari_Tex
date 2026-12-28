@@ -564,70 +564,6 @@ router.get(
               OR: [
                 { permissoes: 1 },
                 { permissoes: 3 },
-                { superAdmin: true }
-              ]
-            },
-            select: {
-              nome: true,
-              telefone: true,
-              permissoes: true,
-              superAdmin: true
-            }
-          }
-        }
-      });
-
-      const resultado = estabelecimentos
-        .map(estabelecimento => ({
-          cnpj: estabelecimento.cnpj,
-          nome: estabelecimento.nome,
-          gestores: estabelecimento.usuarios
-            .filter(usuario =>
-              usuario.telefone &&
-              usuario.telefone.replace(/\D/g, '').length >= 10
-            )
-            .map(usuario => ({
-              nome: usuario.nome,
-              telefone: usuario.telefone.replace(/\D/g, '')
-            }))
-        }))
-        .filter(estabelecimento => estabelecimento.gestores.length > 0);
-
-      return res.json({
-        sucesso: true,
-        total: resultado.length,
-        estabelecimentos: resultado
-      });
-
-    } catch (error) {
-      console.error(
-        'Erro ao consultar gestores para monitoramento:',
-        error
-      );
-
-      return res.status(500).json({
-        erro: 'Erro ao consultar gestores dos estabelecimentos.'
-      });
-    }
-  }
-);
-
-router.get(
-  '/whatsapp/monitoramento/gestores',
-  validarChaveIntegracao,
-  async (req, res) => {
-    try {
-      const estabelecimentos = await prisma.estabelecimento.findMany({
-        select: {
-          cnpj: true,
-          nome: true,
-          usuarios: {
-            where: {
-              status: 'ativo',
-              telefone: { not: null },
-              OR: [
-                { permissoes: 1 },
-                { permissoes: 3 },
                 { superAdmin: true },
               ],
             },
@@ -645,26 +581,30 @@ router.get(
 
       for (const estabelecimento of estabelecimentos) {
         const gestores = estabelecimento.usuarios
-          .filter(usuario => usuario.telefone.replace(/\D/g, '').length >= 10)
+          .filter(usuario => String(usuario.telefone || '').replace(/\D/g, '').length >= 10)
           .map(usuario => ({
             nome: usuario.nome,
-            telefone: usuario.telefone.replace(/\D/g, ''),
+            telefone: String(usuario.telefone).replace(/\D/g, ''),
           }));
 
         if (!gestores.length) continue;
 
-        const evolucao = await obterEvolucaoProducao(
-          estabelecimento.cnpj,
-          { dias: 1 }
-        );
+        try {
+          const evolucao = await obterEvolucaoProducao(estabelecimento.cnpj, { dias: 1 });
 
-        resultado.push({
-          cnpj: estabelecimento.cnpj,
-          estabelecimento: estabelecimento.nome,
-          eficiencia: evolucao.resumo.eficienciaUtilizada,
-          periodo: evolucao.periodo,
-          gestores,
-        });
+          resultado.push({
+            cnpj: estabelecimento.cnpj,
+            estabelecimento: estabelecimento.nome,
+            eficiencia: evolucao?.resumo?.eficienciaUtilizada ?? null,
+            periodo: evolucao?.periodo ?? null,
+            gestores,
+          });
+        } catch (erro) {
+          console.error(
+            `[WhatsApp Monitoramento] Falha ao calcular eficiência do estabelecimento ${estabelecimento.cnpj}:`,
+            erro
+          );
+        }
       }
 
       return res.json({
