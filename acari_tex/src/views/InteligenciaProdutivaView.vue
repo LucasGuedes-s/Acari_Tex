@@ -673,7 +673,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { io } from 'socket.io-client'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 import Chart from 'chart.js/auto'
 
 import SidebarNav from '@/components/Sidebar.vue'
@@ -1066,7 +1066,7 @@ async function confirmar() {
   if (!recomendacao.value || recomendacao.value.avisoSimulacao || confirmando.value || carregando.value) return
 
   const r = recomendacao.value
-  const confirmacao = await Swal.fire({
+  const confirmacao = await AlertaConfirmacao.fire({
     title: 'Confirmar realocação?',
     html:
       `<strong>${r.funcionario}</strong> de <strong>${r.etapaOrigem}</strong> ` +
@@ -1107,7 +1107,7 @@ async function confirmar() {
       { headers: authHeaders() },
     )
 
-    Swal.fire({
+    AlertaConfirmacao.fire({
       icon: 'success',
       title: 'Decisão registrada',
       text: 'Acompanhe o período da realocação em Últimas decisões registradas.',
@@ -1116,7 +1116,7 @@ async function confirmar() {
   } catch (e) {
     // O interceptor já avisa quando outra aba confirmou a realocação.
     if (e.response?.status !== 409) {
-      Swal.fire({
+      AlertaConfirmacao.fire({
         icon: 'error',
         title: 'Não foi possível registrar',
         text: e?.response?.data?.message || 'Tente novamente.',
@@ -1304,7 +1304,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding-left: 200px;
+  padding-left: var(--sidebar-largura, 200px);
   margin: 0 auto;
 }
 

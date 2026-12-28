@@ -79,7 +79,7 @@
 import { useAuthStore } from "@/store/store"
 import api from "@/Axios"
 import { compartilhar, chaveGet } from "@/utils/requestControl"
-import Swal from "sweetalert2"
+import AlertaConfirmacao from "@/services/alertaConfirmacao"
 import Chart from "chart.js/auto"
 
 export default {
@@ -148,7 +148,7 @@ export default {
           { headers: { Authorization: token } }
         )
 
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: "success",
           title: "Notificação marcada como lida!",
           timer: 1200,

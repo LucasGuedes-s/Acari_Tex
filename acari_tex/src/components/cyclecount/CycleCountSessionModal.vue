@@ -1,21 +1,22 @@
 <template>
-  <div class="modal-overlay" @click.self="$emit('fechar')">
-    <div class="modal-content">
-      <h2 class="modal-title">Nova sessão CycleCount</h2>
-      <p class="modal-descricao">
-        Configure a estação que será monitorada pela visão computacional.
-      </p>
-
-      <div class="modal-body">
-        <label class="modal-label">Estação*</label>
+  <ModalBase
+    :aberto="true"
+    titulo="Nova sessão CycleCount"
+    subtitulo="Configure a estação que será monitorada pela visão computacional."
+    largura="480px"
+    @fechar="$emit('fechar')"
+  >
+    <div class="modal-body">
+      <CampoFormulario rotulo="Estação" obrigatorio>
         <select v-model="form.station_id" class="modal-input" :disabled="enviando">
           <option disabled value="">Selecione a estação</option>
           <option v-for="estacao in estacoes" :key="estacao.valor" :value="estacao.valor">
             {{ estacao.label }}
           </option>
         </select>
+      </CampoFormulario>
 
-        <label class="modal-label">Funcionário*</label>
+      <CampoFormulario rotulo="Funcionário" obrigatorio>
         <input
           v-model="buscaFuncionario"
           type="text"
@@ -32,8 +33,9 @@
         <small v-if="!carregandoDados && funcionariosFiltrados.length === 0" class="modal-aviso">
           Nenhum funcionário encontrado.
         </small>
+      </CampoFormulario>
 
-        <label class="modal-label">OP*</label>
+      <CampoFormulario rotulo="OP" obrigatorio>
         <input
           v-model="buscaOp"
           type="text"
@@ -47,8 +49,9 @@
             OP {{ op.id_da_op }}{{ op.descricao ? ` — ${op.descricao}` : '' }}
           </option>
         </select>
+      </CampoFormulario>
 
-        <label class="modal-label">Operação / Etapa*</label>
+      <CampoFormulario rotulo="Operação / Etapa" obrigatorio>
         <select v-model="form.operation" class="modal-input" :disabled="enviando">
           <option disabled value="">Selecione a operação</option>
           <option v-for="etapa in etapasDaOp" :key="etapa" :value="etapa">
@@ -58,20 +61,22 @@
         <small v-if="form.op_id && etapasDaOp.length === 0" class="modal-aviso">
           Nenhuma etapa vinculada a esta OP.
         </small>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-cancelar" :disabled="enviando" @click="$emit('fechar')">Cancelar</button>
-        <button class="btn-salvar" :disabled="enviando || !formularioValido" @click="criar">
-          {{ enviando ? 'Criando sessão...' : 'Criar sessão' }}
-        </button>
-      </div>
+      </CampoFormulario>
     </div>
-  </div>
+
+    <template #footer>
+      <button class="btn-cancelar" :disabled="enviando" @click="$emit('fechar')">Cancelar</button>
+      <button class="btn-salvar" :disabled="enviando || !formularioValido" @click="criar">
+        {{ enviando ? 'Criando sessão...' : 'Criar sessão' }}
+      </button>
+    </template>
+  </ModalBase>
 </template>
 
 <script>
-import Swal from 'sweetalert2';
+import AlertaConfirmacao from '@/services/alertaConfirmacao';
+import ModalBase from '@/components/ModalBase.vue';
+import CampoFormulario from '@/components/CampoFormulario.vue';
 import {
   criarSessao,
   mensagemErroCycleCount,
@@ -79,6 +84,8 @@ import {
 
 export default {
   name: 'CycleCountSessionModal',
+
+  components: { ModalBase, CampoFormulario },
 
   props: {
     funcionarios: { type: Array, default: () => [] },
@@ -155,19 +162,19 @@ export default {
   methods: {
     validar() {
       if (!this.form.station_id) {
-        Swal.fire('Atenção', 'Selecione a estação.', 'warning');
+        AlertaConfirmacao.fire('Atenção', 'Selecione a estação.', 'warning');
         return false;
       }
       if (!this.form.operator_id) {
-        Swal.fire('Atenção', 'Selecione o funcionário.', 'warning');
+        AlertaConfirmacao.fire('Atenção', 'Selecione o funcionário.', 'warning');
         return false;
       }
       if (this.form.op_id === '' || !Number.isInteger(Number(this.form.op_id))) {
-        Swal.fire('Atenção', 'Selecione uma OP válida.', 'warning');
+        AlertaConfirmacao.fire('Atenção', 'Selecione uma OP válida.', 'warning');
         return false;
       }
       if (!this.form.operation) {
-        Swal.fire('Atenção', 'Selecione a operação/etapa.', 'warning');
+        AlertaConfirmacao.fire('Atenção', 'Selecione a operação/etapa.', 'warning');
         return false;
       }
       return true;
@@ -189,7 +196,7 @@ export default {
           this.token
         );
 
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'success',
           title: 'Sessão criada com sucesso.',
           text: 'A estação já pode iniciar o monitoramento.',
@@ -200,7 +207,7 @@ export default {
         this.resetForm();
       } catch (err) {
         console.error('Erro ao criar sessão CycleCount:', err);
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'error',
           title: 'Erro ao criar sessão',
           text: mensagemErroCycleCount(err),

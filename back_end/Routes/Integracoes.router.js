@@ -12,6 +12,10 @@ const { isEtapaFinal } = require('../utils/etapaFinal');
 
 const prisma = require('../config/prisma');
 
+const {
+  obterEvolucaoProducao,
+} = require('../Services/dashboardProducaoService');
+
 // Autenticação exclusiva das integrações externas
 function validarChaveIntegracao(req, res, next) {
     const chaveRecebida = req.headers['x-api-key'];
@@ -543,5 +547,143 @@ router.get(
     return res.status(500).json({ erro: "Erro ao buscar producao", detalhes: process.env.NODE_ENV === 'development' ? error.message : undefined });
   }
 });
+
+router.get(
+  '/whatsapp/monitoramento/gestores',
+  validarChaveIntegracao,
+  async (req, res) => {
+    try {
+      const estabelecimentos = await prisma.estabelecimento.findMany({
+        select: {
+          cnpj: true,
+          nome: true,
+          usuarios: {
+            where: {
+              status: 'ativo',
+              telefone: { not: null },
+              OR: [
+                { permissoes: 1 },
+                { permissoes: 3 },
+                { superAdmin: true }
+              ]
+            },
+            select: {
+              nome: true,
+              telefone: true,
+              permissoes: true,
+              superAdmin: true
+            }
+          }
+        }
+      });
+
+      const resultado = estabelecimentos
+        .map(estabelecimento => ({
+          cnpj: estabelecimento.cnpj,
+          nome: estabelecimento.nome,
+          gestores: estabelecimento.usuarios
+            .filter(usuario =>
+              usuario.telefone &&
+              usuario.telefone.replace(/\D/g, '').length >= 10
+            )
+            .map(usuario => ({
+              nome: usuario.nome,
+              telefone: usuario.telefone.replace(/\D/g, '')
+            }))
+        }))
+        .filter(estabelecimento => estabelecimento.gestores.length > 0);
+
+      return res.json({
+        sucesso: true,
+        total: resultado.length,
+        estabelecimentos: resultado
+      });
+
+    } catch (error) {
+      console.error(
+        'Erro ao consultar gestores para monitoramento:',
+        error
+      );
+
+      return res.status(500).json({
+        erro: 'Erro ao consultar gestores dos estabelecimentos.'
+      });
+    }
+  }
+);
+
+router.get(
+  '/whatsapp/monitoramento/gestores',
+  validarChaveIntegracao,
+  async (req, res) => {
+    try {
+      const estabelecimentos = await prisma.estabelecimento.findMany({
+        select: {
+          cnpj: true,
+          nome: true,
+          usuarios: {
+            where: {
+              status: 'ativo',
+              telefone: { not: null },
+              OR: [
+                { permissoes: 1 },
+                { permissoes: 3 },
+                { superAdmin: true },
+              ],
+            },
+            select: {
+              nome: true,
+              telefone: true,
+              permissoes: true,
+              superAdmin: true,
+            },
+          },
+        },
+      });
+
+      const resultado = [];
+
+      for (const estabelecimento of estabelecimentos) {
+        const gestores = estabelecimento.usuarios
+          .filter(usuario => usuario.telefone.replace(/\D/g, '').length >= 10)
+          .map(usuario => ({
+            nome: usuario.nome,
+            telefone: usuario.telefone.replace(/\D/g, ''),
+          }));
+
+        if (!gestores.length) continue;
+
+        const evolucao = await obterEvolucaoProducao(
+          estabelecimento.cnpj,
+          { dias: 1 }
+        );
+
+        resultado.push({
+          cnpj: estabelecimento.cnpj,
+          estabelecimento: estabelecimento.nome,
+          eficiencia: evolucao.resumo.eficienciaUtilizada,
+          periodo: evolucao.periodo,
+          gestores,
+        });
+      }
+
+      return res.json({
+        sucesso: true,
+        estabelecimentos: resultado,
+      });
+
+    } catch (error) {
+      console.error(
+        'Erro no monitoramento de eficiência WhatsApp:',
+        error
+      );
+
+      return res.status(500).json({
+        sucesso: false,
+        erro: 'Erro ao consultar eficiência dos estabelecimentos.',
+      });
+    }
+  }
+);
 
 module.exports = router;
