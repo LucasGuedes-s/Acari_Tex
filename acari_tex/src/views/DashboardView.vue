@@ -15,13 +15,13 @@
 
             <div class="filtro-container">
               <label class="filtro-label">
-                <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24"
+                <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24"
                   stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L15 14.414V19a1 1 0 01-1.447.894l-4-2A1 1 0 019 17v-2.586L3.293 6.707A1 1 0 013 6V4z" />
                 </svg>
 
-                <select v-model="filtro" @change="atualizarFiltro">
+                <select aria-label="Período da produção" v-model="filtro" @change="atualizarFiltro">
                   <option v-for="data in datasFiltro" :key="data.valor" :value="data.valor">
                     {{ data.label }}
                   </option>
@@ -29,25 +29,24 @@
               </label>
             </div>
 
-            <button class="botao-acao">
-              <svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="currentColor">
+            <a class="botao-acao" href="/slides-producao" style="text-decoration: none">
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="currentColor">
                 <path
                   d="M6 2a2 2 0 00-2 2v16c0 1.1.9 2 2 2h6v-2H6V4h12v5h2V4a2 2 0 00-2-2H6zm7 14v2h5v2h2v-2h2v-2h-2v-2h-2v2h-5z" />
-              </svg><a href="/slides-producao" style="color: inherit; text-decoration: none;">
+              </svg>
               Abrir slides
             </a>
-            </button>
 
             <button class="botao-acao" @click="adicionarMeta">
-              <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="currentColor" viewBox="0 0 16 16">
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="icon" fill="currentColor" viewBox="0 0 16 16">
                 <path d="M0 0h1v15h15v1H0z" />
                 <path d="M14 3l-4 4-3-3-5 5 1 1 4-4 3 3 5-5z" />
               </svg>
               Adicionar meta
             </button>
 
-            <button class="botao-acao botao-improdutivo" @click="abrirModalImprodutivo">
-              <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24"
+            <button class="botao-acao botao-improdutivo" ref="abrirImprodutivo" aria-haspopup="dialog" @click="abrirModalImprodutivo">
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24"
                 stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M12 8v4l3 3m6-3a9 9 0 11-9-9 9 9 0 019 9z" />
@@ -82,31 +81,31 @@
         </div>
         <!-- MODAL TEMPO IMPRODUTIVO -->
         <div v-if="modalImprodutivoAberto" class="modal-overlay">
-          <div class="modal-content">
+          <div class="modal-content" role="dialog" aria-labelledby="titulo-improdutivo" @keydown.esc="fecharModalImprodutivo">
 
-            <h2 class="modal-title">Registrar Tempo Improdutivo</h2>
+            <h2 id="titulo-improdutivo" class="modal-title">Registrar Tempo Improdutivo</h2>
 
             <div class="modal-body">
 
-              <label class="modal-label">Descrição*</label>
-              <textarea v-model="formIntercorrencia.descricao" class="modal-input" rows="3"></textarea>
+              <label class="modal-label" for="improdutivo-descricao">Descrição*</label>
+              <textarea id="improdutivo-descricao" ref="descricaoImprodutivo" required v-model="formIntercorrencia.descricao" class="modal-input" rows="3"></textarea>
 
-              <label class="modal-label">Tempo de Perda (minutos)*</label>
-              <input type="number" v-model="formIntercorrencia.tempo_perda" class="modal-input" />
+              <label class="modal-label" for="improdutivo-tempo_perda">Tempo de Perda (minutos)*</label>
+              <input id="improdutivo-tempo_perda" required type="number" v-model="formIntercorrencia.tempo_perda" class="modal-input" />
 
-              <label class="modal-label">Data da Ocorrência*</label>
-              <input type="datetime-local" v-model="formIntercorrencia.data_ocorrencia" class="modal-input" />
+              <label class="modal-label" for="improdutivo-data_ocorrencia">Data da Ocorrência*</label>
+              <input id="improdutivo-data_ocorrencia" required type="datetime-local" v-model="formIntercorrencia.data_ocorrencia" class="modal-input" />
 
-              <label class="modal-label">Notas*</label>
-              <select v-model="formIntercorrencia.notas" class="modal-input">
+              <label class="modal-label" for="improdutivo-notas">Notas*</label>
+              <select id="improdutivo-notas" required v-model="formIntercorrencia.notas" class="modal-input">
                 <option disabled value="">Selecione</option>
                 <option v-for="motivo in motivosDeParada" :key="motivo" :value="motivo">
                   {{ motivo }}
                 </option>
               </select>
 
-              <label class="modal-label">Classificação*</label>
-              <select v-model="formIntercorrencia.classificacao" class="modal-input">
+              <label class="modal-label" for="improdutivo-classificacao">Classificação*</label>
+              <select id="improdutivo-classificacao" required v-model="formIntercorrencia.classificacao" class="modal-input">
                 <option disabled value="">Selecione</option>
                 <option>Planejada</option>
                 <option>Não planejada</option>
@@ -354,6 +353,7 @@ export default {
       // Abrir o modal não altera dado nenhum: antes aqui eram recarregadas as
       // três seções (/pecas, /producao/equipe, /intercorrencias) a cada clique.
       this.modalImprodutivoAberto = true;
+      this.$nextTick(() => this.$refs.descricaoImprodutivo?.focus());
       this.formIntercorrencia = {
         descricao: '',
         tempo_perda: '',
@@ -363,6 +363,7 @@ export default {
     },
     fecharModalImprodutivo() {
       this.modalImprodutivoAberto = false;
+      this.$nextTick(() => this.$refs.abrirImprodutivo?.focus());
       this.formIntercorrencia = {
         descricao: '',
         tempo_perda: '',

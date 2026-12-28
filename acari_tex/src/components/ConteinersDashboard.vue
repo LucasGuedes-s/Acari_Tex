@@ -127,8 +127,8 @@
             <!-- PRODUÇÃO -->
             <div>
               <div class="grafico-card">
-                <h6>Produção Hoje</h6>
-                <canvas ref="graficoProducao"></canvas>
+                <h6 id="titulo-producao-hoje">Produção Hoje</h6>
+                <canvas ref="graficoProducao" role="img" aria-labelledby="titulo-producao-hoje"></canvas>
               </div>
             </div>
           </div>

@@ -103,12 +103,12 @@
               </button>
             </div>
 
-            <div v-if="form.modoTempo === 'personalizado'" class="linha-campos">
+            <div v-if="form.modoTempo === 'personalizado'" class="linha-campos" role="group" aria-label="Duração personalizada">
               <button
                 v-for="min in duracoesSugeridas"
                 :key="min"
                 type="button"
-                :class="['chip-min', { ativo: Number(form.minutos) === min }]"
+                class="chip-min" :aria-pressed="Number(form.minutos) === min"
                 @click="form.minutos = min"
               >
                 {{ fmtDuracao(min) }}
@@ -153,28 +153,28 @@
             </small>
 
             <button type="button" class="btn-acao btn-analisar" :disabled="carregando || confirmando" @click="analisar(true)">
-              <i class="bi bi-stars"></i>
+              <i class="bi bi-stars" aria-hidden="true"></i>
               {{ carregando ? 'Analisando...' : 'Analisar realocação' }}
             </button>
           </div>
         </section>
 
         <!-- ── Estados ── -->
-        <div v-if="erro" class="estado-box erro">
-          <i class="bi bi-exclamation-triangle estado-icone"></i>
+        <div v-if="erro" class="estado-box erro" role="alert">
+          <i class="bi bi-exclamation-triangle estado-icone" aria-hidden="true"></i>
           <p>{{ erro }}</p>
           <button type="button" class="btn-acao" @click="analisar">Tentar novamente</button>
         </div>
 
-        <div v-else-if="carregando && !resultado" class="estado-box">
-          <i class="bi bi-arrow-repeat estado-icone girando"></i>
+        <div v-else-if="carregando && !resultado" class="estado-box" role="status">
+          <i class="bi bi-arrow-repeat estado-icone girando" aria-hidden="true"></i>
           <p>Analisando a produção e a eficiência das etapas...</p>
         </div>
 
         <template v-else-if="resultado">
           <!-- ── Aviso de previsão fora do expediente ── -->
           <div v-if="resultado.previsao?.foraDoExpediente" class="aviso-previsao">
-            <i class="bi bi-moon-stars"></i>
+            <i class="bi bi-moon-stars" aria-hidden="true"></i>
             <div>
               <strong>Fora do horário de expediente.</strong>
               Esta análise é uma <strong>previsão</strong> para o próximo período de funcionamento:
@@ -349,11 +349,11 @@
                 {{ etapaEmDestaque.metaPendente === 1 ? 'peça pendente' : 'peças pendentes' }} nas OPs em execução.</span>
             </div>
             <div v-if="recomendacao.disponibilidadeOrigem" class="alerta disponibilidade">
-              <i class="bi bi-info-circle"></i>
+              <i class="bi bi-info-circle" aria-hidden="true"></i>
               <span><strong>Possível disponibilidade.</strong> {{ recomendacao.disponibilidadeOrigem }}</span>
             </div>
             <div v-else-if="recomendacao.alertaOrigem" class="alerta">
-              <i class="bi bi-exclamation-octagon"></i>
+              <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
               <span><strong>Risco de gargalo.</strong> {{ recomendacao.alertaOrigem }}</span>
             </div>
 
@@ -380,11 +380,11 @@
                 :disabled="indiceFila === 0 || confirmando || carregando" @click="moverFila(-1)">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Anterior
               </button>
-              <button type="button" class="btn-secundario" :aria-expanded="mostrarDetalhes" @click="mostrarDetalhes = !mostrarDetalhes">
+              <button type="button" class="btn-secundario" aria-controls="calculos-realocacao" :aria-expanded="mostrarDetalhes" @click="mostrarDetalhes = !mostrarDetalhes">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h1m-1 6h1m-1 6h1M8 6h13M8 12h13M8 18h13" /></svg>
                 {{ mostrarDetalhes ? 'Ocultar cálculos' : 'Ver cálculos' }}
               </button>
-              <span class="acoes-rapidas">
+              <span class="acoes-rapidas" role="group" aria-label="Duração da simulação">
                 <span role="status">{{ refazendoAnalise ? 'Refazendo a análise...' : 'Simular por:' }}</span>
                 <button v-for="min in [30, 60, 120]" :key="min" type="button" class="btn-min"
                   :aria-pressed="minutosFixos === min"
@@ -400,7 +400,7 @@
               <span><strong v-if="recomendacao.confianca === 'baixa'">Histórico curto ou muito variável. </strong>{{ recomendacao.aviso }}</span>
             </p>
 
-            <div v-if="mostrarDetalhes" class="detalhes">
+            <div v-show="mostrarDetalhes" id="calculos-realocacao" class="detalhes">
               <ul class="lista-detalhes">
                 <template v-if="resultado.demandaDestino">
                   <li><span>Peças pendentes no destino</span><strong>{{ resultado.demandaDestino.pendente }}</strong></li>
@@ -459,9 +459,9 @@
           <!-- ── Comparação antes/depois + gráfico ── -->
           <section class="grid-comparacao">
             <div class="card-padrao">
-              <h2 class="titulo-secao"><i class="bi bi-arrow-left-right"></i> {{ recomendacao ? 'Comparação das projeções' : 'Antes × depois' }}</h2>
+              <h2 id="titulo-comparacao" class="titulo-secao"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> {{ recomendacao ? 'Comparação das projeções' : 'Antes × depois' }}</h2>
               <div class="tabela-scroll">
-                <table class="tabela">
+                <table class="tabela" aria-labelledby="titulo-comparacao">
                   <thead>
                     <tr>
                       <th>Indicador</th>
@@ -489,9 +489,9 @@
             </div>
 
             <div class="card-padrao">
-              <h2 class="titulo-secao"><i class="bi bi-bar-chart-line"></i> {{ recomendacao ? 'Eficiência projetada' : 'Eficiência: atual × simulada' }}</h2>
+              <h2 id="titulo-eficiencia" class="titulo-secao"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> {{ recomendacao ? 'Eficiência projetada' : 'Eficiência: atual × simulada' }}</h2>
               <div class="grafico-wrap">
-                <canvas ref="graficoCanvas"></canvas>
+                <canvas ref="graficoCanvas" role="img" aria-labelledby="titulo-eficiencia"></canvas>
               </div>
               <small v-if="!comparativoDisponivel" class="neutro">Sem dados para comparar a eficiência.</small>
               <small v-else-if="!recomendacao" class="neutro">Sem realocação, a eficiência simulada permanece igual à atual.</small>
@@ -500,10 +500,10 @@
 
           <!-- ── Classificação das etapas ── -->
           <section v-if="etapasAnalisadas.length" class="card-padrao">
-            <h2 class="titulo-secao"><i class="bi bi-list-check"></i> Etapas analisadas</h2>
+            <h2 id="titulo-etapas" class="titulo-secao"><i class="bi bi-list-check" aria-hidden="true"></i> Etapas analisadas</h2>
 
             <div class="tabela-scroll">
-              <table class="tabela tabela-etapas">
+              <table class="tabela tabela-etapas" aria-labelledby="titulo-etapas">
                 <thead>
                   <tr>
                     <th>Etapa</th>
@@ -1622,7 +1622,7 @@ onBeforeUnmount(() => {
   transition: all 0.15s;
 }
 
-.chip-min.ativo {
+.chip-min[aria-pressed="true"] {
   background: var(--verde-600);
   border-color: var(--verde-600);
   color: #fff;
