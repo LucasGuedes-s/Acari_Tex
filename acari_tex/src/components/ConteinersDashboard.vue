@@ -19,9 +19,16 @@
               <h6 id="aba-notificacoes" class="fw-bold mb-0">Notificações</h6>
               <span class="contador">{{ notificacoes.length }}</span>
             </template>
-            <label v-if="podeAnalisar" class="duracao-sugestao">
-              <span>Duração</span>
-              <select v-model.number="duracaoMinutos" @change="carregarSugestoes">
+            <label v-if="abaAtual.id === 'realocacoes'" class="duracao-sugestao">
+              <span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                Duração
+              </span>
+              <select class="form-select form-select-sm" v-model.number="duracaoMinutos" @change="carregarSugestoes">
                 <option :value="0">Automática</option>
                 <option v-for="m in [30, 60, 120, 180]" :key="m" :value="m">{{ m }} min</option>
               </select>
@@ -103,7 +110,7 @@
 
                 </div>
                 <button v-else type="button" class="acao-leitura visto-inteligente"
-                  :title="acao" @click="dispensarAviso({ chave, gargalo })">
+                  :title="acao" @click="marcarGargaloVisto(chave, gargalo)">
                   <span class="btn btn-sm btn-sm-notif" aria-hidden="true">✔</span>
                   <span>Marcar como lido</span>
                 </button>
@@ -164,7 +171,7 @@ import { compartilhar, chaveGet } from "@/utils/requestControl"
 import Swal from "sweetalert2"
 import Chart from "chart.js/auto"
 import { confirmarRealocacao } from '@/utils/realocacao'
-import { chaveDosVistos, carregarVistos, salvarVistos, indicadoresDoAviso, mudouProducao } from '@/utils/avisosDashboard'
+import { chaveDosVistos, carregarVistos, salvarVistos, indicadoresDoGargalo, mudouProducao } from '@/utils/avisosDashboard'
 
 export default {
 
@@ -210,9 +217,6 @@ export default {
       }
       return sugestoes
     },
-    adiadas() {
-      return this.inteligentes.filter(a => a.sugestao && this.vistos[a.chave])
-    },
     podeAnalisar() {
       return [1, 2].includes(useAuthStore().pegar_usuario?.permissoes)
     },
@@ -225,9 +229,6 @@ export default {
         abas.push({
           id: 'realocacoes', nome: 'Realocações', vazio: 'Nenhum gargalo ou sugestão de realocação no momento.',
           itens: this.inteligentes.filter(aviso => !this.vistos[aviso.chave]),
-        }, {
-          id: 'adiadas', nome: 'Adiadas', vazio: 'Nenhuma recomendação adiada.',
-          itens: this.adiadas,
         })
       }
       return abas
@@ -280,20 +281,18 @@ export default {
         this.confirmando = false
       }
     },
-    dispensarAviso(aviso) {
-      this.vistos[aviso.chave] = indicadoresDoAviso(aviso)
+    marcarGargaloVisto(chave, gargalo) {
+      this.vistos[chave] = indicadoresDoGargalo(gargalo)
       salvarVistos(this.chaveVistos, this.vistos)
     },
     revisarVistos() {
-      let mudou = false
-      for (const aviso of this.inteligentes) {
-        const visto = this.vistos[aviso.chave]
-        if (visto && mudouProducao(visto, indicadoresDoAviso(aviso))) {
-          delete this.vistos[aviso.chave]
-          mudou = true
-        }
+      const aviso = this.inteligentes.find(item => item.gargalo)
+      if (!aviso) return
+      const visto = this.vistos[aviso.chave]
+      if (visto && mudouProducao(visto, indicadoresDoGargalo(aviso.gargalo))) {
+        delete this.vistos[aviso.chave]
+        salvarVistos(this.chaveVistos, this.vistos)
       }
-      if (mudou) salvarVistos(this.chaveVistos, this.vistos)
     },
     agendarViradaDoDia() {
       const meiaNoite = new Date().setHours(24, 0, 0, 0)
@@ -576,7 +575,7 @@ export default {
 <style scoped>
 .abas-avisos {
   display: flex;
-  flex: 1;
+  flex: 1 0 100%;
   min-width: 0;
   border-bottom: 1px solid #dce5e1;
 }
@@ -611,6 +610,40 @@ export default {
   line-height: 1.25rem;
   padding: 0 .32rem;
   font-size: .72rem;
+}
+.duracao-sugestao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  width: 100%;
+  padding: .5rem .75rem;
+  background: #f1f8f5;
+  border-radius: .75rem;
+  color: #103c30;
+  font-size: .85rem;
+  font-weight: 600;
+}
+.duracao-sugestao span {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+.duracao-sugestao select {
+  width: auto;
+  min-height: 2.25rem;
+  padding-left: .75rem;
+  border: 1px solid #a3cbb9;
+  border-radius: .55rem;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.duracao-sugestao select:hover { border-color: #00683e; }
+.duracao-sugestao select:focus {
+  border-color: #00683e;
+  box-shadow: 0 0 0 .18rem rgba(0, 104, 62, .18);
 }
 @container (max-width: 421px) {
   .abas-avisos button { flex-direction: column; font-size: .74rem; overflow-wrap: anywhere; }
