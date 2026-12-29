@@ -103,12 +103,12 @@
               </button>
             </div>
 
-            <div v-if="form.modoTempo === 'personalizado'" class="linha-campos">
+            <div v-if="form.modoTempo === 'personalizado'" class="linha-campos" role="group" aria-label="Duração personalizada">
               <button
                 v-for="min in duracoesSugeridas"
                 :key="min"
                 type="button"
-                :class="['chip-min', { ativo: Number(form.minutos) === min }]"
+                class="chip-min" :aria-pressed="Number(form.minutos) === min"
                 @click="form.minutos = min"
               >
                 {{ fmtDuracao(min) }}
@@ -153,28 +153,28 @@
             </small>
 
             <button type="button" class="btn-acao btn-analisar" :disabled="carregando || confirmando" @click="analisar(true)">
-              <i class="bi bi-stars"></i>
+              <i class="bi bi-stars" aria-hidden="true"></i>
               {{ carregando ? 'Analisando...' : 'Analisar realocação' }}
             </button>
           </div>
         </section>
 
         <!-- ── Estados ── -->
-        <div v-if="erro" class="estado-box erro">
-          <i class="bi bi-exclamation-triangle estado-icone"></i>
+        <div v-if="erro" class="estado-box erro" role="alert">
+          <i class="bi bi-exclamation-triangle estado-icone" aria-hidden="true"></i>
           <p>{{ erro }}</p>
           <button type="button" class="btn-acao" @click="analisar">Tentar novamente</button>
         </div>
 
-        <div v-else-if="carregando && !resultado" class="estado-box">
-          <i class="bi bi-arrow-repeat estado-icone girando"></i>
+        <div v-else-if="carregando && !resultado" class="estado-box" role="status">
+          <i class="bi bi-arrow-repeat estado-icone girando" aria-hidden="true"></i>
           <p>Analisando a produção e a eficiência das etapas...</p>
         </div>
 
         <template v-else-if="resultado">
           <!-- ── Aviso de previsão fora do expediente ── -->
           <div v-if="resultado.previsao?.foraDoExpediente" class="aviso-previsao">
-            <i class="bi bi-moon-stars"></i>
+            <i class="bi bi-moon-stars" aria-hidden="true"></i>
             <div>
               <strong>Fora do horário de expediente.</strong>
               Esta análise é uma <strong>previsão</strong> para o próximo período de funcionamento:
@@ -244,9 +244,12 @@
               </div>
 
               <div class="card-indicador">
-                <span class="card-label">{{ minutosFixos ? 'Duração escolhida' : 'Duração recomendada' }}</span>
+                <span class="card-label">{{ minutosFixos ? 'Tempo produtivo' : 'Duração recomendada' }}</span>
                 <span class="card-valor texto-md">
                   {{ duracaoIndicador }}
+                </span>
+                <span v-if="minutosFixos && resultado.janela.intervaloMinutos" class="card-sub">
+                  {{ fmtDuracao(minutosFixos) }} − {{ fmtDuracao(resultado.janela.intervaloMinutos) }} de intervalo
                 </span>
                 <span class="card-sub">Expediente {{ resultado.janela.inicioTurnoLabel }}–{{ resultado.janela.fimTurnoLabel }}</span>
               </div>
@@ -264,7 +267,25 @@
           <p v-if="avisoIA || resultado.explicacaoIA?.aviso" class="medio" role="status">
             {{ avisoIA || resultado.explicacaoIA?.aviso }}
           </p>
-          <p v-if="resultado.explicacaoIA?.texto" class="medio">
+
+          <!-- ── Incerteza da previsão × erro do modelo ── -->
+          <div v-if="recomendacao?.incerteza || resultado.modeloRitmo" class="aviso-modelo" role="status">
+            <span v-if="recomendacao?.incerteza">
+              <strong>Incerteza da previsão:</strong>
+              ±{{ fmtNum(recomendacao.incerteza.incertezaPp) }} p.p.
+              (previsto {{ fmtPct(recomendacao.incerteza.previstoPp) }}, faixa
+              {{ fmtPct(recomendacao.incerteza.minimoPp) }}–{{ fmtPct(recomendacao.incerteza.maximoPp) }}).
+            </span>
+            <span v-if="resultado.modeloRitmo?.ativo">
+              <strong>Erro do modelo:</strong>
+              {{ fmtNum(resultado.modeloRitmo.erroModeloPp) }} p.p.
+              (média histórica: {{ fmtNum(resultado.modeloRitmo.erroHistoricoPp) }} p.p.).
+            </span>
+            <span v-else-if="resultado.modeloRitmo">
+              <strong>Modelo de ritmo:</strong> inativo — {{ labelMotivoModelo }}.
+            </span>
+          </div>
+          <p v-if="recomendacao && resultado.explicacaoIA?.texto" class="medio">
             {{ resultado.explicacaoIA.texto }}
           </p>
 
@@ -326,6 +347,7 @@
                   :class="{ destino: item.campo === 'Destino', queda: item.delta < 0 }">
                   <span>{{ item.rotulo }}</span>
                   <strong>{{ item.etapa }}</strong>
+                  <small v-if="item.historica">Média histórica da etapa → previsão</small>
                   <div class="percentuais">{{ fmtPct(item.antes) }} <span>→</span> <b>{{ fmtPct(item.depois) }}</b></div>
                   <span v-if="item.delta != null" class="variacao">{{ fmtPp(item.delta) }}</span>
                   <small v-else>Sem base de comparação</small>
@@ -345,11 +367,11 @@
                 {{ etapaEmDestaque.metaPendente === 1 ? 'peça pendente' : 'peças pendentes' }} nas OPs em execução.</span>
             </div>
             <div v-if="recomendacao.disponibilidadeOrigem" class="alerta disponibilidade">
-              <i class="bi bi-info-circle"></i>
+              <i class="bi bi-info-circle" aria-hidden="true"></i>
               <span><strong>Possível disponibilidade.</strong> {{ recomendacao.disponibilidadeOrigem }}</span>
             </div>
             <div v-else-if="recomendacao.alertaOrigem" class="alerta">
-              <i class="bi bi-exclamation-octagon"></i>
+              <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
               <span><strong>Risco de gargalo.</strong> {{ recomendacao.alertaOrigem }}</span>
             </div>
 
@@ -367,20 +389,19 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>
                 {{ confirmando ? 'Registrando...' : 'Confirmar realocação' }}
               </button>
-              <button v-if="!recomendacao.avisoSimulacao" type="button" class="btn-secundario"
-                :disabled="fila.length < 2 || confirmando || carregando" @click="moverFila(1)">
-                <i class="bi bi-clock" aria-hidden="true"></i>
-                {{ fila.length > 1 && indiceFila === fila.length - 1 ? 'Rever adiadas' : 'Deixar para depois' }}
+              <button v-if="fila.length > 1" type="button" class="btn-secundario"
+                :disabled="indiceFila === fila.length - 1 || confirmando || carregando" @click="moverFila(1)">
+                Próximo <i class="bi bi-arrow-right" aria-hidden="true"></i>
               </button>
               <button v-if="fila.length > 1" type="button" class="btn-secundario"
                 :disabled="indiceFila === 0 || confirmando || carregando" @click="moverFila(-1)">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Anterior
               </button>
-              <button type="button" class="btn-secundario" :aria-expanded="mostrarDetalhes" @click="mostrarDetalhes = !mostrarDetalhes">
+              <button type="button" class="btn-secundario" aria-controls="calculos-realocacao" :aria-expanded="mostrarDetalhes" @click="mostrarDetalhes = !mostrarDetalhes">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h1m-1 6h1m-1 6h1M8 6h13M8 12h13M8 18h13" /></svg>
                 {{ mostrarDetalhes ? 'Ocultar cálculos' : 'Ver cálculos' }}
               </button>
-              <span class="acoes-rapidas">
+              <span class="acoes-rapidas" role="group" aria-label="Duração da simulação">
                 <span role="status">{{ refazendoAnalise ? 'Refazendo a análise...' : 'Simular por:' }}</span>
                 <button v-for="min in [30, 60, 120]" :key="min" type="button" class="btn-min"
                   :aria-pressed="minutosFixos === min"
@@ -396,7 +417,7 @@
               <span><strong v-if="recomendacao.confianca === 'baixa'">Histórico curto ou muito variável. </strong>{{ recomendacao.aviso }}</span>
             </p>
 
-            <div v-if="mostrarDetalhes" class="detalhes">
+            <div v-show="mostrarDetalhes" id="calculos-realocacao" class="detalhes">
               <ul class="lista-detalhes">
                 <template v-if="resultado.demandaDestino">
                   <li><span>Peças pendentes no destino</span><strong>{{ resultado.demandaDestino.pendente }}</strong></li>
@@ -407,7 +428,11 @@
                 <li><span>Histórico individual na origem</span><strong>{{ fmtPct(recomendacao.eficienciaOrigem) }}</strong></li>
                 <li><span>Histórico individual no destino</span><strong>{{ fmtPct(recomendacao.eficienciaDestino) }}</strong></li>
                 <li><span>Impacto na etapa de origem</span><strong>{{ fmtPp(recomendacao.deltaOrigemPp) }}</strong></li>
-                <li><span>Impacto na etapa de destino</span><strong>{{ fmtPp(recomendacao.deltaDestinoPp) }}</strong></li>
+                <li v-if="recomendacao.referenciaHistoricaDestino">
+                  <span>Diferença em relação à média histórica do destino</span>
+                  <strong>{{ fmtPp(recomendacao.referenciaHistoricaDestino.diferencaPp) }}</strong>
+                </li>
+                <li v-else><span>Impacto na etapa de destino</span><strong>{{ fmtPp(recomendacao.deltaDestinoPp) }}</strong></li>
                 <li><span>Peças adicionais estimadas no destino</span><strong>+{{ recomendacao.pecasAdicionaisDestino }}</strong></li>
                 <li><span>Peças a menos previstas na origem</span><strong>−{{ recomendacao.pecasPerdidasOrigem }}</strong></li>
                 <template v-if="resultado.previsaoPecas">
@@ -420,6 +445,10 @@
                 <li><span>Modo de tempo analisado</span><strong class="texto">{{ labelModo }}</strong></li>
                 <li><span>Base de cálculo</span><strong class="texto">{{ baseLabel }}</strong></li>
                 <li><span>Previsão do ritmo</span><strong class="texto">{{ metodoPrevisao(recomendacao) }}</strong></li>
+                <li v-if="recomendacao.incerteza">
+                  <span>Margem de incerteza no destino</span>
+                  <strong>±{{ fmtNum(recomendacao.incerteza.incertezaPp) }} p.p. ({{ recomendacao.incerteza.base }})</strong>
+                </li>
               </ul>
             </div>
           </section>
@@ -451,9 +480,9 @@
           <!-- ── Comparação antes/depois + gráfico ── -->
           <section class="grid-comparacao">
             <div class="card-padrao">
-              <h2 class="titulo-secao"><i class="bi bi-arrow-left-right"></i> {{ recomendacao ? 'Comparação das projeções' : 'Antes × depois' }}</h2>
+              <h2 id="titulo-comparacao" class="titulo-secao"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> {{ recomendacao ? 'Comparação das projeções' : 'Antes × depois' }}</h2>
               <div class="tabela-scroll">
-                <table class="tabela">
+                <table class="tabela" aria-labelledby="titulo-comparacao">
                   <thead>
                     <tr>
                       <th>Indicador</th>
@@ -468,6 +497,9 @@
                         <small v-if="linha.unidade === 'pecas' && linha.atual == null" class="d-block neutro">
                           Roteiro ou tempos insuficientes.
                         </small>
+                        <small v-else-if="linha.unidade === 'pecas' && !capacidade" class="d-block neutro">
+                          Peças equivalentes pelo tempo das etapas.
+                        </small>
                       </td>
                       <td class="num">{{ linha.atual?.toLocaleString('pt-BR') ?? '—' }}</td>
                       <td class="num destaque-valor">{{ linha.simulado?.toLocaleString('pt-BR') ?? '—' }}</td>
@@ -478,9 +510,9 @@
             </div>
 
             <div class="card-padrao">
-              <h2 class="titulo-secao"><i class="bi bi-bar-chart-line"></i> {{ recomendacao ? 'Eficiência projetada' : 'Eficiência: atual × simulada' }}</h2>
+              <h2 id="titulo-eficiencia" class="titulo-secao"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> {{ recomendacao ? 'Eficiência projetada' : 'Eficiência: atual × simulada' }}</h2>
               <div class="grafico-wrap">
-                <canvas ref="graficoCanvas"></canvas>
+                <canvas ref="graficoCanvas" role="img" aria-labelledby="titulo-eficiencia"></canvas>
               </div>
               <small v-if="!comparativoDisponivel" class="neutro">Sem dados para comparar a eficiência.</small>
               <small v-else-if="!recomendacao" class="neutro">Sem realocação, a eficiência simulada permanece igual à atual.</small>
@@ -489,10 +521,10 @@
 
           <!-- ── Classificação das etapas ── -->
           <section v-if="etapasAnalisadas.length" class="card-padrao">
-            <h2 class="titulo-secao"><i class="bi bi-list-check"></i> Etapas analisadas</h2>
+            <h2 id="titulo-etapas" class="titulo-secao"><i class="bi bi-list-check" aria-hidden="true"></i> Etapas analisadas</h2>
 
             <div class="tabela-scroll">
-              <table class="tabela tabela-etapas">
+              <table class="tabela tabela-etapas" aria-labelledby="titulo-etapas">
                 <thead>
                   <tr>
                     <th>Etapa</th>
@@ -529,70 +561,67 @@
             </div>
           </section>
 
-          <!-- ── Profissionais elegíveis ── -->
-          <section v-if="resultado.etapaPrioritaria" class="card-padrao">
-            <h2 class="titulo-secao"><i class="bi bi-people"></i> Profissionais elegíveis para {{ resultado.etapaPrioritaria?.descricao }}</h2>
-
-            <div v-if="!resultado.profissionaisElegiveis.length" class="vazio">
-              Nenhum profissional elegível no período escolhido. É necessário ter produção registrada na etapa de destino.
+          <section v-if="resultado.etapaPrioritaria || candidatos.length" class="card-padrao">
+            <h2 id="titulo-candidatos" class="titulo-secao">
+              <i class="bi bi-people" aria-hidden="true"></i> Análise de oportunidades de realocação
+            </h2>
+            <div v-if="!candidatos.length" class="vazio">
+              Nenhum profissional elegível para {{ resultado.etapaPrioritaria?.descricao }} no período escolhido.
             </div>
-
             <div v-else class="tabela-scroll">
-              <table class="tabela tabela-elegiveis">
+              <table class="tabela tabela-candidatos" aria-labelledby="titulo-candidatos">
                 <thead>
                   <tr>
-                    <th>Profissional</th>
-                    <th>Origem</th>
-                    <th class="num">Eficiência origem</th>
-                    <th class="num">Eficiência destino</th>
-                    <th class="num">Tempo disponível</th>
-                    <th>Confiança</th>
+                    <th scope="col">Profissional</th>
+                    <th scope="col">Origem → Destino</th>
+                    <th scope="col" class="num">Eficiência no destino</th>
+                    <th scope="col" class="num">Duração sugerida</th>
+                    <th scope="col" class="num">Ganho geral</th>
+                    <th scope="col">Situação</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr v-for="prof in resultado.profissionaisElegiveis" :key="prof.funcionarioEmail">
-                    <td>{{ prof.funcionario }}</td>
-                    <td>{{ prof.etapaOrigem }}</td>
-                    <td class="num">{{ fmtPct(prof.eficienciaOrigem) }}</td>
-                    <td class="num">
-                      {{ fmtPct(prof.eficienciaDestino) }}
-                    </td>
-                    <td class="num">{{ fmtDuracao(prof.tempoDisponivelMin) }}</td>
+                <tbody v-for="({ chave, prof, op, situacao }, i) in candidatos" :key="chave">
+                  <tr class="linha-candidato" :class="{ aberta: expandida === chave }" @click="alternarLinha(chave)">
                     <td>
-                      <span :class="['badge-confianca', prof.confianca]">{{ prof.confianca }}</span>
+                      <button class="abrir-candidato" type="button" :aria-expanded="expandida === chave"
+                        :aria-controls="'detalhe-candidato-' + i" @click.stop="alternarLinha(chave)">
+                        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/>
+                        </svg>
+                        {{ prof.funcionario }}
+                        <span class="visually-hidden">para {{ prof.etapaDestino }}</span>
+                      </button>
                     </td>
+                    <td>{{ prof.etapaOrigem }} → {{ prof.etapaDestino }}</td>
+                    <td class="num">{{ fmtPct(prof.eficienciaDestino) }}</td>
+                    <td class="num">{{ op?.duracaoLabel || '—' }}</td>
+                    <td class="num" :class="{ bom: op?.deltaGeralPp > 0, ruim: op?.deltaGeralPp < 0 }">
+                      {{ fmtPp(op?.deltaGeralPp) }}
+                    </td>
+                    <td><span :class="['situacao-candidato', situacao]">{{ rotulosSituacao[situacao] }}</span></td>
                   </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-
-          <!-- ── Outras oportunidades ── -->
-          <section v-if="oportunidades.length" class="card-padrao">
-            <h2 class="titulo-secao"><i class="bi bi-shuffle"></i> Outras oportunidades simuladas</h2>
-            <div class="tabela-scroll">
-              <table class="tabela">
-                <thead>
-                  <tr>
-                    <th>Profissional</th>
-                    <th>Trajeto</th>
-                    <th class="num">Duração</th>
-                    <th class="num">Δ geral</th>
-                    <th class="num">Δ origem</th>
-                    <th class="num">Δ destino</th>
-                    <th>Confiança</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="op in oportunidades" :key="`${op.funcionarioEmail}-${op.etapaDestinoId}`">
-                    <td>{{ op.funcionario }}</td>
-                    <td>{{ op.etapaOrigem }} → {{ op.etapaDestino }}</td>
-                    <td class="num">{{ op.duracaoLabel }}</td>
-                    <td class="num" :class="op.deltaGeralPp > 0 ? 'bom' : 'ruim'">{{ fmtPp(op.deltaGeralPp) }}</td>
-                    <td class="num">{{ fmtPp(op.deltaOrigemPp) }}</td>
-                    <td class="num">{{ fmtPp(op.deltaDestinoPp) }}</td>
-                    <td><span :class="['badge-confianca', op.confianca]">{{ op.confianca }}</span></td>
+                  <tr v-show="expandida === chave" :id="'detalhe-candidato-' + i">
+                    <td colspan="6" class="detalhe-candidato">
+                      <dl>
+                        <div><dt>Eficiência na origem</dt><dd>{{ fmtPct(prof.eficienciaOrigem) }}</dd></div>
+                        <div><dt>Eficiência no destino</dt><dd>{{ fmtPct(prof.eficienciaDestino) }}</dd></div>
+                        <div><dt>Tempo disponível</dt><dd>{{ prof.tempoDisponivelMin == null ? '—' : fmtDuracao(prof.tempoDisponivelMin) }}</dd></div>
+                        <div><dt>Impacto na origem</dt><dd>{{ fmtPp(op?.deltaOrigemPp) }}</dd></div>
+                        <div>
+                          <dt>Impacto no destino</dt>
+                          <dd>{{ fmtPp(op?.referenciaHistoricaDestino?.diferencaPp ?? op?.deltaDestinoPp) }}
+                            <small v-if="op?.referenciaHistoricaDestino">vs. média histórica</small>
+                          </dd>
+                        </div>
+                        <div><dt>Confiança</dt><dd>
+                          <span :class="['badge-confianca', prof.confianca]">
+                            {{ prof.confianca === 'intermediaria' ? 'Intermediária' : prof.confianca }}
+                          </span>
+                        </dd></div>
+                      </dl>
+                      <p v-if="!op">{{ prof.motivo || 'O profissional é elegível, mas a análise não sugeriu uma realocação para este trajeto.' }}</p>
+                      <p v-else-if="op.avisoSimulacao || op.alertaOrigem">{{ op.avisoSimulacao || op.alertaOrigem }}</p>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -604,6 +633,15 @@
             <h2 id="titulo-historico" class="titulo-secao">
               <i class="bi bi-clock-history" aria-hidden="true"></i> Últimas decisões registradas
             </h2>
+            <p v-if="calibracao?.comRealizado" class="hint">
+              <i class="bi bi-bullseye" aria-hidden="true"></i>
+              <span>
+                {{ calibracao.comRealizado }} de {{ calibracao.encerradas }}
+                {{ calibracao.encerradas === 1 ? 'realocação encerrada' : 'realocações encerradas' }} com produção medida.
+                Erro médio absoluto: <strong>{{ fmtNum(calibracao.erroMedioAbsolutoPp) }} p.p.</strong>
+                · viés médio: <strong>{{ fmtPp(calibracao.viesMedioPp) }}</strong>.
+              </span>
+            </p>
 
             <div v-if="erroHistorico" class="vazio">Não foi possível atualizar as decisões.
               <button type="button" class="btn-secundario" @click="carregarHistorico">Tentar novamente</button>
@@ -622,6 +660,7 @@
                     <th class="num">Término previsto</th>
                     <th class="num">Previsto (geral)</th>
                     <th class="num">Realizado (destino)</th>
+                    <th class="num">Erro (p.p.)</th>
                     <th class="acoes-decisao">Ações</th>
                   </tr>
                 </thead>
@@ -632,8 +671,9 @@
                     <td>{{ item.etapaOrigem || item.etapaOrigemId }} → {{ item.etapaDestino || item.etapaDestinoId }}</td>
                     <td>
                       <span :class="['badge-confianca', { alta: emAndamento(item) }]">
-                        {{ emAndamento(item) ? 'Em andamento' : (item.status === 'revertida' ? 'Revertida' : 'Período encerrado') }}
+                        {{ emAndamento(item) ? 'Em andamento' : (item.status === 'revertida' ? 'Revertida' : item.status === 'encerrada' ? 'Encerrada' : 'Período encerrado') }}
                       </span>
+                      <small v-if="emAndamento(item)" class="tempo-restante">{{ tempoRestante(item) }} min restantes</small>
                     </td>
                     <td class="num">{{ fmtDuracao(item.duracaoMinutos) }}</td>
                     <td class="num">{{ fmtData(item.terminoPrevisto) }}</td>
@@ -644,9 +684,10 @@
                     </td>
                     <td class="num">
                       {{ item.realizado.eficienciaDestino == null
-                        ? 'Aguardando produção'
+                        ? (item.status === 'encerrada' ? 'Sem produção registrada' : 'Aguardando produção')
                         : fmtPct(item.realizado.eficienciaDestino) }}
                     </td>
+                    <td class="num">{{ item.erroAbsolutoPp == null ? '—' : fmtNum(item.erroAbsolutoPp) }}</td>
                     <td class="acoes-decisao">
                       <button v-if="item.reversivel" type="button" class="btn-desfazer"
                         :aria-label="'Desfazer realocação de ' + item.funcionario" @click="reverter(item)">
@@ -673,10 +714,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { io } from 'socket.io-client'
-import AlertaConfirmacao from '@/services/alertaConfirmacao'
+import { confirmarRealocacao } from '@/utils/realocacao'
 import Chart from 'chart.js/auto'
 
 import SidebarNav from '@/components/Sidebar.vue'
+import { useRoute } from 'vue-router'
 import api from '@/Axios'
 import { useAuthStore } from '@/store/store'
 import { jsPDF } from 'jspdf'
@@ -684,6 +726,7 @@ import autoTable from 'jspdf-autotable'
 import { saveAs } from 'file-saver'
 
 const store = useAuthStore()
+const route = useRoute()
 
 const form = reactive({
   modoTempo: 'restante',
@@ -746,12 +789,18 @@ const resultado = computed(() => {
   }
 })
 const historico = ref([])
+const calibracao = ref(null)
 const erroHistorico = ref(false)
 const agoraHistorico = ref(Date.now())
 let atualizarPeriodo
 
 function emAndamento(item) {
   return item.status === 'confirmada' && agoraHistorico.value < Date.parse(item.terminoPrevisto)
+}
+function tempoRestante(item) {
+  if (!emAndamento(item)) return 0
+  const ms = Date.parse(item.terminoPrevisto) - agoraHistorico.value
+  return Math.max(0, Math.ceil(ms / 60000))
 }
 const confirmando = ref(false)
 
@@ -805,21 +854,25 @@ const comparativo = computed(() => {
   return [{ indicador: 'Eficiência geral', atual, simulado: atual }]
 })
 const recomendacao = computed(() => resultado.value?.recomendacao || null)
+const capacidade = computed(() => recomendacao.value?.projecaoCapacidade)
 const minutosFixos = computed(() => resultado.value?.parametros?.duracaoFixa ? resultado.value.parametros.minutos : null)
-const rotuloSem = computed(() => recomendacao.value ? 'Sem realocação' : 'Atual')
+const rotuloSem = computed(() => {
+  if (!recomendacao.value) return 'Atual'
+  return recomendacao.value.referenciaHistoricaDestino ? 'Referência' : 'Sem realocação'
+})
 const rotuloCom = computed(() => recomendacao.value ? 'Com realocação' : 'Simulado')
 const impactos = computed(() => {
   const r = recomendacao.value
   if (!r) return []
   return [
-    { rotulo: 'Etapa de destino', campo: 'Destino', etapa: r.etapaDestino },
+    { rotulo: 'Etapa de destino', campo: 'Destino', etapa: r.etapaDestino, historica: r.referenciaHistoricaDestino },
     { rotulo: 'Etapa de origem', campo: 'Origem', etapa: r.etapaOrigem },
     { rotulo: 'Resultado', campo: 'Geral', etapa: 'Eficiência geral' },
   ].map(item => ({
     ...item,
-    antes: r.antes['eficiencia' + item.campo],
+    antes: item.historica?.eficiencia ?? r.antes['eficiencia' + item.campo],
     depois: r.depois['eficiencia' + item.campo],
-    delta: r['delta' + item.campo + 'Pp'],
+    delta: item.historica?.diferencaPp ?? r['delta' + item.campo + 'Pp'],
   }))
 })
 const etapaEmDestaque = computed(() => resultado.value?.etapaPrioritaria)
@@ -829,19 +882,68 @@ const tituloDemanda = computed(() => {
   return demanda.pendente ? 'A equipe prevista deve atender à demanda' : 'Etapa sem peças pendentes'
 })
 const gargaloEmDestaque = computed(() => !tituloDemanda.value && etapaEmDestaque.value?.podeSerPrioridade)
-const oportunidades = computed(() => [
-  ...fila.value.slice(indiceFila.value + 1),
-  ...fila.value.slice(0, indiceFila.value),
-])
+const expandida = ref(null)
+function alternarLinha(chave) {
+  expandida.value = expandida.value === chave ? null : chave
+}
+
+const rotulosSituacao = {
+  recomendada: 'Recomendada',
+  alternativa: 'Alternativa',
+  elegivel: 'Apenas elegível',
+  hipotetica: 'Simulação hipotética',
+}
+
+function chaveTrajeto(p) {
+  return JSON.stringify([p.funcionarioEmail, p.etapaOrigemId, p.etapaDestinoId])
+}
+
+const candidatos = computed(() => {
+  const dados = analise.value
+  if (!dados) return []
+  const perfis = new Map()
+  for (const destino of [dados, ...Object.values(dados.destinosFila || {})]) {
+    for (const prof of destino.profissionaisElegiveis || []) {
+      perfis.set(chaveTrajeto(prof), prof)
+    }
+  }
+
+  // A fila já está ordenada pelo benefício, considerando a perda na origem.
+  const linhas = fila.value.map((op, indice) => {
+    const chave = chaveTrajeto(op)
+    const prof = perfis.get(chave) || op
+    perfis.delete(chave)
+    const situacao = op.avisoSimulacao ? 'hipotetica' : indice === 0 ? 'recomendada' : 'alternativa'
+    return { chave, prof, op, situacao }
+  })
+  for (const [chave, prof] of perfis) {
+    linhas.push({ chave, prof, situacao: 'elegivel' })
+  }
+  return linhas
+})
 
 
 function metodoPrevisao(op) {
   return op.metodoPrevisao === 'ridge' ? 'Regressão Ridge' : 'Média histórica'
 }
 
+const MOTIVOS_MODELO = {
+  historico_insuficiente: 'histórico insuficiente',
+  sem_melhoria: 'sem melhora sobre a média histórica',
+  indisponivel: 'modelo indisponível',
+}
+const labelMotivoModelo = computed(() =>
+  MOTIVOS_MODELO[resultado.value?.modeloRitmo?.motivo] || 'sem ganho comprovado sobre a média histórica',
+)
+
+function fmtNum(valor) {
+  if (valor == null || Number.isNaN(Number(valor))) return '—'
+  return Number(valor).toFixed(1).replace('.', ',')
+}
+
 const baseLabel = computed(() => {
   if (!base.value) return '—'
-  if (minutosFixos.value) return `simulação de ${fmtDuracao(minutosFixos.value)} com os demais profissionais nos horários previstos`
+  if (minutosFixos.value) return `simulação de ${duracaoIndicador.value} de produção com os demais profissionais nos horários previstos`
   const janela = resultado.value.janela
   if (janela.foraDoExpediente) return `somente o turno previsto de ${fmtDataCurta(janela.diaConsiderado)}`
   return base.value.minutosRealizadosNaSimulacao > 0
@@ -919,6 +1021,7 @@ async function analisar(comIA = false, manterAberta = false, minutos = null) {
       { headers: authHeaders(), timeout: 30000 },
     )
     const anterior = manterAberta && recomendacao.value
+    expandida.value = null
     analise.value = data
     indiceFila.value = anterior ? Math.max(0, fila.value.findIndex(r =>
       r.funcionarioEmail === anterior.funcionarioEmail &&
@@ -945,6 +1048,25 @@ async function analisar(comIA = false, manterAberta = false, minutos = null) {
   }
 }
 
+function linhasProjecao(r) {
+  const referencia = r.referenciaHistoricaDestino
+  const linhas = [
+    ['Capacidade sem realocação', r.antes.capacidade ?? '—'],
+    ['Capacidade com realocação', r.depois.capacidade ?? '—'],
+  ]
+  if (r.projecaoCapacidade) {
+    linhas.push(['Média histórica do dia da semana (peças)', r.projecaoCapacidade.media])
+    if (r.projecaoCapacidade.limitado) linhas.push(['Ganho em peças', 'Limitado por risco de gargalo'])
+  } else if (r.antes.capacidade != null) linhas.push(['Base da capacidade', 'Peças equivalentes pelo tempo das etapas'])
+  if (!referencia) return linhas
+  return [
+    ...linhas,
+    ['Média histórica da etapa de destino', fmtPct(referencia.eficiencia)],
+    ['Eficiência prevista no destino', fmtPct(r.depois.eficienciaDestino)],
+    ['Diferença em relação à média histórica', fmtPp(referencia.diferencaPp)],
+  ]
+}
+
 function exportarCSV() {
   if (!resultado.value) return
   const r = resultado.value
@@ -962,6 +1084,7 @@ function exportarCSV() {
     linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
     linhas.push(['Confiança', r.recomendacao.confianca])
     linhas.push(['Ganho geral (pp)', r.recomendacao.deltaGeralPp])
+    linhas.push(...linhasProjecao(r.recomendacao))
   }
   if (r.explicacaoIA?.opcoes?.length) {
     linhas.push(['', ''])
@@ -992,6 +1115,7 @@ function exportarPDF() {
     linhas.push([r.recomendacao.avisoSimulacao ? 'Simulação' : 'Recomendação', r.recomendacao.funcionario])
     if (r.recomendacao.avisoSimulacao) linhas.push(['Aviso', r.recomendacao.avisoSimulacao])
     linhas.push(['Trajeto', `${r.recomendacao.etapaOrigem} -> ${r.recomendacao.etapaDestino}`])
+    linhas.push(...linhasProjecao(r.recomendacao))
     linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
     linhas.push(['Confiança', r.recomendacao.confianca])
   }
@@ -1030,6 +1154,7 @@ async function carregarHistorico() {
       params: { limite: 5 },
     })
     historico.value = data.registros || []
+    calibracao.value = data.calibracao || null
     erroHistorico.value = false
     clearInterval(atualizarPeriodo)
     const diferenca = data.agora ? Date.parse(data.agora) - Date.now() : 0
@@ -1063,67 +1188,13 @@ async function refazerCom(minutos) {
 }
 
 async function confirmar() {
-  if (!recomendacao.value || recomendacao.value.avisoSimulacao || confirmando.value || carregando.value) return
-
+  if (confirmando.value || carregando.value) return
   const r = recomendacao.value
-  const confirmacao = await AlertaConfirmacao.fire({
-    title: 'Confirmar realocação?',
-    html:
-      `<strong>${r.funcionario}</strong> de <strong>${r.etapaOrigem}</strong> ` +
-      `para <strong>${r.etapaDestino}</strong> por <strong>${r.duracaoLabel}</strong>.<br><br>` +
-      '<small>O período começa na confirmação. Durante esse tempo, o profissional ficará fora das novas recomendações. ' +
-      'A produção e a etapa cadastrada permanecem inalteradas.</small>',
-    icon: 'question',
-    showCancelButton: true,
-    confirmButtonText: 'Confirmar',
-    cancelButtonText: 'Cancelar',
-    confirmButtonColor: '#059669',
-  })
-
-  if (!confirmacao.isConfirmed || confirmando.value || carregando.value || r !== recomendacao.value) return
-
   confirmando.value = true
   try {
-    await api.post(
-      '/inteligencia-produtiva/confirmar-realocacao',
-      {
-        funcionarioEmail: r.funcionarioEmail,
-        etapaOrigemId: r.etapaOrigemId,
-        etapaDestinoId: r.etapaDestinoId,
-        duracaoMinutos: r.duracaoMinutos,
-        modoTempo: resultado.value?.parametros?.modoTempo || 'personalizado',
-        confianca: r.confianca,
-        eficienciaGeralAntes: r.antes.eficienciaGeral,
-        eficienciaGeralDepois: r.depois.eficienciaGeral,
-        eficienciaOrigemAntes: r.antes.eficienciaOrigem,
-        eficienciaOrigemDepois: r.depois.eficienciaOrigem,
-        eficienciaDestinoAntes: r.antes.eficienciaDestino,
-        eficienciaDestinoDepois: r.depois.eficienciaDestino,
-        capacidadeAntes: r.antes.capacidade,
-        capacidadeDepois: r.depois.capacidade,
-        justificativa: r.justificativa,
-        geradoEm: resultado.value?.geradoEm,
-      },
-      { headers: authHeaders() },
-    )
-
-    AlertaConfirmacao.fire({
-      icon: 'success',
-      title: 'Decisão registrada',
-      text: 'Acompanhe o período da realocação em Últimas decisões registradas.',
-      confirmButtonColor: '#059669',
-    })
-  } catch (e) {
-    // O interceptor já avisa quando outra aba confirmou a realocação.
-    if (e.response?.status !== 409) {
-      AlertaConfirmacao.fire({
-        icon: 'error',
-        title: 'Não foi possível registrar',
-        text: e?.response?.data?.message || 'Tente novamente.',
-        confirmButtonColor: '#059669',
-      })
-      return
-    }
+    const atualizar = await confirmarRealocacao(r, resultado.value,
+      () => !carregando.value && r === recomendacao.value)
+    if (!atualizar) return
   } finally {
     confirmando.value = false
   }
@@ -1254,9 +1325,27 @@ function agendarAtualizacao() {
   }, 800)
 }
 
+async function abrirAnaliseInicial() {
+  const sugestao = window.history.state?.sugestaoDashboard
+  const etapa = Number(route.query.etapa)
+  if (Number.isInteger(etapa) && etapa > 0) form.etapaDestinoId = etapa
+  await analisar()
+  if (!sugestao || !analise.value) return
+  const indice = fila.value.findIndex(r => r.funcionarioEmail === sugestao.funcionarioEmail &&
+    r.etapaOrigemId === sugestao.etapaOrigemId && r.etapaDestinoId === sugestao.etapaDestinoId)
+  if (indice < 0) {
+    avisoIA.value = 'Essa recomendação não está mais disponível. A análise foi atualizada.'
+    return
+  }
+  indiceFila.value = indice
+  mostrarRecomendacao.value = true
+  await nextTick()
+  document.getElementById('analise-realocacao')?.scrollIntoView({ block: 'start' })
+}
+
 onMounted(() => {
   telaEstreita.addEventListener('change', ajustarDestino)
-  analisar()
+  abrirAnaliseInicial()
   const cnpj = store.pegar_usuario?.cnpj
   if (cnpj) {
     socket = io('https://linhatex.cloud', { transports: ['websocket'] })
@@ -1587,7 +1676,7 @@ onBeforeUnmount(() => {
   transition: all 0.15s;
 }
 
-.chip-min.ativo {
+.chip-min[aria-pressed="true"] {
   background: var(--verde-600);
   border-color: var(--verde-600);
   color: #fff;
@@ -2376,8 +2465,81 @@ onBeforeUnmount(() => {
   text-align: right;
 }
 
+.linha-candidato { cursor: pointer; }
+.linha-candidato:hover, .linha-candidato.aberta { background: #f3faf6; }
+.linha-candidato .abrir-candidato {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  padding: .3rem 0;
+  background: transparent;
+  color: var(--tinta);
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.abrir-candidato svg { color: var(--verde-800); flex-shrink: 0; }
+.aberta .abrir-candidato svg { transform: rotate(90deg); }
+.abrir-candidato:focus-visible { outline: 2px solid var(--verde-800); }
+.situacao-candidato {
+  display: inline-block;
+  padding: .25rem .65rem;
+  border-radius: 1rem;
+  font-size: .76rem;
+  font-weight: 600;
+  background: #eef2f5;
+  color: #475569;
+}
+.situacao-candidato.recomendada { background: var(--verde-100); color: var(--verde-800); }
+.situacao-candidato.alternativa { background: #e7f0ff; color: #214f98; }
+.situacao-candidato.hipotetica { background: var(--alerta-fundo); color: var(--alerta); }
+.tabela .detalhe-candidato {
+  background: #f8fbfa;
+  white-space: normal;
+  padding: 1rem;
+}
+.detalhe-candidato dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+.detalhe-candidato dt { font-size: .78rem; color: var(--tinta-suave); }
+.detalhe-candidato dd { margin: .25rem 0 0; }
+.detalhe-candidato p { margin: .8rem 0 0; color: var(--tinta-suave); }
+@media (max-width: 1100px) {
+  .tabela-candidatos, .tabela-candidatos tbody, .tabela-candidatos tr { display: block; }
+  .tabela-candidatos thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .tabela-candidatos tbody { border-bottom: 1px solid var(--borda); }
+  .tabela-candidatos .linha-candidato {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: .6rem;
+  }
+  .tabela-candidatos .linha-candidato td {
+    padding: .25rem;
+    white-space: normal;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .linha-candidato td:nth-child(6) { grid-area: 1 / 2; }
+  .linha-candidato td:nth-child(2) { grid-column: 1 / -1; }
+  .tabela-candidatos .linha-candidato .num {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+  }
+  .linha-candidato .num::before { color: var(--tinta-suave); }
+  .linha-candidato td:nth-child(3)::before { content: 'Eficiência no destino'; }
+  .linha-candidato td:nth-child(4)::before { content: 'Duração sugerida'; }
+  .linha-candidato td:nth-child(5)::before { content: 'Ganho geral'; }
+  .tabela-candidatos .detalhe-candidato { display: block; }
+}
+
 .tabela-etapas .num,
-.tabela-elegiveis .num,
+.tabela-candidatos .num,
 .tabela-historico .num {
   text-align: center;
 }

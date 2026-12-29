@@ -491,8 +491,12 @@ model RealocacaoInteligente {
   eficienciaGeralDepois   Float?
   eficienciaOrigemAntes   Float?
   eficienciaOrigemDepois  Float?
-  eficienciaDestinoAntes  Float?
+    eficienciaDestinoAntes   Float?
   eficienciaDestinoDepois Float?
+  realizadoEm             DateTime?
+  eficienciaDestinoRealizada Float?
+  diferencaDestinoPp      Float?
+  erroAbsolutoPp          Float?
   capacidadeAntes         Int?
   capacidadeDepois        Int?
   justificativa           String?  @db.Text
@@ -503,6 +507,38 @@ model RealocacaoInteligente {
 
   @@index([estabelecimentoCnpj, criadoEm])
   @@index([funcionarioEmail])
+}
+
+// Resumo diário de produção por profissional, etapa e OP.
+// Alimenta a Inteligência Produtiva sem reler toda a tabela Producao.
+model ResumoDiarioProducao {
+  id                    Int      @id @default(autoincrement())
+  estabelecimentoCnpj   String
+  dia                   String
+  funcionarioEmail      String
+  etapaId               Int
+  // 0 quando não há OP: o índice único do MySQL ignora linhas com NULL.
+  opId                  Int      @default(0)
+  registros             Int      @default(0)
+  producao              Float    @default(0)
+  producaoPonderada     Float    @default(0)
+  tempoTrabalhado       Float    @default(0)
+  minutoInicio          Int?
+  ultimoMinuto          Int?
+  atualizadoEm          DateTime @updatedAt
+
+  @@unique([estabelecimentoCnpj, dia, funcionarioEmail, etapaId, opId], map: "ResumoDiarioProducao_chave_unica")
+  @@index([estabelecimentoCnpj, dia])
+}
+
+// Controle de quais dias já foram agregados no resumo diário.
+model ResumoDiarioSync {
+  id                  Int      @id @default(autoincrement())
+  estabelecimentoCnpj String
+  dia                 String
+  atualizadoEm        DateTime @updatedAt
+
+  @@unique([estabelecimentoCnpj, dia])
 }
 
 model Leads {

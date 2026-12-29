@@ -1,6 +1,5 @@
-const { PrismaClient } = require('@prisma/client');
-
-const prisma = new PrismaClient();
+const prisma = require('./config/prisma');
+const { atualizarResumosDosDias } = require('./Services/resumoDiarioService');
 
 const CORRECAO = {
   '13:30': { hora_registro: '08:00', horaNumero: 8 },
@@ -30,7 +29,10 @@ async function main() {
       id_funcionario: true,
       id_da_op: true,
       id_da_funcao: true,
+      id_Estabelecimento: true,
       quantidade_pecas: true,
+      data_inicio: true,
+      dataReferencia: true,
       hora_registro: true,
       horaNumero: true,
       tipoRegistro: true
@@ -94,17 +96,33 @@ async function main() {
     await prisma.$transaction(queriesFinais);
   }
 
+  // Reagrega os resumos diários dos dias afetados (um por estabelecimento).
+  const diasPorCnpj = new Map();
+  for (const r of registros) {
+    if (!r.id_Estabelecimento) continue;
+    const dia = r.data_inicio || r.dataReferencia || inicio;
+    if (!diasPorCnpj.has(r.id_Estabelecimento)) diasPorCnpj.set(r.id_Estabelecimento, []);
+    diasPorCnpj.get(r.id_Estabelecimento).push(dia);
+  }
+  for (const [cnpj, dias] of diasPorCnpj) {
+    await atualizarResumosDosDias(cnpj, dias);
+  }
+
   console.log('\n====================================');
   console.log('CORREÇÃO CONCLUÍDA COM SUCESSO');
   console.log(`Registros alterados: ${registros.length}`);
   console.log('====================================');
 }
 
-main()
-  .catch((error) => {
-    console.error('\nERRO AO CORRIGIR:', error);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+module.exports = { main };
+
+if (require.main === module) {
+  main()
+    .catch((error) => {
+      console.error('\nERRO AO CORRIGIR:', error);
+      process.exit(1);
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}

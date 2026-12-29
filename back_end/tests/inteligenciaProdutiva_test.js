@@ -204,6 +204,39 @@ function testarPrevisaoPecas() {
     data_inicio: new Date(dia), id_da_op: 1, id_da_funcao: etapa, quantidade_pecas: quantidade,
   })
   const hoje = '2026-12-20'
+  {
+    const dia = '2026-12-24'
+    const dados = {
+      dia, hoje: dia, finais: new Map([[1, new Set([2])]]),
+      historico: [
+        registro('2026-11-19', 2, 5000), registro('2026-11-26', 2, 1000),
+        registro('2026-12-03', 2, 1400), registro('2026-12-10', 2, 1600),
+        registro('2026-12-17', 2, 500), registro('2026-12-17', 2, -500),
+        registro('2026-12-17', 1, 300), registro('2026-12-23', 2, 900),
+        registro(dia, 2, 250),
+      ],
+      realizadas: [registro(dia, 2, 250)],
+    }
+    const referencia = service.referenciaCapacidade(dados)
+    igual('Quintas completas incluem a quinta zerada por estorno', referencia.media, 1000)
+    igual('Realizado hoje fica fora da média', referencia.concluidas, 250)
+    igual('Sem histórico de conclusões usa o roteiro', service.referenciaCapacidade({ ...dados, historico: [] }), null)
+    const opcoes = {
+      referencia: { ...referencia, equipeHabitual: 2 }, jornada: 480, periodo: 360,
+      janela: { dentroDoExpediente: true, inicioTurno: 480, expedienteConhecido: true },
+      agoraMinutos: 600, equipe: [{ minutos: 360 }, { minutos: 360 }],
+    }
+    const projetar = ajustes => service.projetarCapacidade({ ...opcoes, ...ajustes })
+    igual('Projeção das seis horas restantes', projetar().futuras, 750)
+    igual('Não estima novamente produção registrada', projetar().estimadas, 0)
+    igual('Sem registros estima o tempo transcorrido', projetar({
+      semRegistros: true, referencia: { ...referencia, concluidas: 0 },
+    }).estimadas, 250)
+    igual('Ausência reduz capacidade futura', projetar({ equipe: [{ minutos: 360 }] }).futuras, 375)
+    igual('Período de duas horas', projetar({ periodo: 120 }).futuras, 250)
+    const parada = { etapa: 'Coletiva', data_ocorrencia: new Date(dia + 'T10:00:00-03:00'), tempo_perda: 120 }
+    igual('Paradas sobrepostas descontadas uma vez', projetar({ paradas: [parada, parada] }).futuras, 500)
+  }
   function prever({ ativas = [op], realizadas = [], ...outros } = {}) {
     return service.prepararPrevisaoPecas({
       hoje, ativas, ordens: ativas, etapas, jornada: 480, periodo: 300, realizadas,
@@ -268,17 +301,32 @@ function main() {
     igual('Produtos diferentes usam seus próprios tempos',
       calcular([op, { id_da_op: 101, tempo_padrao: 3 }],
         [registro, { ...registro, id_da_op: 101 }]).capacidadeTotal, 60)
-    const simular = ritmoDestino => service.simularRealocacao({
+    const simular = (ritmoDestino, ajustes = {}) => service.simularRealocacao({
       estado,
       candidato: {
         funcionarioEmail: registro.id_funcionario,
         etapaOrigemId: 10, etapaDestinoId: 20, ritmoOrigem: 0.6, ritmoDestino, registrosDestino: 1,
       },
       duracaoMinutos: 150,
+      ...ajustes,
     })
     igual('Capacidade inclui 40 peças realizadas e 60 projetadas', simular(0.6).antes.capacidade, 100)
     igual('Mesmo ritmo mantém a mesma capacidade nos dois cenários', simular(0.6).depois.capacidade, 100)
     igual('Ganho de 30 minutos produtivos equivale a 20 peças', simular(0.8).deltaCapacidade, 20)
+    const previsaoPecas = {
+      capacidade: { media: 1000, concluidas: 400, estimadas: 0, futuras: 600 },
+      estimar: () => 100, antes: 100,
+    }
+    const hibrida = simular(0.8, { previsaoPecas })
+    igual('Base histórica soma realizadas e futuras', hibrida.antes.capacidade, 1000)
+    igual('Eficiência de 60% para 72% projeta 20% a mais', hibrida.depois.capacidade, 1200)
+    igual('A nova base não muda a classificação', hibrida.score, simular(0.8).score)
+    igual('Fluxo em queda bloqueia o ganho', simular(0.8, {
+      previsaoPecas: { ...previsaoPecas, estimar: () => 80 },
+    }).deltaCapacidade, 0)
+    igual('Interrupção de origem pendente bloqueia o ganho', simular(0.8, {
+      previsaoPecas, demandaOrigem: { pendente: 20 },
+    }).deltaCapacidade, 0)
   }
   console.log('\n=== 1–5: JANELAS, ETAPA MANUAL E PRIORIDADE AUTOMÁTICA ===')
 
@@ -453,13 +501,28 @@ function main() {
     const r = service.analisarContexto(contexto, { modoTempo: 'personalizado', minutos: 60 })
     igual('3: duração recomendada = 60 min', r.recomendacao?.duracaoMinutos, 60)
     igual('3: modo registrado', r.parametros.modoTempo, 'personalizado')
-    const simular = minutos => service.analisarContexto(contexto, {
-      modoTempo: 'personalizado', minutos, duracaoFixa: true,
+    const simular = (minutos, intervaloMinutos = 0) => service.analisarContexto(contexto, {
+      modoTempo: 'personalizado', minutos, intervaloMinutos, duracaoFixa: true,
     })
     for (const minutos of [30, 60, 120]) {
       const fixa = simular(minutos)
       igual('Atalho respeita ' + minutos + ' minutos', fixa.recomendacao?.duracaoMinutos, minutos)
       igual('Indicador acompanha o atalho', fixa.resumo.duracaoRecomendadaMin, minutos)
+    }
+    for (const [minutos, pausa] of [[30, 10], [60, 15], [120, 30]]) {
+      const liquido = minutos - pausa
+      const fixa = simular(minutos, pausa)
+      const referencia = simular(liquido)
+      igual('Mantém o atalho selecionado', fixa.parametros.minutos, minutos)
+      igual('Realocação usa minutos produtivos', fixa.recomendacao?.duracaoMinutos, liquido)
+      igual('Indicador desconta a pausa uma vez', fixa.resumo.duracaoRecomendadaMin, liquido)
+      igual('Demanda desconta a pausa', fixa.demandaDestino?.periodoMinutos, liquido)
+      igual('Produção da equipe equivale ao período líquido', fixa.demandaDestino?.pecasEquipe, referencia.demandaDestino?.pecasEquipe)
+      igual('Eficiência equivale ao período líquido', fixa.resumo.eficienciaGeralEstimada, referencia.resumo.eficienciaGeralEstimada)
+    }
+    for (const pausa of [30, 45]) {
+      const semTempo = simular(30, pausa)
+      verificar('Sem recomendação quando a pausa ocupa todo o período', !semTempo.recomendacao && semTempo.janela.duracaoDisponivelMin === 0)
     }
     const fimTurno = { ...contexto, agora: new Date('2026-11-21T16:29:00-03:00') }
     for (const minutos of [60, 120]) {
@@ -978,6 +1041,20 @@ function main() {
       duracaoMinutos: 300,
     }
     const completa = service.simularRealocacao(opcoes)
+    igual('Sem histórico mantém destino sem referência', completa.referenciaHistoricaDestino, null)
+    const perfis = { porEtapa: new Map([[2, { tempoTrabalhado: 120, eficiencia: 78.5 }]]) }
+    const historica = service.simularRealocacao({ ...opcoes, perfis, equipe: [] })
+    igual('Destino sem equipe usa média da etapa', historica.referenciaHistoricaDestino,
+      { eficiencia: 78.5, diferencaPp: 21.5 })
+    igual('Comparativo identifica média do destino', service.compararCenarios(historica)[2].atual, '78.5%')
+    igual('Histórico não vira produção atual', historica.antes.eficienciaDestino, null)
+    igual('Interrupção mantém origem sem eficiência', historica.depois.eficienciaOrigem, null)
+    igual('Interrupção mantém aviso', historica.origemSemEquipe, true)
+    const atual = service.simularRealocacao({
+      ...opcoes, perfis, equipe: [{ email: 'ana', id: 2, ritmo: 0.6, minutos: 300 }],
+    })
+    igual('Eficiência disponível tem prioridade', atual.antes.eficienciaDestino, 60)
+    igual('Com eficiência disponível dispensa média', atual.referenciaHistoricaDestino, null)
     const fixa = service.simularRealocacao({ ...opcoes, duracaoFixa: true, duracaoMinutos: 180 })
     igual('Duração fixa não escolhe o ótimo intermediário', fixa?.duracaoMinutos, 180)
     verificar('Duração fixa sem benefício líquido gera apenas simulação',
