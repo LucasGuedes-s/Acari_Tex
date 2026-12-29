@@ -6,6 +6,7 @@ const { perguntarIA } = require("../Services/index");
 const prisma = require('../config/prisma')
 const jwtMiddleware = require('../middlewares/auth')
 const { getProducaoEquipe } = require('../Services/OP.services');
+const { dateToSP } = require('../utils/producaoCalculos');
 
 router.get("/chat", jwtMiddleware, async (req, res) => {
 
@@ -294,17 +295,22 @@ router.get("/indicar-profissionais", jwtMiddleware, async (req, res) => {
 
 });
 
-router.post("/pergunta", async (req, res) => {
+router.post("/pergunta", jwtMiddleware, async (req, res) => {
   try {
-    const { pergunta, usuario } = req.body;
+    const { pergunta } = req.body;
 
     if (!pergunta) {
       return res.status(400).json({ error: "Pergunta é obrigatória" });
     }
 
-    const cnpj = usuario.estabelecimentoCnpj;
-    const filtro = "hoje";
-    resultado = await getProducaoEquipe(cnpj, filtro);
+    const cnpj = req.user.cnpj;
+    const usuario = {
+      nome: req.user.nome,
+      email: req.user.email,
+      estabelecimentoCnpj: cnpj,
+    };
+    const filtro = dateToSP(new Date());
+    const resultado = await getProducaoEquipe(cnpj, filtro);
     
     const resposta = await perguntarIA(pergunta, usuario, resultado);
 

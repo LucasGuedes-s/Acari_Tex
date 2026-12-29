@@ -1,5 +1,5 @@
-import { PrismaClient } from '@prisma/client';
-const prisma = new PrismaClient();
+const prisma = require('./config/prisma');
+const { atualizarResumosDosDias } = require('./Services/resumoDiarioService');
 
 async function firstRunProducao(producoes, id_da_op, id_Estabelecimento) {
 
@@ -428,12 +428,10 @@ async function verProducaoDoDia(cnpj, data, email) {
   return producoes;
 }
 
-verProducaoDoDia("12.373.991/0001-37", "2026-01-15", "fernandacecilia@gmail.com")
-
 /**
  * Edita as quantidades da produção de UM funcionário em UM dia
  */
-export async function editarProducaoFuncionarioDia({
+async function editarProducaoFuncionarioDia({
   id_funcionario,
   data,
   producoes,
@@ -463,6 +461,8 @@ export async function editarProducaoFuncionarioDia({
     },
     select: {
       id_da_producao: true,
+      id_Estabelecimento: true,
+      data_inicio: true,
     },
   });
 
@@ -485,6 +485,17 @@ export async function editarProducaoFuncionarioDia({
 
   const resultado = await prisma.$transaction(transacoes);
 
+  // Reagrega os resumos diários dos dias afetados (um por estabelecimento).
+  const diasPorCnpj = new Map();
+  for (const linha of producoesValidas) {
+    if (!linha.id_Estabelecimento) continue;
+    if (!diasPorCnpj.has(linha.id_Estabelecimento)) diasPorCnpj.set(linha.id_Estabelecimento, []);
+    diasPorCnpj.get(linha.id_Estabelecimento).push(linha.data_inicio || dataInicio);
+  }
+  for (const [cnpj, dias] of diasPorCnpj) {
+    await atualizarResumosDosDias(cnpj, dias);
+  }
+
   return {
     funcionario: id_funcionario,
     data: dataInicio,
@@ -492,3 +503,5 @@ export async function editarProducaoFuncionarioDia({
     producoesAtualizadas: resultado,
   };
 }
+
+module.exports = { editarProducaoFuncionarioDia, verProducaoDoDia };

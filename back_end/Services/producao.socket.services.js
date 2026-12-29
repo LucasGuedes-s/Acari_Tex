@@ -13,6 +13,7 @@
  */
 
 const prisma = require('../config/prisma')
+const { atualizarResumosDosDias } = require('./resumoDiarioService')
 
 // ---------------------------------------------------------------------------
 // Erros de domínio
@@ -204,7 +205,10 @@ async function salvarProducao(payload) {
   })
 
   if (quantidadeNumero === 0) {
-    return excluirSeExistir(where)
+    const removido = await excluirSeExistir(where)
+    // O dia pode ter histórico no resumo diário: reagrega depois da exclusão.
+    await atualizarResumosDosDias(estabelecimento, [dataReferencia])
+    return removido
   }
 
   const horaNumero = Number(horaNormalizada.split(':')[0])
@@ -230,7 +234,10 @@ async function salvarProducao(payload) {
     tempo_produzido: tempoProduzido,
   }
 
-  return criarOuAtualizar({ where, dadosCreate, dadosUpdate })
+  const salvo = await criarOuAtualizar({ where, dadosCreate, dadosUpdate })
+  // Criação ou edição de produção: mantém o resumo diário do dia em dia.
+  await atualizarResumosDosDias(estabelecimento, [dataReferencia])
+  return salvo
 }
 
 module.exports = {
