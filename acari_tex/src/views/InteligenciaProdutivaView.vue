@@ -267,6 +267,24 @@
           <p v-if="avisoIA || resultado.explicacaoIA?.aviso" class="medio" role="status">
             {{ avisoIA || resultado.explicacaoIA?.aviso }}
           </p>
+
+          <!-- ── Incerteza da previsão × erro do modelo ── -->
+          <div v-if="recomendacao?.incerteza || resultado.modeloRitmo" class="aviso-modelo" role="status">
+            <span v-if="recomendacao?.incerteza">
+              <strong>Incerteza da previsão:</strong>
+              ±{{ fmtNum(recomendacao.incerteza.incertezaPp) }} p.p.
+              (previsto {{ fmtPct(recomendacao.incerteza.previstoPp) }}, faixa
+              {{ fmtPct(recomendacao.incerteza.minimoPp) }}–{{ fmtPct(recomendacao.incerteza.maximoPp) }}).
+            </span>
+            <span v-if="resultado.modeloRitmo?.ativo">
+              <strong>Erro do modelo:</strong>
+              {{ fmtNum(resultado.modeloRitmo.erroModeloPp) }} p.p.
+              (média histórica: {{ fmtNum(resultado.modeloRitmo.erroHistoricoPp) }} p.p.).
+            </span>
+            <span v-else-if="resultado.modeloRitmo">
+              <strong>Modelo de ritmo:</strong> inativo — {{ labelMotivoModelo }}.
+            </span>
+          </div>
           <p v-if="recomendacao && resultado.explicacaoIA?.texto" class="medio">
             {{ resultado.explicacaoIA.texto }}
           </p>
@@ -371,10 +389,9 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>
                 {{ confirmando ? 'Registrando...' : 'Confirmar realocação' }}
               </button>
-              <button v-if="!recomendacao.avisoSimulacao" type="button" class="btn-secundario"
-                :disabled="fila.length < 2 || confirmando || carregando" @click="moverFila(1)">
-                <i class="bi bi-clock" aria-hidden="true"></i>
-                {{ fila.length > 1 && indiceFila === fila.length - 1 ? 'Rever adiadas' : 'Deixar para depois' }}
+              <button v-if="fila.length > 1" type="button" class="btn-secundario"
+                :disabled="indiceFila === fila.length - 1 || confirmando || carregando" @click="moverFila(1)">
+                Próximo <i class="bi bi-arrow-right" aria-hidden="true"></i>
               </button>
               <button v-if="fila.length > 1" type="button" class="btn-secundario"
                 :disabled="indiceFila === 0 || confirmando || carregando" @click="moverFila(-1)">
@@ -428,6 +445,10 @@
                 <li><span>Modo de tempo analisado</span><strong class="texto">{{ labelModo }}</strong></li>
                 <li><span>Base de cálculo</span><strong class="texto">{{ baseLabel }}</strong></li>
                 <li><span>Previsão do ritmo</span><strong class="texto">{{ metodoPrevisao(recomendacao) }}</strong></li>
+                <li v-if="recomendacao.incerteza">
+                  <span>Margem de incerteza no destino</span>
+                  <strong>±{{ fmtNum(recomendacao.incerteza.incertezaPp) }} p.p. ({{ recomendacao.incerteza.base }})</strong>
+                </li>
               </ul>
             </div>
           </section>
@@ -612,6 +633,15 @@
             <h2 id="titulo-historico" class="titulo-secao">
               <i class="bi bi-clock-history" aria-hidden="true"></i> Últimas decisões registradas
             </h2>
+            <p v-if="calibracao?.comRealizado" class="hint">
+              <i class="bi bi-bullseye" aria-hidden="true"></i>
+              <span>
+                {{ calibracao.comRealizado }} de {{ calibracao.encerradas }}
+                {{ calibracao.encerradas === 1 ? 'realocação encerrada' : 'realocações encerradas' }} com produção medida.
+                Erro médio absoluto: <strong>{{ fmtNum(calibracao.erroMedioAbsolutoPp) }} p.p.</strong>
+                · viés médio: <strong>{{ fmtPp(calibracao.viesMedioPp) }}</strong>.
+              </span>
+            </p>
 
             <div v-if="erroHistorico" class="vazio">Não foi possível atualizar as decisões.
               <button type="button" class="btn-secundario" @click="carregarHistorico">Tentar novamente</button>
@@ -630,6 +660,7 @@
                     <th class="num">Término previsto</th>
                     <th class="num">Previsto (geral)</th>
                     <th class="num">Realizado (destino)</th>
+                    <th class="num">Erro (p.p.)</th>
                     <th class="acoes-decisao">Ações</th>
                   </tr>
                 </thead>
@@ -640,8 +671,9 @@
                     <td>{{ item.etapaOrigem || item.etapaOrigemId }} → {{ item.etapaDestino || item.etapaDestinoId }}</td>
                     <td>
                       <span :class="['badge-confianca', { alta: emAndamento(item) }]">
-                        {{ emAndamento(item) ? 'Em andamento' : (item.status === 'revertida' ? 'Revertida' : 'Período encerrado') }}
+                        {{ emAndamento(item) ? 'Em andamento' : (item.status === 'revertida' ? 'Revertida' : item.status === 'encerrada' ? 'Encerrada' : 'Período encerrado') }}
                       </span>
+                      <small v-if="emAndamento(item)" class="tempo-restante">{{ tempoRestante(item) }} min restantes</small>
                     </td>
                     <td class="num">{{ fmtDuracao(item.duracaoMinutos) }}</td>
                     <td class="num">{{ fmtData(item.terminoPrevisto) }}</td>
@@ -652,9 +684,10 @@
                     </td>
                     <td class="num">
                       {{ item.realizado.eficienciaDestino == null
-                        ? 'Aguardando produção'
+                        ? (item.status === 'encerrada' ? 'Sem produção registrada' : 'Aguardando produção')
                         : fmtPct(item.realizado.eficienciaDestino) }}
                     </td>
+                    <td class="num">{{ item.erroAbsolutoPp == null ? '—' : fmtNum(item.erroAbsolutoPp) }}</td>
                     <td class="acoes-decisao">
                       <button v-if="item.reversivel" type="button" class="btn-desfazer"
                         :aria-label="'Desfazer realocação de ' + item.funcionario" @click="reverter(item)">
@@ -756,12 +789,18 @@ const resultado = computed(() => {
   }
 })
 const historico = ref([])
+const calibracao = ref(null)
 const erroHistorico = ref(false)
 const agoraHistorico = ref(Date.now())
 let atualizarPeriodo
 
 function emAndamento(item) {
   return item.status === 'confirmada' && agoraHistorico.value < Date.parse(item.terminoPrevisto)
+}
+function tempoRestante(item) {
+  if (!emAndamento(item)) return 0
+  const ms = Date.parse(item.terminoPrevisto) - agoraHistorico.value
+  return Math.max(0, Math.ceil(ms / 60000))
 }
 const confirmando = ref(false)
 
@@ -886,6 +925,20 @@ const candidatos = computed(() => {
 
 function metodoPrevisao(op) {
   return op.metodoPrevisao === 'ridge' ? 'Regressão Ridge' : 'Média histórica'
+}
+
+const MOTIVOS_MODELO = {
+  historico_insuficiente: 'histórico insuficiente',
+  sem_melhoria: 'sem melhora sobre a média histórica',
+  indisponivel: 'modelo indisponível',
+}
+const labelMotivoModelo = computed(() =>
+  MOTIVOS_MODELO[resultado.value?.modeloRitmo?.motivo] || 'sem ganho comprovado sobre a média histórica',
+)
+
+function fmtNum(valor) {
+  if (valor == null || Number.isNaN(Number(valor))) return '—'
+  return Number(valor).toFixed(1).replace('.', ',')
 }
 
 const baseLabel = computed(() => {
@@ -1101,6 +1154,7 @@ async function carregarHistorico() {
       params: { limite: 5 },
     })
     historico.value = data.registros || []
+    calibracao.value = data.calibracao || null
     erroHistorico.value = false
     clearInterval(atualizarPeriodo)
     const diferenca = data.agora ? Date.parse(data.agora) - Date.now() : 0

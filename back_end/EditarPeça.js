@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+const prisma = require('./config/prisma');
+const { atualizarResumosDosDias } = require('./Services/resumoDiarioService');
 
-export async function corrigirDataProducaoDia12(req) {
+async function corrigirDataProducaoDia12() {
   const cnpj = "12.373.991/0001-37";
 
   // 🔎 Intervalo do dia 14/01/2026 (UTC)
@@ -45,18 +45,25 @@ export async function corrigirDataProducaoDia12(req) {
     },
   });
 
+  // Reagrega o dia de origem e o dia de destino dos resumos diários.
+  await atualizarResumosDosDias(cnpj, [inicioDia13, novaData]);
+
   return {
     message: "Datas de produção corrigidas com sucesso",
     totalAtualizado: resultado.count,
   };
 }
 
-corrigirDataProducaoDia12()
-  .then((res) => {
-    console.log(res);
-    process.exit(0);
-  })
-  .catch((err) => {
-    console.error("Erro ao corrigir datas de produção:", err);
-    process.exit(1);
-  });
+module.exports = { corrigirDataProducaoDia12 };
+
+if (require.main === module) {
+  corrigirDataProducaoDia12()
+    .then((res) => {
+      console.log(res);
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error("Erro ao corrigir datas de produção:", err);
+      process.exit(1);
+    });
+}

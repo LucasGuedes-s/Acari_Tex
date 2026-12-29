@@ -6,10 +6,7 @@
       <div class="card border-0 shadow-sm h-100 text-start p-3 bg-white">
         <div class="card-body d-flex flex-column p-1 painel-avisos">
 
-          <div class="d-flex align-items-center gap-2 mb-3">
-            <svg width="23" height="23" viewBox="0 0 24 24" class="desenho flex-shrink-0" aria-hidden="true">
-              <path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 8H3c0-2 2-3 2-8ZM10 21q2 2 4 0M12 2v1"/>
-            </svg>
+          <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
             <div v-if="podeAnalisar" class="abas-avisos" role="tablist" aria-label="Avisos do dashboard">
               <button v-for="(aba, i) in abas" :key="aba.id" type="button" role="tab"
                 :id="'aba-' + aba.id" aria-controls="avisos-dashboard"
@@ -22,6 +19,13 @@
               <h6 id="aba-notificacoes" class="fw-bold mb-0">Notificações</h6>
               <span class="contador">{{ notificacoes.length }}</span>
             </template>
+            <label v-if="podeAnalisar" class="duracao-sugestao">
+              <span>Duração</span>
+              <select v-model.number="duracaoMinutos" @change="carregarSugestoes">
+                <option :value="0">Automática</option>
+                <option v-for="m in [30, 60, 120, 180]" :key="m" :value="m">{{ m }} min</option>
+              </select>
+            </label>
           </div>
 
           <div id="avisos-dashboard" :key="abaAtual.id" class="notificacoes-list"
@@ -42,18 +46,37 @@
                   </svg>
                   <div class="conteudo-aviso">
                     <div class="topo-aviso">
-                      <span>Recomendação inteligente</span>
+                      <span>Sugestão de realocação</span>
                       <small>{{ horarioAnalise }}</small>
                     </div>
                     <strong class="nome-aviso">{{ sugestao.funcionario }}</strong>
-                    <div>{{ sugestao.etapaOrigem }} → <b>{{ sugestao.etapaDestino }}</b> · {{ sugestao.duracaoLabel }}</div>
-                    <div class="ganho">
-                      <div>Eficiência geral
-                        <strong>{{ percentual(sugestao.antes.eficienciaGeral) }} → {{ percentual(sugestao.depois.eficienciaGeral) }}</strong>
+                    <p class="resumo-sugestao">
+                      Mover de {{ sugestao.etapaOrigem }} para {{ sugestao.etapaDestino }} por {{ sugestao.duracaoLabel }}.
+                      Ganho esperado: {{ sugestao.deltaCapacidade != null
+                        ? (sugestao.deltaCapacidade > 0 ? '+' : '') + sugestao.deltaCapacidade + ' peças de capacidade'
+                        : '+' + decimal(sugestao.deltaGeralPp) + ' pontos percentuais' }}.
+                      Sem realocação: {{ sugestao.antes.capacidade ?? '—' }} peças. Com realocação: {{ sugestao.depois.capacidade ?? '—' }} peças.
+                    </p>
+                    <small v-if="sugestao.riscoGargalo || sugestao.origemSemEquipe" class="risco">
+                      Atenção: a etapa de origem pode ficar sem pessoa.
+                    </small>
+                    <small v-if="sugestao.confianca === 'baixa'" class="risco">
+                      Baseado em poucos dados; use como apoio.
+                    </small>
+                    <details class="detalhes-sugestao">
+                      <summary>Ver detalhes</summary>
+                      <div class="ganho">
+                        <div>Eficiência geral
+                          <strong>{{ percentual(sugestao.antes.eficienciaGeral) }} → {{ percentual(sugestao.depois.eficienciaGeral) }}</strong>
+                        </div>
+                        <b>+{{ decimal(sugestao.deltaGeralPp) }} p.p.</b>
                       </div>
-                      <b>+{{ decimal(sugestao.deltaGeralPp) }} p.p.</b>
-                    </div>
-                    <small v-if="sugestao.riscoGargalo" class="risco">Risco de gargalo na origem</small>
+                      <small>
+                        Eficiência individual prevista: {{ percentual(sugestao.eficienciaIndividualPrevistaDestino) }} no destino
+                        e {{ percentual(sugestao.eficienciaIndividualPrevistaOrigem) }} na origem.
+                      </small>
+                    </details>
+
                   </div>
                 </router-link>
                 <router-link v-else class="aviso-inteligente gargalo"
@@ -77,14 +100,7 @@
                   <button type="button" class="btn btn-sm btn-success"
                     :disabled="confirmando || analisando || analise.janela?.foraDoExpediente"
                     @click="confirmarSugestao(sugestao)">Confirmar</button>
-                  <button v-if="abaAtual.id === 'realocacoes'" type="button" class="btn btn-sm btn-adiar"
-                    :disabled="confirmando" @click="dispensarAviso({ chave, sugestao })">
-                    <svg class="desenho" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-                      <circle cx="12" cy="12" r="9"/>
-                      <path d="M12 7v5l3 2"/>
-                    </svg>
-                    Deixar para depois
-                  </button>
+
                 </div>
                 <button v-else type="button" class="acao-leitura visto-inteligente"
                   :title="acao" @click="dispensarAviso({ chave, gargalo })">
@@ -157,6 +173,7 @@ export default {
   data() {
     return {
       notificacoes: [],
+      duracaoMinutos: 0,
       loading: true,
       analise: null,
       vistos: {},
@@ -311,8 +328,11 @@ export default {
       const controller = new AbortController()
       this._consulta = controller
       try {
+        const params = this.duracaoMinutos > 0
+          ? { modoTempo: 'personalizado', minutos: this.duracaoMinutos, duracaoFixa: true, intervaloMinutos: 0, incluirFila: true, explicarComIA: false }
+          : { modoTempo: 'restante', intervaloMinutos: 0, incluirFila: true, explicarComIA: false }
         const { data } = await api.post('/inteligencia-produtiva/simular-realocacao',
-          { modoTempo: 'restante', intervaloMinutos: 0, incluirFila: true, explicarComIA: false },
+          params,
           { headers: { Authorization: store.pegar_token }, timeout: 30000, signal: controller.signal })
         this.analise = data
         this.revisarVistos()
@@ -651,24 +671,6 @@ export default {
   padding: 0 .85rem .85rem;
 }
 .acoes-recomendacao button { flex: 1 0 auto; margin: 0; }
-.acoes-recomendacao .btn-adiar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .4rem;
-  color: #374151;
-  background: #fff;
-  border: 1px solid #9ca3af;
-}
-.acoes-recomendacao .btn-adiar:hover:not(:disabled),
-.acoes-recomendacao .btn-adiar:focus-visible {
-  background: #f3f4f6;
-  border-color: #6b7280;
-}
-.acoes-recomendacao .btn-adiar:focus-visible {
-  outline: 2px solid #374151;
-  outline-offset: 2px;
-}
 .gargalo .conteudo-aviso::before {
   content: '';
   float: right;

@@ -1,5 +1,19 @@
 const prisma = require('../config/prisma');
 const tz = require('date-fns-tz');
+const { atualizarResumosDosDias } = require('./resumoDiarioService');
+
+// Reagrega os resumos diários dos dias de cada estabelecimento informado.
+async function reagirResumosPorEstabelecimento(linhas = []) {
+  const porCnpj = new Map();
+  for (const linha of linhas) {
+    if (!linha?.id_Estabelecimento || !linha.data_inicio) continue;
+    if (!porCnpj.has(linha.id_Estabelecimento)) porCnpj.set(linha.id_Estabelecimento, []);
+    porCnpj.get(linha.id_Estabelecimento).push(linha.data_inicio);
+  }
+  for (const [cnpj, dias] of porCnpj) {
+    await atualizarResumosDosDias(cnpj, dias);
+  }
+}
 
 function getData() {
   const agora = new Date();
@@ -263,6 +277,8 @@ async function postProducaoPeca(req, res) {
       }
     });
 
+    await atualizarResumosDosDias(id_Estabelecimento, [getData()]);
+
     if (novaQtdTotal === etapaRelacionada.quantidade_meta) {
       await prisma.pecasEtapas.update({
         where: {
@@ -369,6 +385,8 @@ async function postProducaoPecaLote(req, res) {
         });
       }
     }
+
+    await atualizarResumosDosDias(id_Estabelecimento, [getData()]);
 
     return { registros: resultado.length };
 
@@ -1454,9 +1472,17 @@ async function getEstatisticasPeca(id) {
 async function deletarPeca(id) {
   const id_da_op = parseInt(id);
   try {
+    // Guarda os dias afetados antes de apagar, para reagregar os resumos.
+    const afetadas = await prisma.producao.findMany({
+      where: { id_da_op },
+      select: { id_Estabelecimento: true, data_inicio: true },
+    });
+
     await prisma.producao.deleteMany({
       where: { id_da_op }
     });
+
+    await reagirResumosPorEstabelecimento(afetadas);
 
     await prisma.pecasEtapas.deleteMany({
       where: { id_da_op }
@@ -1515,6 +1541,7 @@ async function voltarPeca(req, res) {
         data: { status: "em_progresso" },
       });
 
+      await atualizarResumosDosDias(req.user.cnpj, [new Date()]);
       return producaoEstorno;
     }
 
@@ -1556,6 +1583,7 @@ async function voltarPeca(req, res) {
       data: { status: "em_progresso" },
     });
 
+    await atualizarResumosDosDias(req.user.cnpj, [new Date()]);
     return peca;
 
   } catch (err) {
@@ -2003,6 +2031,12 @@ async function deletarEtapa(id) {
     return res.status(404).json({ erro: "Etapa não encontrada." });
   }
 
+  // Guarda os dias afetados antes de apagar, para reagregar os resumos.
+  const afetadas = await prisma.producao.findMany({
+    where: { id_da_funcao: etapaId },
+    select: { id_Estabelecimento: true, data_inicio: true },
+  });
+
   await prisma.pecasEtapas.deleteMany({
     where: { id_da_funcao: etapaId }
   });
@@ -2010,6 +2044,8 @@ async function deletarEtapa(id) {
   await prisma.producao.deleteMany({
     where: { id_da_funcao: etapaId }
   });
+
+  await reagirResumosPorEstabelecimento(afetadas);
 
   await prisma.tempoReferencia.deleteMany({
     where: { id_da_funcao: etapaId }
