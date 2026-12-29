@@ -5,6 +5,7 @@ const jwtMiddleware = require('../middlewares/auth')
 const cacheResposta = require('../utils/cacheResposta')
 
 router.get('/empresa', jwtMiddleware, ControllerNotificacoes.getEmpresa);
+router.put('/empresa', jwtMiddleware, ControllerNotificacoes.putEmpresa);
 
 /**
  * GET /dashboard/producao-evolucao

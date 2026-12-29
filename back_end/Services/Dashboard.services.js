@@ -122,6 +122,113 @@ async function getEmpresa(req) {
     return empresa;
 }
 
+async function putEmpresa(req) {
+    const cnpj = req.user?.cnpj;
+    if (!cnpj) {
+        const err = new Error('Estabelecimento não identificado no token.');
+        err.statusCode = 401;
+        throw err;
+    }
+
+    const body = req.body || {};
+
+    // CNPJ é chave primária: nunca alterar por esta rota.
+    if (body.cnpj != null && String(body.cnpj).trim() !== '' && String(body.cnpj).trim() !== cnpj) {
+        const err = new Error('Não é permitido alterar o CNPJ do estabelecimento.');
+        err.statusCode = 400;
+        throw err;
+    }
+
+    const data = {};
+
+    if (body.nome !== undefined) {
+        if (typeof body.nome !== 'string' || body.nome.trim() === '') {
+            const err = new Error('Nome do estabelecimento é obrigatório.');
+            err.statusCode = 400;
+            throw err;
+        }
+        data.nome = body.nome.trim();
+    }
+    if (body.endereco !== undefined) {
+        data.endereco = body.endereco === null ? null : String(body.endereco);
+    }
+    if (body.telefone !== undefined) {
+        data.telefone = body.telefone === null ? null : String(body.telefone);
+    }
+    if (body.peca_final !== undefined) {
+        data.peca_final = body.peca_final === null ? null : String(body.peca_final);
+    }
+    if (body.tipo_de_producao !== undefined) {
+        data.tipo_de_producao = body.tipo_de_producao === null ? null : String(body.tipo_de_producao);
+    }
+    if (body.tempo_de_producao !== undefined) {
+        const v = Number(body.tempo_de_producao);
+        if (!Number.isInteger(v) || v < 60 || v > 1440) {
+            const err = new Error('Tempo de produção deve ser um inteiro entre 60 e 1440 minutos.');
+            err.statusCode = 400;
+            throw err;
+        }
+        data.tempo_de_producao = v;
+    }
+    if (body.horas_trabalho !== undefined) {
+        const v = Number(body.horas_trabalho);
+        if (!Number.isInteger(v) || v < 1 || v > 24) {
+            const err = new Error('Horas de trabalho deve ser um inteiro entre 1 e 24.');
+            err.statusCode = 400;
+            throw err;
+        }
+        data.horas_trabalho = v;
+    }
+    if (body.logo !== undefined) {
+        if (body.logo === null || body.logo === '') {
+            data.logo = null;
+        } else if (typeof body.logo !== 'string') {
+            const err = new Error('Logo inválida.');
+            err.statusCode = 400;
+            throw err;
+        } else {
+            data.logo = body.logo;
+        }
+    }
+    if (body.notificacoes !== undefined) {
+        if (typeof body.notificacoes !== 'boolean') {
+            const err = new Error('Campo notificacoes deve ser booleano.');
+            err.statusCode = 400;
+            throw err;
+        }
+        data.notificacoes = body.notificacoes;
+    }
+    if (body.relatorio_auto !== undefined) {
+        if (typeof body.relatorio_auto !== 'boolean') {
+            const err = new Error('Campo relatorio_auto deve ser booleano.');
+            err.statusCode = 400;
+            throw err;
+        }
+        data.relatorio_auto = body.relatorio_auto;
+    }
+
+    if (Object.keys(data).length === 0) {
+        const err = new Error('Nenhum campo válido para atualizar.');
+        err.statusCode = 400;
+        throw err;
+    }
+
+    try {
+        const atualizado = await prisma.Estabelecimento.update({
+            where: { cnpj },
+            data,
+        });
+        return atualizado;
+    } catch (e) {
+        if (e && e.code === 'P2025') {
+            const err = new Error('Estabelecimento não encontrado.');
+            err.statusCode = 404;
+            throw err;
+        }
+        throw e;
+    }
+}
+
 
 async function registrarAlertaProdutividade(dados) {
   const {
@@ -204,6 +311,7 @@ module.exports = {
     getNotificacoes,
     putNotificacaoLida,
     getEmpresa,
+    putEmpresa,
     registrarAlertaProdutividade,
     limparNotificacoesAntigas
 }

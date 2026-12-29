@@ -166,17 +166,6 @@
               <div class="toggle-group">
                 <div class="toggle-item">
                   <div class="toggle-info">
-                    <h4 class="toggle-title">Notificações</h4>
-                    <p class="toggle-desc">Receba alertas sobre marcos importantes de produção</p>
-                  </div>
-                  <div class="toggle-switch">
-                    <input type="checkbox" v-model="config.notificacoes" :id="'notif-toggle'" />
-                    <label :for="'notif-toggle'" class="switch-label"></label>
-                  </div>
-                </div>
-
-                <div class="toggle-item">
-                  <div class="toggle-info">
                     <h4 class="toggle-title">Relatórios Automáticos</h4>
                     <p class="toggle-desc">Envie relatórios de produção automaticamente</p>
                   </div>
@@ -237,7 +226,6 @@ export default {
         tempo_de_producao: 480, // 8 horas em minutos
         logo: '',
         horas_trabalho: 8,
-        notificacoes: true,
         relatorio_auto: false,
       },
       configPadrao: {
@@ -249,7 +237,6 @@ export default {
         tempo_de_producao: 480,
         logo: '',
         horas_trabalho: 8,
-        notificacoes: true,
         relatorio_auto: false,
       },
     }
@@ -293,19 +280,33 @@ export default {
       }
     },
 
-    handleLogoUpload(event) {
+    async handleLogoUpload(event) {
       const file = event.target.files[0]
-      if (file) {
-        if (file.size > 2097152) { // 2MB
-          AlertaConfirmacao.fire('Erro', 'A logo deve ter no máximo 2MB.', 'error')
-          return
-        }
+      if (!file) return
+      if (file.size > 2097152) { // 2MB
+        AlertaConfirmacao.fire('Erro', 'A logo deve ter no máximo 2MB.', 'error')
+        return
+      }
 
-        const reader = new FileReader()
-        reader.onload = (e) => {
-          this.config.logo = e.target.result
+      try {
+        const token = this.store.pegar_token
+        const formData = new FormData()
+        formData.append('file', file)
+        const response = await api.post('/upload/foto', formData, {
+          headers: { Authorization: token, 'Content-Type': 'multipart/form-data' },
+        })
+        if (response?.data?.fileUrl) {
+          this.config.logo = response.data.fileUrl
+        } else {
+          throw new Error('URL da logo não retornada.')
         }
-        reader.readAsDataURL(file)
+      } catch (err) {
+        console.error('Erro ao enviar logo:', err)
+        AlertaConfirmacao.fire({
+          icon: 'error',
+          title: 'Erro',
+          text: 'Não foi possível enviar a logo.',
+        })
       }
     },
 

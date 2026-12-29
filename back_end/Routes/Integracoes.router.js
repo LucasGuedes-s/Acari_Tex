@@ -15,6 +15,7 @@ const prisma = require('../config/prisma');
 const {
   obterEvolucaoProducao,
 } = require('../Services/dashboardProducaoService');
+const relatorioService = require('../Services/relatorioProducaoService');
 
 // Autenticação exclusiva das integrações externas
 function validarChaveIntegracao(req, res, next) {
@@ -622,6 +623,100 @@ router.get(
         sucesso: false,
         erro: 'Erro ao consultar eficiência dos estabelecimentos.',
       });
+    }
+  }
+);
+
+router.get(
+  '/whatsapp/relatorio-mensal',
+  validarChaveIntegracao,
+  async (req, res) => {
+    try {
+      let mes = req.query.mes;
+      let ano = req.query.ano;
+
+      const agora = new Date(new Date().toLocaleString('en-US', { timeZone: FUSO_SP }));
+      if (!mes || !ano) {
+        const anterior = new Date(agora.getFullYear(), agora.getMonth() - 1, 1);
+        mes = String(anterior.getMonth() + 1);
+        ano = String(anterior.getFullYear());
+      }
+
+      const mesNum = parseInt(mes, 10);
+      const anoNum = parseInt(ano, 10);
+      if (isNaN(mesNum) || mesNum < 1 || mesNum > 12 || isNaN(anoNum) || anoNum < 2000 || anoNum > 2100) {
+        return res.status(400).json({ erro: 'Mês ou ano inválido.' });
+      }
+
+      const estabelecimentos = await prisma.estabelecimento.findMany({
+        where: { relatorio_auto: true },
+        select: {
+          cnpj: true,
+          nome: true,
+          usuarios: {
+            where: {
+              status: 'ativo',
+              telefone: { not: null },
+              OR: [
+                { permissoes: 1 },
+                { permissoes: 3 },
+                { superAdmin: true },
+              ],
+            },
+            select: { nome: true, telefone: true },
+          },
+        },
+      });
+
+      const resultado = [];
+
+      for (const estabelecimento of estabelecimentos) {
+        const gestores = estabelecimento.usuarios
+          .filter(u => String(u.telefone || '').replace(/\D/g, '').length >= 10)
+          .map(u => ({ nome: u.nome, telefone: String(u.telefone).replace(/\D/g, '') }));
+
+        if (!gestores.length) continue;
+
+        try {
+          const relatorio = await relatorioService.gerarRelatorioCompleto(
+            estabelecimento.cnpj,
+            { tipo: 'mensal', mes: String(mesNum), ano: String(anoNum) }
+          );
+
+          const resumo = relatorio.resumo || {};
+          const periodoLabel = relatorio.periodo?.label || `${String(mesNum).padStart(2, '0')}/${anoNum}`;
+          const mensagem = [
+            `RELATÓRIO MENSAL - ${estabelecimento.nome || 'Estabelecimento'}`,
+            `Período: ${periodoLabel}`,
+            '',
+            `Peças concluídas: ${resumo.pecas ?? 0}`,
+            `Profissionais: ${resumo.profissionais ?? 0}`,
+            `Eficiência: ${resumo.eficiencia ?? 0}%`,
+            `Tempo trabalhado: ${resumo.tempoTrabalhado ?? 0} min`,
+          ].join('\n');
+
+          resultado.push({
+            cnpj: estabelecimento.cnpj,
+            estabelecimento: estabelecimento.nome,
+            gestores,
+            periodo: relatorio.periodo,
+            resumo: {
+              pecas: resumo.pecas ?? 0,
+              profissionais: resumo.profissionais ?? 0,
+              eficiencia: resumo.eficiencia ?? null,
+              tempoTrabalhado: resumo.tempoTrabalhado ?? 0,
+            },
+            mensagem,
+          });
+        } catch (erro) {
+          console.error(`[WhatsApp Relatório Mensal] Falha no estabelecimento ${estabelecimento.cnpj}:`, erro);
+        }
+      }
+
+      return res.json({ sucesso: true, mes: mesNum, ano: anoNum, estabelecimentos: resultado });
+    } catch (error) {
+      console.error('Erro no relatório mensal WhatsApp:', error);
+      return res.status(500).json({ sucesso: false, erro: 'Erro ao gerar relatório mensal.' });
     }
   }
 );
