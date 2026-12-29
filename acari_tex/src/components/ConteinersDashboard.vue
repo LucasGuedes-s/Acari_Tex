@@ -12,7 +12,11 @@
                 :id="'aba-' + aba.id" aria-controls="avisos-dashboard"
                 :aria-selected="aba.id === abaAtual.id" :tabindex="aba.id === abaAtual.id ? 0 : -1"
                 @click="abaSelecionada = aba.id" @keydown="navegarAbas($event, i)">
-                {{ aba.nome }} <span class="contador">{{ aba.itens.length }}</span>
+                {{ aba.nome }}
+                <span v-if="aba.id === 'realocacoes' && analisando && !analise" class="spinner-border spinner-border-sm" role="status">
+                  <span class="visually-hidden">Carregando realocações...</span>
+                </span>
+                <span v-else class="contador">{{ aba.itens.length }}</span>
               </button>
             </div>
             <template v-else>
@@ -28,7 +32,7 @@
                 </svg>
                 Duração
               </span>
-              <select class="form-select form-select-sm" v-model.number="duracaoMinutos" @change="carregarSugestoes">
+              <select class="form-select form-select-sm" v-model.number="duracaoMinutos" @change="alterarDuracao">
                 <option :value="0">Automática</option>
                 <option v-for="m in [30, 60, 120, 180]" :key="m" :value="m">{{ m }} min</option>
               </select>
@@ -315,6 +319,11 @@ export default {
         state: { sugestaoDashboard: { funcionarioEmail, etapaOrigemId, etapaDestinoId } },
       }
     },
+    alterarDuracao() {
+      this.analise = null
+      this.carregarSugestoes()
+    },
+
     async carregarSugestoes() {
       const store = useAuthStore()
       if (!this.podeAnalisar) return
@@ -333,6 +342,7 @@ export default {
         const { data } = await api.post('/inteligencia-produtiva/simular-realocacao',
           params,
           { headers: { Authorization: store.pegar_token }, timeout: 30000, signal: controller.signal })
+        if ((params.minutos ?? 0) !== this.duracaoMinutos) return
         this.analise = data
         this.revisarVistos()
       } catch {
