@@ -337,10 +337,11 @@ export default {
         })
       } catch (err) {
         console.error('Erro ao salvar configurações:', err)
+        const mensagemServidor = err?.response?.data?.mensagem
         AlertaConfirmacao.fire({
           icon: 'error',
           title: 'Erro',
-          text: 'Não foi possível salvar as configurações.',
+          text: mensagemServidor || 'Não foi possível salvar as configurações.',
         })
       }
     },
