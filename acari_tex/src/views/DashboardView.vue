@@ -87,20 +87,20 @@
           @fechar="fecharModalImprodutivo"
         >
           <div class="modal-body">
-            <CampoFormulario rotulo="Descrição" obrigatorio>
-              <textarea v-model="formIntercorrencia.descricao" class="modal-input" rows="3"></textarea>
+            <CampoFormulario id="improdutivo-descricao" rotulo="Descrição" obrigatorio>
+              <textarea id="improdutivo-descricao" ref="descricaoImprodutivo" required v-model="formIntercorrencia.descricao" class="modal-input" rows="3"></textarea>
             </CampoFormulario>
 
-            <CampoFormulario rotulo="Tempo de Perda (minutos)" obrigatorio>
-              <input type="number" v-model="formIntercorrencia.tempo_perda" class="modal-input" />
+            <CampoFormulario id="improdutivo-tempo_perda" rotulo="Tempo de Perda (minutos)" obrigatorio>
+              <input type="number" id="improdutivo-tempo_perda" required v-model="formIntercorrencia.tempo_perda" class="modal-input" />
             </CampoFormulario>
 
-            <CampoFormulario rotulo="Data da Ocorrência" obrigatorio>
-              <input type="datetime-local" v-model="formIntercorrencia.data_ocorrencia" class="modal-input" />
+            <CampoFormulario id="improdutivo-data_ocorrencia" rotulo="Data da Ocorrência" obrigatorio>
+              <input type="datetime-local" id="improdutivo-data_ocorrencia" required v-model="formIntercorrencia.data_ocorrencia" class="modal-input" />
             </CampoFormulario>
 
-            <CampoFormulario rotulo="Notas" obrigatorio>
-              <select v-model="formIntercorrencia.notas" class="modal-input">
+            <CampoFormulario id="improdutivo-notas" rotulo="Notas" obrigatorio>
+              <select id="improdutivo-notas" required v-model="formIntercorrencia.notas" class="modal-input">
                 <option disabled value="">Selecione</option>
                 <option v-for="motivo in motivosDeParada" :key="motivo" :value="motivo">
                   {{ motivo }}
@@ -108,8 +108,8 @@
               </select>
             </CampoFormulario>
 
-            <CampoFormulario rotulo="Classificação" obrigatorio>
-              <select v-model="formIntercorrencia.classificacao" class="modal-input">
+            <CampoFormulario id="improdutivo-classificacao" rotulo="Classificação" obrigatorio>
+              <select id="improdutivo-classificacao" required v-model="formIntercorrencia.classificacao" class="modal-input">
                 <option disabled value="">Selecione</option>
                 <option>Planejada</option>
                 <option>Não planejada</option>
