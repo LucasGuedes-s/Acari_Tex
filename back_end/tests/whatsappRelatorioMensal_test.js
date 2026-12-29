@@ -46,6 +46,20 @@ require.cache[relatorioPath] = {
   },
 };
 
+const pdfTeste = Buffer.from('%PDF-1.4 teste');
+const partesPath = require.resolve('../Services/relatoriosPartesService');
+require.cache[partesPath] = {
+  id: partesPath,
+  filename: partesPath,
+  loaded: true,
+  exports: {
+    gerarParte: async () => ({
+      pdf: pdfTeste,
+      nomeArquivo: 'LinhaTex_15_Relatorio-Completo_09-2026.pdf',
+    }),
+  },
+};
+
 const router = require('../Routes/Integracoes.router.js');
 
 function request(server, path, headers = {}) {
@@ -105,6 +119,8 @@ test('relatorio mensal: retorna estabelecimentos e mensagem', async (t) => {
   assert.equal(item.gestores[0].telefone, '5511999999999');
   assert.match(item.mensagem, /RELATÓRIO MENSAL/);
   assert.match(item.mensagem, /Peças concluídas: 120/);
+  assert.equal(item.pdf_nome, 'LinhaTex_15_Relatorio-Completo_09-2026.pdf');
+  assert.equal(item.pdf_base64, pdfTeste.toString('base64'));
 });
 
 test('relatorio mensal: rejeita mês inválido', async (t) => {

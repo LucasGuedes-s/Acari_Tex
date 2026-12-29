@@ -16,6 +16,7 @@ const {
   obterEvolucaoProducao,
 } = require('../Services/dashboardProducaoService');
 const relatorioService = require('../Services/relatorioProducaoService');
+const relatoriosPartesService = require('../Services/relatoriosPartesService');
 
 // Autenticação exclusiva das integrações externas
 function validarChaveIntegracao(req, res, next) {
@@ -695,6 +696,20 @@ router.get(
             `Tempo trabalhado: ${resumo.tempoTrabalhado ?? 0} min`,
           ].join('\n');
 
+          let pdfBase64 = null;
+          let pdfNome = null;
+          try {
+            const pdf = await relatoriosPartesService.gerarParte(estabelecimento.cnpj, 'completo', {
+              tipo: 'mensal',
+              mes: String(mesNum),
+              ano: String(anoNum),
+            });
+            pdfBase64 = pdf.pdf.toString('base64');
+            pdfNome = pdf.nomeArquivo;
+          } catch (erroPdf) {
+            console.error(`[WhatsApp Relatório Mensal] Falha ao gerar PDF do estabelecimento ${estabelecimento.cnpj}:`, erroPdf);
+          }
+
           resultado.push({
             cnpj: estabelecimento.cnpj,
             estabelecimento: estabelecimento.nome,
@@ -707,6 +722,8 @@ router.get(
               tempoTrabalhado: resumo.tempoTrabalhado ?? 0,
             },
             mensagem,
+            pdf_nome: pdfNome,
+            pdf_base64: pdfBase64,
           });
         } catch (erro) {
           console.error(`[WhatsApp Relatório Mensal] Falha no estabelecimento ${estabelecimento.cnpj}:`, erro);
