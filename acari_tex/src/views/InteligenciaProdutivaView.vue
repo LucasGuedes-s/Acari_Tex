@@ -648,7 +648,7 @@
             </div>
             <div v-else-if="!historico.length" class="vazio">Nenhuma realocação confirmada até agora.</div>
 
-            <div v-else class="tabela-scroll">
+            <div v-else class="historico-decisoes">
               <table class="tabela tabela-historico" aria-labelledby="titulo-historico">
                 <thead>
                   <tr>
@@ -666,7 +666,7 @@
                 </thead>
                 <tbody>
                   <tr v-for="item in historico" :key="item.id">
-                    <td class="num">{{ fmtData(item.criadoEm) }}</td>
+                    <td class="num"><span class="text-nowrap">{{ fmtData(item.criadoEm) }}</span></td>
                     <td>{{ item.funcionario }}</td>
                     <td>{{ item.etapaOrigem || item.etapaOrigemId }} → {{ item.etapaDestino || item.etapaDestinoId }}</td>
                     <td>
@@ -676,7 +676,7 @@
                       <small v-if="emAndamento(item)" class="tempo-restante">{{ tempoRestante(item) }} min restantes</small>
                     </td>
                     <td class="num">{{ fmtDuracao(item.duracaoMinutos) }}</td>
-                    <td class="num">{{ fmtData(item.terminoPrevisto) }}</td>
+                    <td class="num"><span class="text-nowrap">{{ fmtData(item.terminoPrevisto) }}</span></td>
                     <td class="num">
                       {{ item.previsao.eficienciaGeralAntes == null
                         ? '—'
@@ -721,8 +721,7 @@ import SidebarNav from '@/components/Sidebar.vue'
 import { useRoute } from 'vue-router'
 import api from '@/Axios'
 import { useAuthStore } from '@/store/store'
-import { jsPDF } from 'jspdf'
-import autoTable from 'jspdf-autotable'
+import { gerarPDFRecomendacao } from '@/utils/functions/gerarPDFRecomendacao'
 import { saveAs } from 'file-saver'
 
 const store = useAuthStore()
@@ -1102,40 +1101,28 @@ function exportarCSV() {
 }
 
 function exportarPDF() {
-  if (!resultado.value) return
   const r = resultado.value
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
-  doc.text('Inteligência Produtiva', 14, 16)
-  const linhas = [
-    ['Etapa prioritária', r.etapaPrioritaria?.descricao || '—'],
-    ['Situação', r.prioridadeStatus?.status || '—'],
-    ['Eficiência geral atual', r.resumo?.eficienciaGeralAtual ?? '—'],
-  ]
-  if (r.recomendacao) {
-    linhas.push([r.recomendacao.avisoSimulacao ? 'Simulação' : 'Recomendação', r.recomendacao.funcionario])
-    if (r.recomendacao.avisoSimulacao) linhas.push(['Aviso', r.recomendacao.avisoSimulacao])
-    linhas.push(['Trajeto', `${r.recomendacao.etapaOrigem} -> ${r.recomendacao.etapaDestino}`])
-    linhas.push(...linhasProjecao(r.recomendacao))
-    linhas.push(['Duração (min)', r.recomendacao.duracaoMinutos])
-    linhas.push(['Confiança', r.recomendacao.confianca])
-  }
-  autoTable(doc, { head: [['Campo', 'Valor']], body: linhas, startY: 22 })
-  let y = doc.lastAutoTable.finalY + 8
-  if (r.explicacaoIA?.opcoes?.length) {
-    doc.text('Opções (IA)', 14, y)
-    y += 4
-    autoTable(doc, {
-      head: [['Profissional', 'Trajeto', 'Min', 'Ganho (pp)', 'Motivo']],
-      body: r.explicacaoIA.opcoes.map(o => [o.funcionario, `${o.origem} -> ${o.destino}`, o.minutos, o.ganho, o.motivo]),
-      startY: y,
-    })
-    y = doc.lastAutoTable.finalY + 8
-  }
-  if (r.explicacaoIA?.texto) {
-    doc.text('Explicação (IA)', 14, y)
-    doc.text(doc.splitTextToSize(r.explicacaoIA.texto, 180), 14, y + 6)
-  }
-  doc.save('inteligencia-produtiva.pdf')
+  const rec = r?.recomendacao
+  if (!rec) return
+  return gerarPDFRecomendacao({
+    geradoEm: fmtData(r.geradoEm),
+    indicadores: [
+      ['Eficiência geral atual', fmtPct(r.resumo?.eficienciaGeralAtual)],
+      ['Eficiência geral prevista', fmtPct(rec.depois.eficienciaGeral)],
+      ['Ganho geral', fmtPp(rec.deltaGeralPp)],
+    ],
+    detalhes: [
+      ['Profissional', rec.funcionario],
+      ['Etapa prioritária', r.etapaPrioritaria?.descricao || '—'],
+      ['Situação', r.prioridadeStatus?.status?.replaceAll('_', ' ') || '—'],
+      ['Trajeto', `${rec.etapaOrigem} para ${rec.etapaDestino}`],
+      ['Duração', fmtDuracao(rec.duracaoMinutos)],
+      ['Confiança', rec.confianca === 'intermediaria' ? 'intermediária' : rec.confianca],
+    ],
+    aviso: rec.avisoSimulacao,
+    projecao: linhasProjecao(rec),
+    explicacao: r.explicacaoIA,
+  })
 }
 
 async function reverter(item) {
@@ -2556,21 +2543,76 @@ onBeforeUnmount(() => {
   white-space: normal;
 }
 
-.tabela-historico td:nth-child(2),
-.tabela-historico td:nth-child(3) {
-  white-space: normal;
-  min-width: 8em;
+.historico-decisoes {
+  container-type: inline-size;
 }
 
-@media (max-width: 1450px) {
+.tabela-historico th,
+.tabela-historico td {
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.tabela-historico td:nth-child(2),
+.tabela-historico td:nth-child(3) {
+  overflow-wrap: anywhere;
+  min-width: min(8em, 100%);
+}
+
+.tempo-restante {
+  display: block;
+  margin-top: .25rem;
+  color: var(--tinta-suave);
+}
+
+@container (max-width: 75rem) {
   .tabela-historico th,
   .tabela-historico td {
     padding-inline: 5px;
   }
-  .tabela-historico th,
-  .tabela-historico td:nth-child(8) {
-    white-space: normal;
+}
+
+@container (max-width: 64rem) {
+  .tabela-historico, .tabela-historico tbody { display: block; }
+  .tabela-historico thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .tabela-historico tr {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .85rem;
+    padding-block: 1rem;
   }
+  .tabela-historico tr + tr { border-top: 1px solid var(--borda); }
+  .historico-decisoes .tabela-historico td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    text-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  .tabela-historico td::before {
+    display: block;
+    margin-bottom: .25rem;
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--tinta-suave);
+  }
+  .tabela-historico td:nth-child(1)::before { content: 'Início'; }
+  .tabela-historico td:nth-child(2)::before { content: 'Profissional'; }
+  .tabela-historico td:nth-child(3)::before { content: 'Trajeto'; }
+  .tabela-historico td:nth-child(4)::before { content: 'Situação'; }
+  .tabela-historico td:nth-child(5)::before { content: 'Duração'; }
+  .tabela-historico td:nth-child(6)::before { content: 'Término previsto'; }
+  .tabela-historico td:nth-child(7)::before { content: 'Previsto (geral)'; }
+  .tabela-historico td:nth-child(8)::before { content: 'Realizado (destino)'; }
+  .tabela-historico td:nth-child(9)::before { content: 'Erro (p.p.)'; }
+  .tabela-historico td:nth-child(10)::before { content: 'Ações'; }
+}
+@container (max-width: 44rem) {
+  .tabela-historico tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 16rem) {
+  .tabela-historico tr { grid-template-columns: 1fr; }
 }
 
 .destaque-valor {
