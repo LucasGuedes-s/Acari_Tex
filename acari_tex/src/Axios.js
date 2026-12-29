@@ -1,5 +1,5 @@
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import AlertaConfirmacao from '@/services/alertaConfirmacao';
 import { useAuthStore } from './store/store';
 
 /**
@@ -19,7 +19,7 @@ const api = axios.create({
   timeout: 10000, // detecta servidor fora
 });
 
-const Toast = Swal.mixin({
+const Toast = AlertaConfirmacao.mixin({
   toast: true,
   position: 'top-end',
   showConfirmButton: false,

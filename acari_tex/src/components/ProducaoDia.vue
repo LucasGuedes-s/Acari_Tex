@@ -111,87 +111,16 @@
 
     <!-- ═══════════════ DETALHE POR OP ═══════════════ -->
     <transition name="panel-slide">
-      <section v-if="mostrarDetalheOps && gruposProducaoPorOp.length" class="ops-detalhe">
-        <div class="ops-detalhe-grid">
-          <button
-            v-for="op in gruposProducaoPorOp"
-            :key="op.opId"
-            class="op-card"
-            :class="{ ativa: filtroOpId === op.opId }"
-            @click="alternarFiltroOp(op.opId)"
-            :title="'Clique para filtrar a lista de profissionais por esta OP'"
-          >
-            <div class="op-card-head">
-              <span class="op-card-nome">{{ op.nome }}</span>
-              <span
-                v-if="op.multiplasEtapas"
-                class="op-detalhe-tag"
-                title="Esta OP teve mais de uma etapa registrada — os totais já somam todos os lançamentos"
-              >várias etapas</span>
-            </div>
-
-            <div class="op-card-numeros">
-              <div class="op-num">
-                <span class="op-num-val">{{ op.producao }}</span>
-                <span class="op-num-label">produzidas{{ op.metaConfigurada !== null ? ' / ' + op.metaConfigurada : '' }}</span>
-              </div>
-              <div class="op-num">
-                <span class="op-num-val">{{ op.tempoTrabalhado }}<small>min</small></span>
-                <span class="op-num-label">tempo registrado</span>
-              </div>
-              <div class="op-num">
-                <span class="op-num-val">{{ op.tempoPadraoTotal }}<small>min</small></span>
-                <span class="op-num-label">capacidade (ficha)</span>
-              </div>
-              <div class="op-num" v-if="isFabrica">
-                <span class="op-num-val">{{ op.tempoReferenciaTotal }}<small>min</small></span>
-                <span class="op-num-label">capacidade (referência){{ op.refFallback ? ' *' : '' }}</span>
-              </div>
-            </div>
-
-            <div class="op-card-eficiencias">
-              <span class="badge" :class="clsEfic(op.eficienciaFicha)">
-                Ficha {{ formatarEficiencia(op.eficienciaFicha) }}%
-              </span>
-              <span v-if="isFabrica" class="badge" :class="clsEfic(op.eficienciaReferencia)">
-                Ref. {{ formatarEficiencia(op.eficienciaReferencia) }}%{{ op.refFallback ? ' *' : '' }}
-              </span>
-            </div>
-
-            <details class="op-card-formulas" @click.stop>
-              <summary>ver fórmula</summary>
-              <div class="op-detalhe-formula">
-                <span class="formula-expr">{{ op.tempoPadraoTotal }} ÷ {{ op.tempoTrabalhado }} × 100</span>
-                <span class="formula-result" :class="clsEfic(op.eficienciaFicha)">= {{ formatarEficiencia(op.eficienciaFicha) }}%</span>
-              </div>
-              <div v-if="isFabrica" class="op-detalhe-formula">
-                <span class="formula-expr">{{ op.tempoReferenciaTotal }} ÷ {{ op.tempoTrabalhado }} × 100</span>
-                <span class="formula-result" :class="clsEfic(op.eficienciaReferencia)">= {{ formatarEficiencia(op.eficienciaReferencia) }}%</span>
-              </div>
-            </details>
-          </button>
-        </div>
-
-        <div class="resumo-medias" :class="{ single: !isFabrica }">
-          <div class="resumo-card">
-            <span class="resumo-icon">📊</span>
-            <span class="resumo-label">Eficiência Média da Ficha</span>
-            <strong class="resumo-valor" :class="clsEfic(eficienciaMediaPonderadaOps)">
-              {{ formatarEficiencia(eficienciaMediaPonderadaOps) }}%
-            </strong>
-            <span class="resumo-formula">{{ formulasMediaPonderadaOps.ficha }}</span>
-          </div>
-
-          <div class="resumo-card" v-if="isFabrica">
-            <span class="resumo-icon">📈</span>
-            <span class="resumo-label">Eficiência Média de Referência</span>
-            <strong class="resumo-valor" :class="clsEfic(eficienciaMediaPonderadaOpsReferencia)">
-              {{ eficienciaMediaPonderadaOpsReferencia == null ? '—' : formatarEficiencia(eficienciaMediaPonderadaOpsReferencia) + '%' }}
-            </strong>
-            <span class="resumo-formula">{{ formulasMediaPonderadaOps.referencia }}</span>
-          </div>
-        </div>
-      </section>
+      <DetalhePorOp
+        v-if="mostrarDetalheOps && gruposProducaoPorOp.length"
+        :grupos="gruposProducaoPorOp"
+        :is-fabrica="isFabrica"
+        :filtro-op-id="filtroOpId"
+        :media-ficha="eficienciaMediaPonderadaOps"
+        :media-referencia="eficienciaMediaPonderadaOpsReferencia"
+        :formulas="formulasMediaPonderadaOps"
+        @alternar-filtro="alternarFiltroOp"
+      />
     </transition>
 
     <!-- ═══════════════ FILTROS ═══════════════ -->
@@ -255,539 +184,40 @@
     <!-- ═══════════════ MAIN ═══════════════ -->
     <div class="main-layout" :class="{ 'panel-open': selecionado !== null }">
 
-      <div class="grid-area">
-        <div class="list-header" :class="{ fabrica: isFabrica }">
-          <span class="lh-name">Profissional</span>
-          <span class="lh-col">Peças</span>
-          <span class="lh-col lh-geral">
-            Efic. Geral
-            <em class="tag-oficial">OFICIAL</em>
-          </span>
-          <!-- <span class="lh-col">Efic. Ficha</span>
-          <span v-if="isFabrica" class="lh-col">Efic. Referência</span> -->
-        </div>
-
-        <div class="list-body">
-          <template v-if="loading">
-            <div class="list-row skeleton-row" v-for="n in 6" :key="'skr'+n">
-              <div class="sk sk-avatar"></div>
-              <div class="sk sk-line" style="flex:1"></div>
-              <div class="sk sk-badge"></div>
-            </div>
-          </template>
-
-          <div
-            v-for="func in funcionariosFiltrados"
-            :key="func.email"
-            class="list-row"
-            :class="{ selected: selecionado === func._idx, fabrica: isFabrica, 'sem-producao': !temProducao(func) }"
-            @click="selecionar(func._idx)"
-          >
-            <div class="lr-name">
-              <span
-                class="lr-pos"
-                :class="{ medal: func._idx < 3 }"
-                :title="'Posição ' + (func._idx + 1) + ' no ranking ' + rotuloModoRanking"
-              >
-                {{ rankIcon(func._idx) }}
-              </span>
-              <div class="lr-avatar-wrap">
-                <img v-if="func.foto" class="lr-avatar" :src="func.foto" :alt="func.nome" @error="onImgError" />
-                <div v-else class="lr-avatar-fb">{{ initials(func.nome) }}</div>
-                <span
-                  class="lr-dot"
-                  :class="clsEficPrincipal(metricasFuncionario(func).geral)"
-                  :title="legendaEfic(metricasFuncionario(func).geral) + ' (Eficiência Geral)'"
-                ></span>
-              </div>
-              <div class="lr-info">
-                <span class="lr-nome">
-                  {{ func.nome }}
-                  <span v-if="insights?.maiorProducao?.nome === func.nome" class="mini-tag" title="Maior produção do dia">📦</span>
-                  <span v-if="isFabrica && insights?.melhorReferencia?.nome === func.nome" class="mini-tag" title="Melhor eficiência de referência">🏆</span>
-                </span>
-                <span class="lr-sub">{{ func.email }}</span>
-              </div>
-            </div>
-
-            <span class="lr-col mono">{{ calcularTotalFuncionario(func) }}</span>
-
-            <!-- GERAL (OFICIAL) -->
-            <span class="lr-col lr-col-badge lr-geral">
-              <template v-if="temProducao(func)">
-                <span
-                  class="badge sm"
-                  :class="clsEficPrincipal(metricasFuncionario(func).geral)"
-                  :title="'Eficiência Geral (oficial) — origem: ' + rotuloOrigem(metricasFuncionario(func).origem)"
-                >
-                  {{ fmtPct(metricasFuncionario(func).geral) }}
-                </span>
-                <span class="lr-origem">{{ rotuloOrigem(metricasFuncionario(func).origem, true) }}</span>
-              </template>
-              <span v-else class="mono small">—</span>
-            </span>
-
-            <!-- FICHA -->
-            <!-- <span class="lr-col lr-col-badge lr-ficha">
-              <span
-                v-if="temProducao(func)"
-                class="badge sm"
-                :class="clsEficPrincipal(metricasFuncionario(func).ficha)"
-                title="Eficiência Ficha (Tempo Ficha)"
-              >
-                {{ fmtPct(metricasFuncionario(func).ficha) }}
-              </span>
-              <span v-else class="mono small">—</span>
-            </span> -->
-
-            <!-- REFERÊNCIA -->
-            <!-- <span v-if="isFabrica" class="lr-col lr-col-badge lr-referencia">
-              <template v-if="temProducao(func)">
-                <span
-                  class="badge sm"
-                  :class="clsEficPrincipal(metricasFuncionario(func).referencia)"
-                  :title="metricasFuncionario(func).referencia == null
-                    ? 'Sem Tempo Referência do Profissional disponível'
-                    : 'Eficiência Referência (Tempo Referência do Profissional)'"
-                >
-                  {{ fmtPct(metricasFuncionario(func).referencia) }}
-                </span>
-              </template>
-              <span v-else class="mono small">—</span>
-            </span> -->
-
-            <span class="lr-chevron">›</span>
-          </div>
-
-          <div v-if="!loading && !funcionariosFiltrados.length" class="list-empty">
-            <span v-if="busca || filtrosEficienciaAtivos || filtroOpId !== 'todas'">Nenhum resultado para os filtros aplicados</span>
-            <span v-else>Sem dados para esta data</span>
-          </div>
-        </div>
-      </div>
+      <ListaRankingProfissionais
+        :funcionarios="funcionariosFiltrados"
+        :metricas="mapaMetricas"
+        :loading="loading"
+        :selecionado="selecionado"
+        :is-fabrica="isFabrica"
+        :rotulo-modo-ranking="rotuloModoRanking"
+        :insights="insights"
+        :busca="busca"
+        :filtros-eficiencia-ativos="filtrosEficienciaAtivos"
+        :filtro-op-id="filtroOpId"
+        @selecionar="selecionar"
+      />
 
       <div v-if="selecionado !== null" class="detail-overlay" @click="selecionado = null"></div>
 
       <!-- PAINEL DETALHE -->
       <transition name="panel-slide">
-        <aside v-if="selecionado !== null && funcSelecionado && metricasSelecionado" class="detail-panel">
-
-          <div class="dp-topbar">
-            <span class="dp-topbar-title">Detalhes do profissional</span>
-            <button class="dp-close" @click="selecionado = null">✕</button>
-          </div>
-
-          <div class="dp-profile">
-            <div class="dp-avatar-wrap">
-              <img v-if="funcSelecionado.foto" class="dp-avatar" :src="funcSelecionado.foto" :alt="funcSelecionado.nome" @error="onImgError" />
-              <div v-else class="dp-avatar-fb">{{ initials(funcSelecionado.nome) }}</div>
-              <span class="dp-dot" :class="clsEficPrincipal(metricasSelecionado.geral)"></span>
-            </div>
-            <div class="dp-profile-info">
-              <h3 class="dp-nome">{{ funcSelecionado.nome }}</h3>
-              <p class="dp-email">{{ funcSelecionado.email }} · #{{ selecionado + 1 }} no ranking {{ rotuloModoRanking }}</p>
-            </div>
-          </div>
-
-          <!-- TRÊS INDICADORES -->
-          <div class="dp-eff-cards tres" :class="{ single: !isFabrica }">
-            <div class="dp-eff-card oficial">
-              <span class="dp-eff-card-label">
-                Eficiência Geral
-                <em class="tag-oficial">OFICIAL</em>
-              </span>
-              <strong class="dp-eff-card-val" :class="clsEficPrincipal(metricasSelecionado.geral)">
-                {{ fmtPct(metricasSelecionado.geral) }}
-              </strong>
-              <div class="dp-eff-bar-track">
-                <div
-                  class="dp-eff-bar-fill"
-                  :class="clsEficPrincipal(metricasSelecionado.geral)"
-                  :style="{ width: larguraBarra(metricasSelecionado.geral) }"
-                ></div>
-              </div>
-              <span class="dp-eff-card-sub">Origem: {{ rotuloOrigem(metricasSelecionado.origem) }}</span>
-            </div>
-
-            <div class="dp-eff-card ficha">
-              <span class="dp-eff-card-label">Eficiência Ficha</span>
-              <strong class="dp-eff-card-val" :class="clsEficPrincipal(metricasSelecionado.ficha)">
-                {{ fmtPct(metricasSelecionado.ficha) }}
-              </strong>
-              <div class="dp-eff-bar-track">
-                <div
-                  class="dp-eff-bar-fill"
-                  :class="clsEficPrincipal(metricasSelecionado.ficha)"
-                  :style="{ width: larguraBarra(metricasSelecionado.ficha) }"
-                ></div>
-              </div>
-              <span class="dp-eff-card-sub">Tempo Ficha</span>
-            </div>
-
-            <div v-if="isFabrica" class="dp-eff-card referencia">
-              <span class="dp-eff-card-label">Eficiência Referência</span>
-              <strong class="dp-eff-card-val" :class="clsEficPrincipal(metricasSelecionado.referencia)">
-                {{ fmtPct(metricasSelecionado.referencia) }}
-              </strong>
-              <div class="dp-eff-bar-track">
-                <div
-                  class="dp-eff-bar-fill"
-                  :class="clsEficPrincipal(metricasSelecionado.referencia)"
-                  :style="{ width: larguraBarra(metricasSelecionado.referencia) }"
-                ></div>
-              </div>
-              <span class="dp-eff-card-sub">
-                {{ metricasSelecionado.referencia == null ? 'Sem Tempo Referência disponível' : 'Tempo Referência do Profissional' }}
-              </span>
-            </div>
-          </div>
-
-          <div class="dp-eff-acoes">
-            <button type="button" class="btn-detalhes" @click="mostrarDetalhesAnalise = !mostrarDetalhesAnalise">
-              {{ mostrarDetalhesAnalise ? 'Ocultar detalhes' : 'Ver detalhes' }}
-            </button>
-          </div>
-
-          <!-- DETALHAMENTO (na própria tela, sem modal/rota) -->
-          <section v-if="mostrarDetalhesAnalise" class="dp-analise">
-            <template v-if="analiseDetalhe">
-
-              <h4 class="an-titulo">Detalhes da Produção</h4>
-              <div class="an-cards">
-                <div class="an-card">
-                  <span class="an-card-label">Produção</span>
-                  <strong class="an-card-val">{{ fmtPecas(analiseDetalhe.producao) }} <small>peças</small></strong>
-                </div>
-                <div class="an-card">
-                  <span class="an-card-label">Tempo trabalhado</span>
-                  <strong class="an-card-val">{{ formatarDecimal(analiseDetalhe.tempoTrabalhado) }} <small>min</small></strong>
-                </div>
-                <div class="an-card an-card-oficial">
-                  <span class="an-card-label">Eficiência Geral <em class="tag-oficial">OFICIAL</em></span>
-                  <strong class="an-card-val" :class="clsEficPrincipal(analiseDetalhe.geral.eficiencia)">
-                    {{ fmtPct(analiseDetalhe.geral.eficiencia) }}
-                  </strong>
-                  <span class="an-card-sub">{{ rotuloOrigem(analiseDetalhe.origem) }}</span>
-                </div>
-                <div class="an-card">
-                  <span class="an-card-label">Tempo utilizado</span>
-                  <strong class="an-card-val">
-                    {{ fmtTempo(analiseDetalhe.geral.tempo) }}
-                    <small v-if="analiseDetalhe.geral.tempo != null">min/peça</small>
-                  </strong>
-                </div>
-              </div>
-              <p v-if="analiseDetalhe.multiplasEtapas" class="an-nota">
-                Há mais de uma etapa lançada: os tempos por peça são médias ponderadas pela quantidade de cada etapa.
-              </p>
-
-              <h4 class="an-titulo">Análise dos Tempos</h4>
-              <div class="an-tabela-wrap">
-                <table class="an-tabela">
-                  <thead>
-                    <tr>
-                      <th>Referência</th>
-                      <th class="num">Tempo</th>
-                      <th class="num">Capacidade teórica</th>
-                      <th class="num">Eficiência</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="r in analiseDetalhe.referencias"
-                      :key="r.chave"
-                      :class="{ 'an-destaque': r.destaque, 'an-indisp': r.tempo == null }"
-                    >
-                      <td>
-                        {{ r.rotulo }}
-                        <em v-if="r.destaque" class="an-tag">OFICIAL</em>
-                        <small class="an-cenario">{{ r.cenario }}</small>
-                      </td>
-                      <td class="num">{{ r.tempo == null ? 'indisponível' : formatarDecimal(r.tempo) + ' min' }}</td>
-                      <td class="num">{{ r.capacidade == null ? '—' : fmtPecas(r.capacidade) + ' peças' }}</td>
-                      <td class="num">{{ fmtPct(r.eficiencia) }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <h4 class="an-titulo">Como o tempo foi escolhido? (Eficiência Geral — Oficial)</h4>
-              <div class="an-explica">
-                <p>{{ analiseDetalhe.explicacao }}</p>
-                <p v-if="analiseDetalhe.aviso" class="an-aviso">{{ analiseDetalhe.aviso }}</p>
-              </div>
-
-              <ul v-if="analiseDetalhe.escolhas.length > 1" class="an-etapas">
-                <li v-for="l in analiseDetalhe.escolhas" :key="l.id" class="an-etapa-item">
-                  <div class="an-etapa-top">
-                    <span class="an-etapa-nome">{{ l.etapa }} <small class="small">· {{ l.quantidade }} peças</small></span>
-                    <span class="an-etapa-origem" :class="l.origem || 'indisp'">{{ rotuloOrigem(l.origem, true) }}</span>
-                  </div>
-                  <div class="an-etapa-tempos mono small">
-                    Padrão {{ fmtTempo(l.tPadrao) }} · Ficha {{ fmtTempo(l.tFicha) }}<template v-if="isFabrica"> · Ref. {{ fmtTempo(l.tRef) }}</template> · Usado {{ fmtTempo(l.tUsado) }}
-                  </div>
-                  <div class="an-etapa-motivo small">{{ l.motivo }}</div>
-                </li>
-              </ul>
-
-              <h4 class="an-titulo">Eficiência Ficha</h4>
-              <ul class="an-lista">
-                <li><span>Tempo Ficha</span><strong>{{ fmtMin(analiseDetalhe.ficha.tempo) }}</strong></li>
-                <li><span>Eficiência Ficha</span><strong>{{ fmtPct(analiseDetalhe.ficha.eficiencia) }}</strong></li>
-                <li><span>Capacidade teórica</span><strong>{{ analiseDetalhe.ficha.capacidade == null ? '—' : fmtPecas(analiseDetalhe.ficha.capacidade) + ' peças' }}</strong></li>
-              </ul>
-
-              <template v-if="isFabrica && analiseDetalhe.referenciaProf">
-                <h4 class="an-titulo">Eficiência Referência</h4>
-                <ul class="an-lista">
-                  <li><span>Tempo Referência do Profissional</span><strong>{{ fmtMin(analiseDetalhe.referenciaProf.tempo) }}</strong></li>
-                  <li><span>Eficiência Referência</span><strong>{{ fmtPct(analiseDetalhe.referenciaProf.eficiencia) }}</strong></li>
-                  <li><span>Capacidade teórica</span><strong>{{ analiseDetalhe.referenciaProf.capacidade == null ? '—' : fmtPecas(analiseDetalhe.referenciaProf.capacidade) + ' peças' }}</strong></li>
-                </ul>
-              </template>
-
-              <h4 class="an-titulo">Comparativo de Eficiência</h4>
-              <ul class="an-lista">
-                <li
-                  v-for="r in analiseDetalhe.referencias"
-                  :key="'ce' + r.chave"
-                  :class="{ 'an-destaque': r.destaque }"
-                >
-                  <span>
-                    {{ r.rotulo }}
-                    <em v-if="r.destaque" class="an-tag">OFICIAL</em>
-                  </span>
-                  <strong>{{ fmtPct(r.eficiencia) }}</strong>
-                </li>
-              </ul>
-              <p class="an-nota">A Eficiência Geral (Tempo Efetivo) é a oficial. Tempo Padrão, Ficha e Referência são cenários comparativos independentes.</p>
-
-              <h4 class="an-titulo">Comparativo de Produção</h4>
-              <div class="an-legenda">
-                <span class="an-leg teorica">Capacidade teórica</span>
-                <span class="an-leg oficial">Capacidade — Geral (oficial)</span>
-                <span class="an-leg real">Produção real</span>
-              </div>
-              <div class="an-chart">
-                <canvas ref="canvasProducao"></canvas>
-              </div>
-              <ul class="an-lista">
-                <li v-for="g in analiseDetalhe.grafico" :key="'g' + g.chave" :class="g.tipo">
-                  <span>{{ g.rotulo }}</span>
-                  <strong>{{ g.valor == null ? '—' : fmtPecas(g.valor) + ' peças' }}</strong>
-                </li>
-              </ul>
-
-              <h4 class="an-titulo">Impacto da Referência de Tempo</h4>
-              <ul v-if="analiseDetalhe.impacto" class="an-lista">
-                <li><span>Tempo Ficha</span><strong>{{ formatarDecimal(analiseDetalhe.impacto.tempoFicha) }} min</strong></li>
-                <li><span>Tempo Referência</span><strong>{{ formatarDecimal(analiseDetalhe.impacto.tempoRef) }} min</strong></li>
-                <li><span>Diferença</span><strong>{{ fmtSinal(analiseDetalhe.impacto.difMin, 2) }} min</strong></li>
-                <li><span>Variação</span><strong>{{ fmtSinal(analiseDetalhe.impacto.varPct, 1) }}%</strong></li>
-                <li><span>Capacidade Ficha</span><strong>{{ fmtPecas(analiseDetalhe.impacto.capFicha) }} peças</strong></li>
-                <li><span>Capacidade Profissional</span><strong>{{ fmtPecas(analiseDetalhe.impacto.capRef) }} peças</strong></li>
-                <li class="an-destaque">
-                  <span>Impacto</span>
-                  <strong>{{ analiseDetalhe.impacto.impactoPecas > 0 ? '+' : '' }}{{ fmtPecas(analiseDetalhe.impacto.impactoPecas) }} peças teóricas</strong>
-                </li>
-              </ul>
-              <p v-else class="an-nota">
-                Impacto indisponível: é preciso haver Tempo Ficha e Tempo Referência do Profissional para todas as etapas com produção.
-              </p>
-
-            </template>
-            <p v-else class="an-nota">Sem dados suficientes para detalhar esta produção.</p>
-          </section>
-
-          <div class="dp-mini-stats">
-            <div class="dp-mini-stat">
-              <span class="dp-stat-label">Peças (final)</span>
-              <span class="dp-stat-val">{{ calcularTotalFinalizadoFuncionario(funcSelecionado) }}</span>
-            </div>
-            <div class="dp-mini-stat">
-              <span class="dp-stat-label">Linhas</span>
-              <span class="dp-stat-val">{{ (funcSelecionado.linhas || []).length }}</span>
-            </div>
-            <div class="dp-mini-stat" v-if="isFabrica">
-              <span class="dp-stat-label">Diferença Ref. × Ficha</span>
-              <span
-                class="dp-stat-val"
-                :class="diferencaSelecionada == null ? '' : (diferencaSelecionada >= 0 ? 'verde' : 'vermelho')"
-              >
-                {{ fmtDif(diferencaSelecionada) }}
-              </span>
-            </div>
-          </div>
-
-          <div v-if="totaisFuncionarioSelecionado" class="dp-auditoria">
-            <div class="dp-auditoria-titulo">Tempos utilizados no cálculo</div>
-            <div class="dp-auditoria-grid">
-              <div class="dp-auditoria-item">
-                <span class="dp-auditoria-label">Tempo registrado</span>
-                <span class="dp-auditoria-val">{{ totaisFuncionarioSelecionado.tempoRegistrado }} min</span>
-              </div>
-              <div class="dp-auditoria-item">
-                <span class="dp-auditoria-label" title="Tempo padrão da ficha técnica">Tempo da Ficha</span>
-                <span class="dp-auditoria-val">{{ fmtTempoTotal(totaisFuncionarioSelecionado.tempoFicha) }}</span>
-              </div>
-              <div v-if="isFabrica" class="dp-auditoria-item">
-                <span class="dp-auditoria-label" title="Tempo específico do profissional, quando cadastrado">Tempo de Referência</span>
-                <span class="dp-auditoria-val">{{ fmtTempoTotal(totaisFuncionarioSelecionado.tempoReferencia) }}</span>
-              </div>
-            </div>
-            <details class="dp-auditoria-formula-wrap">
-              <summary>ver fórmula usada</summary>
-              <div class="dp-auditoria-formula">
-                <div><strong>Eficiência Ficha:</strong> {{ totaisFuncionarioSelecionado.formulaFicha }}</div>
-                <div v-if="isFabrica"><strong>Eficiência Referência:</strong> {{ totaisFuncionarioSelecionado.formulaReferencia }}</div>
-                <div>
-                  <strong>Eficiência Geral (oficial):</strong>
-                  {{ metricasSelecionado.totais.usado == null
-                    ? 'indisponível — há lançamento com produção sem Tempo Ficha nem Tempo Referência'
-                    : formatarDecimal(metricasSelecionado.totais.usado) + ' ÷ ' + formatarDecimal(metricasSelecionado.tempoRegistrado) + ' × 100 = ' + fmtPct(metricasSelecionado.geral) }}
-                </div>
-              </div>
-            </details>
-
-            <div v-if="isFabrica && totaisFuncionarioSelecionado.resumoRef?.length" class="dp-ref-detalhes">
-              <div class="dp-ref-detalhes-titulo">Origem do tempo de referência</div>
-              <div v-for="(ref, ri) in totaisFuncionarioSelecionado.resumoRef" :key="ri" class="dp-ref-detalhes-linha">
-                <span class="dp-ref-etapa">
-                  {{ ref.etapa }}
-                  <span v-if="totaisFuncionarioSelecionado.resumoRef.length > 1" class="dp-ref-op-tag">OP</span>
-                </span>
-                <span class="dp-ref-valor" v-if="ref.tempoRef != null">
-                  {{ formatarDecimal(ref.tempoRef) }} min
-                  <span class="dp-ref-origem" :class="ref.origem">
-                    ({{ formatarOrigem(ref.origem) }})
-                  </span>
-                </span>
-                <span class="dp-ref-valor dp-ref-sem" v-else>— (indisponível)</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="dp-tabs">
-            <button
-              v-for="tab in tabs"
-              :key="tab"
-              class="dp-tab"
-              :class="{ active: abaAtiva === tab }"
-              @click="abaAtiva = tab"
-            >{{ tab }}</button>
-          </div>
-
-          <!-- TAB: Etapas -->
-          <div v-if="abaAtiva === 'Etapas'" class="dp-content">
-            <div v-for="linha in (funcSelecionado.linhas || [])" :key="linha.id" class="dp-etapa">
-              <div class="dp-etapa-top">
-                <span class="dp-etapa-nome">
-                  {{ linha.descricao || linha.etapaId || '—' }}
-                  <span v-if="isEtapaFinal(linha)" class="tag-final">final</span>
-                </span>
-                <span v-if="!isFabrica" class="badge sm" :class="clsEfic(calcularEficienciaLinha(linha))">
-                  {{ calcularEficienciaLinha(linha) }}%
-                </span>
-                <span v-else style="display:flex; gap:4px;">
-                  <span class="badge sm" :class="clsEfic(calcularEficienciaLinha(linha))" title="Eficiência da ficha">
-                    F {{ calcularEficienciaLinha(linha) }}%
-                  </span>
-                  <span class="badge sm" :class="clsEfic(calcularEficienciaReferenciaLinha(linha))" title="Eficiência de referência">
-                    R {{ calcularEficienciaReferenciaLinha(linha) }}%{{ referenciaEhFallbackLinha(linha) ? ' *' : '' }}
-                  </span>
-                </span>
-              </div>
-              <div class="dp-etapa-bar-track">
-                <div
-                  class="dp-etapa-bar-fill"
-                  :class="clsEfic(calcularEficienciaLinha(linha))"
-                  :style="{ width: Math.min(calcularEficienciaLinha(linha), 100) + '%' }"
-                ></div>
-              </div>
-              <div v-if="isFabrica" class="dp-etapa-bar-track">
-                <div
-                  class="dp-etapa-bar-fill"
-                  :class="clsEfic(calcularEficienciaReferenciaLinha(linha))"
-                  :style="{ width: Math.min(calcularEficienciaReferenciaLinha(linha), 100) + '%' }"
-                ></div>
-              </div>
-              <div class="dp-etapa-bottom">
-                <span class="mono small">{{ calcularTotalLinha(linha) }} peças</span>
-                <span class="mono small" v-if="!isFabrica">tempo padrão: {{ linha.tempoPadrao }} min/pç</span>
-                <span class="mono small" v-else>
-                  padrão: {{ linha.tempoPadrao }} min/pç · referência: {{ formatarDecimal(tempoEfetivoLinha(linha)) }} min/pç
-                  <span v-if="referenciaEhFallbackLinha(linha)" class="dp-ref-origem-inline ultimo_registrado">(usando ficha)</span>
-                  <span v-else-if="obterOrigemRefLinha(linha)" class="dp-ref-origem-inline" :class="obterOrigemRefLinha(linha)">
-                    ({{ formatarOrigem(obterOrigemRefLinha(linha)) }})
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            <div v-if="!(funcSelecionado.linhas || []).length" class="dp-empty">
-              Sem etapas registradas
-            </div>
-          </div>
-
-          <!-- TAB: Por hora -->
-          <div v-if="abaAtiva === 'Por hora'" class="dp-content">
-            <div v-for="(hg, hi) in horasPorFuncionario(funcSelecionado)" :key="hi" class="dp-hora-bloco">
-              <div class="dp-hora-head">
-                <div class="dp-hora-head-left">
-                  <span class="dp-hora-clock">🕐</span>
-                  <span class="dp-hora-label">{{ hg.hora }}</span>
-                </div>
-                <span class="dp-hora-total-pecas">{{ hg.totalPecas }} peças</span>
-              </div>
-
-              <div class="dp-hora-eff-summary">
-                <span v-if="!isFabrica" :class="clsEfic(hg.eficiencia)">{{ formatarEficiencia(hg.eficiencia) }}% eficiência</span>
-                <template v-else>
-                  <span :class="clsEfic(hg.eficiencia)">F {{ formatarEficiencia(hg.eficiencia) }}%</span>
-                  <span :class="clsEfic(hg.eficienciaReferencia)">R {{ hg.eficienciaReferencia == null ? '—' : formatarEficiencia(hg.eficienciaReferencia) + '%' }}</span>
-                </template>
-              </div>
-
-              <div class="dp-hora-eff-row">
-                <div class="dp-hora-eff-bar-track">
-                  <div
-                    class="dp-hora-eff-bar-fill"
-                    :class="clsEfic(hg.eficiencia)"
-                    :style="{ width: Math.min(hg.eficiencia, 100) + '%' }"
-                  ></div>
-                </div>
-                <div v-if="isFabrica" class="dp-hora-eff-bar-track">
-                  <div
-                    class="dp-hora-eff-bar-fill"
-                    :class="clsEfic(hg.eficienciaReferencia)"
-                    :style="{ width: Math.min(hg.eficienciaReferencia, 100) + '%' }"
-                  ></div>
-                </div>
-              </div>
-
-              <div class="dp-hora-etapas-list">
-                <div v-for="(et, ei) in hg.etapas" :key="ei" class="dp-hora-etapa-item">
-                  <div class="dp-hora-etapa-item-top">
-                    <span class="dp-hora-etapa-nome">
-                      {{ et.descricao }}
-                      <span v-if="et.isFinal" class="tag-final">final</span>
-                    </span>
-                    <span class="mono small">{{ et.quantidade }} pç · {{ et.tempoProduzido }} min</span>
-                  </div>
-                  <div class="dp-hora-etapa-item-badges">
-                    <span class="badge sm" :class="clsEfic(et.eficiencia)">F {{ et.eficiencia }}%</span>
-                    <span v-if="isFabrica" class="badge sm" :class="clsEfic(et.eficienciaReferencia)">R {{ et.eficienciaReferencia == null ? '—' : et.eficienciaReferencia + '%' }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="!horasPorFuncionario(funcSelecionado).length" class="dp-empty">
-              Sem dados de produção por hora
-            </div>
-          </div>
-
-        </aside>
+        <PainelDetalheProfissional
+          v-if="selecionado !== null && funcSelecionado && metricasSelecionado"
+          :funcionario="funcSelecionado"
+          :metricas="metricasSelecionado"
+          :posicao="selecionado"
+          :rotulo-modo-ranking="rotuloModoRanking"
+          :is-fabrica="isFabrica"
+          :diferenca="diferencaSelecionada"
+          :totais="totaisFuncionarioSelecionado"
+          :analise="analiseDetalhe"
+          :etapas-por-id="etapasPorId"
+          :etapas-finais-por-op="etapasFinaisPorOp"
+          :todas-horas="todasHoras"
+          :data-selecionada="dataSelecionada"
+          @fechar="selecionado = null"
+        />
       </transition>
     </div>
   </div>
@@ -799,24 +229,17 @@ import { useAuthStore } from '@/store/store'
 import api from '@/Axios'
 import { compartilhar, chaveGet } from '@/utils/requestControl'
 import debounce from 'lodash/debounce'
-import Chart from 'chart.js/auto'
+import DetalhePorOp from '@/components/producao/DetalhePorOp.vue'
+import ListaRankingProfissionais from '@/components/producao/ListaRankingProfissionais.vue'
+import PainelDetalheProfissional from '@/components/producao/PainelDetalheProfissional.vue'
+import * as Metricas from '@/composables/useMetricasProducaoDia'
 import {
   horaParaMinutos,
   isEtapaFinal,
-  resolverTempoPadrao,
-  resolverTempoReferenciaIndicador,
-  resolverTempoReferenciaComOrigem,
   calcularTotalLinha,
   calcularPecasFinalizadasFuncionario,
   montarEtapasFinaisPorOp,
-  calcularEficienciaLinhaPadrao,
-  calcularEficienciaLinhaReferencia,
-  calcularEficienciaRegistroPadrao,
-  calcularEficienciaRegistroReferencia,
-  calcularEficienciaFuncionarioPadrao,
-  calcularEficienciaFuncionarioReferencia,
   calcularTotaisFuncionarioDia,
-  horaBloqueadaPorAusencia,
   agruparProducaoPorOp,
   resumoConsolidadoOp,
   calcularEficienciaMediaPonderadaOps,
@@ -827,7 +250,6 @@ const socket = io('https://linhatex.cloud', { transports: ['websocket'] })
 
 const LOCAL_STORAGE_MINUTOS_KEY = 'apontamento-minutos-turno'
 const LS_TEMPO_REF_PREFIXO = 'apontamento_tempo_referencia_escolhido'
-const LS_MODO_RANKING = 'painel-modo-ordenacao'
 
 function chaveLocalStorageTempoRef(estabelecimento, data, funcionarioId, opId, etapaId) {
   return `${LS_TEMPO_REF_PREFIXO}::${estabelecimento}::${data}::${funcionarioId}::${opId || 'sem-op'}::${etapaId}`
@@ -842,29 +264,18 @@ function lerTempoRefLocalStorage(chaveLS) {
   }
 }
 
-// Um número só é "utilizável" como eficiência/tempo de referência se for
-// finito e maior que zero. Qualquer outra coisa (NaN, undefined, 0, null)
-// significa que a resolução falhou — e NÃO deve ser substituída em silêncio.
-const valido = (n) => Number.isFinite(Number(n)) && Number(n) > 0
-const numValido = (n) => (valido(n) ? Number(n) : null)
-const arred2 = (n) => Math.round(n * 100) / 100
-
-// Acumuladores de (peças × tempo por peça). `totalAcc` devolve o tempo total
-// em minutos, ou null se QUALQUER etapa com produção não tiver o tempo
-// (nada de valor inventado para completar).
-const novoAcc = () => ({ q: 0, qOk: 0, s: 0 })
-const somarAcc = (a, q, t) => {
-  a.q += q
-  if (t != null) { a.qOk += q; a.s += q * t }
-}
-const totalAcc = (a) => (a.q > 0 && a.qOk === a.q ? a.s : null)
+const valido = Metricas.valido
 
 const esperar = (ms) => new Promise(r => setTimeout(r, ms))
 
-const COR_GRAFICO = { teorica: '#9db8b0', oficial: '#2563eb', real: '#16a34a' }
-
 export default {
   name: 'PainelProfissionais',
+
+  components: {
+    DetalhePorOp,
+    ListaRankingProfissionais,
+    PainelDetalheProfissional,
+  },
 
   props: {
     // O Dashboard envia a data como string ("2026-10-12"); consumidores internos
@@ -884,8 +295,6 @@ export default {
       socketConectado: false,
       busca: '',
       selecionado: null,
-      abaAtiva: 'Etapas',
-      tabs: ['Etapas', 'Por hora'],
 
       // Três filtros de eficiência INDEPENDENTES (cada um avalia o seu indicador)
       filtroEficienciaGeral: 'todos',
@@ -901,7 +310,6 @@ export default {
       filtroOpId: 'todas',
       ordenarPor: 'ranking',
       mostrarInsights: false,
-      mostrarDetalhesAnalise: false,
 
       opsAtivas: [],
       funcionariosDia: [],
@@ -977,80 +385,29 @@ export default {
     //   3. `eficienciaGeralTurma` soma os acumulados de todos os profissionais
     //      com produção e divide uma única vez — razão de totais.
     mapaMetricas() {
-      const mapa = new Map()
-      for (const f of this.funcionariosDia || []) {
-        mapa.set(f.email, this.calcularMetricasFuncionario(f))
-      }
-      return mapa
+      return Metricas.mapaMetricas(this)
     },
 
     // 'referencia' só existe em estabelecimento de fábrica.
     modoRankingEfetivo() {
-      const m = this.modoOrdenacao
-      if (m === 'referencia' && !this.isFabrica) return 'geral'
-      return ['geral', 'ficha', 'referencia'].includes(m) ? m : 'geral'
+      return Metricas.modoRankingEfetivo(this)
     },
 
     rotuloModoRanking() {
-      return { geral: 'Geral', ficha: 'Ficha', referencia: 'Referência' }[this.modoRankingEfetivo]
+      return Metricas.rotuloModoRanking(this.modoRankingEfetivo)
     },
 
     // O ranking (posição/medalha) segue o indicador selecionado no toggle.
     funcionariosOrdenados() {
-      const modo = this.modoRankingEfetivo
-      return [...this.funcionariosDia]
-        .sort((a, b) => this.valorMetrica(b, modo) - this.valorMetrica(a, modo))
-        .map((f, i) => ({ ...f, _idx: i }))
+      return Metricas.funcionariosOrdenados(this)
     },
 
     filtrosEficienciaAtivos() {
-      return (
-        this.filtroEficienciaGeral !== 'todos' ||
-        this.filtroEficienciaFicha !== 'todos' ||
-        (this.isFabrica && this.filtroEficienciaReferencia !== 'todos')
-      )
+      return Metricas.filtrosEficienciaAtivos(this)
     },
 
     funcionariosFiltrados() {
-      const q = this.busca.trim().toLowerCase()
-      let lista = this.funcionariosOrdenados
-
-      if (q) {
-        lista = lista.filter(f =>
-          (f.nome || '').toLowerCase().includes(q) ||
-          (f.email || '').toLowerCase().includes(q) ||
-          (f.linhas || []).some(l => (l.descricao || '').toLowerCase().includes(q))
-        )
-      }
-
-      if (this.filtroOpId !== 'todas') {
-        lista = lista.filter(f => (f.linhas || []).some(l => l.opId === this.filtroOpId))
-      }
-
-      // Cada filtro olha para a SUA métrica (propriedade distinta).
-      if (this.filtrosEficienciaAtivos) {
-        lista = lista.filter(f => {
-          if (!this.temProducao(f)) return false
-          const m = this.metricasFuncionario(f)
-          if (!this.passaFaixaEficiencia(m.geral, this.filtroEficienciaGeral)) return false
-          if (!this.passaFaixaEficiencia(m.ficha, this.filtroEficienciaFicha)) return false
-          if (this.isFabrica && !this.passaFaixaEficiencia(m.referencia, this.filtroEficienciaReferencia)) return false
-          return true
-        })
-      }
-
-      if (this.ordenarPor !== 'ranking') {
-        lista = [...lista].sort((a, b) => {
-          if (this.ordenarPor === 'nome') return (a.nome || '').localeCompare(b.nome || '')
-          if (this.ordenarPor === 'pecas') return this.calcularTotalFuncionario(b) - this.calcularTotalFuncionario(a)
-          if (this.ordenarPor === 'geral') return this.valorMetrica(b, 'geral') - this.valorMetrica(a, 'geral')
-          if (this.ordenarPor === 'ficha') return this.valorMetrica(b, 'ficha') - this.valorMetrica(a, 'ficha')
-          if (this.ordenarPor === 'referencia') return this.valorMetrica(b, 'referencia') - this.valorMetrica(a, 'referencia')
-          return 0
-        })
-      }
-
-      return lista
+      return Metricas.funcionariosFiltrados(this)
     },
 
     funcSelecionado() {
@@ -1073,7 +430,7 @@ export default {
     },
 
     funcionariosComProducao() {
-      return this.funcionariosOrdenados.filter(f => this.temProducao(f))
+      return Metricas.funcionariosComProducao(this)
     },
 
     eficienciaMediaTurma() {
@@ -1106,28 +463,13 @@ export default {
     // vez de ser contado com um tempo inventado (isso distorceria a turma).
     // Nenhum profissional é contado duas vezes: a lista é percorrida uma vez.
     eficienciaGeralTurma() {
-      let tempoAplicadoTotal = 0 // numerador: Σ (peças × tempo aplicado)
-      let tempoTrabalhadoTotal = 0 // denominador: Σ minutos trabalhados
-
-      for (const f of this.funcionariosComProducao) {
-        const m = this.metricasFuncionario(f)
-        if (m.totais.usado != null && valido(m.tempoRegistrado)) {
-          tempoAplicadoTotal += m.totais.usado
-          tempoTrabalhadoTotal += m.tempoRegistrado
-        }
-      }
-
-      // Sem minutos trabalhados não existe percentual (nunca 0% artificial).
-      return tempoTrabalhadoTotal > 0
-        ? arred2((tempoAplicadoTotal / tempoTrabalhadoTotal) * 100)
-        : null
+      return Metricas.eficienciaGeralTurma(this)
     },
 
     // A média de referência da turma só é exibida se existir Tempo Referência
     // real em ao menos um profissional (sem mascarar a ficha como referência).
     eficienciaReferenciaTurmaExibida() {
-      const algumaReferencia = this.funcionariosComProducao.some(f => this.metricasFuncionario(f).referencia != null)
-      return algumaReferencia ? this.eficienciaMediaTurmaReferencia : null
+      return Metricas.eficienciaReferenciaTurmaExibida(this)
     },
 
     gruposOpBrutos() {
@@ -1231,30 +573,7 @@ export default {
     },
 
     insights() {
-      const comProducao = this.funcionariosComProducao
-      if (!comProducao.length) return null
-
-      let melhorReferencia = null
-      let maiorProducao = null
-      let maiorDiferenca = null
-
-      for (const f of comProducao) {
-        const m = this.metricasFuncionario(f)
-        const producao = this.calcularTotalFinalizadoFuncionario(f)
-
-        if (this.isFabrica && m.referencia != null && (!melhorReferencia || m.referencia > melhorReferencia.valor)) {
-          melhorReferencia = { nome: f.nome, valor: m.referencia }
-        }
-        if (!maiorProducao || producao > maiorProducao.valor) {
-          maiorProducao = { nome: f.nome, valor: producao }
-        }
-        const diferenca = this.calcularDiferencaEficiencia(f)
-        if (this.isFabrica && diferenca != null && diferenca > 0 && (!maiorDiferenca || diferenca > maiorDiferenca.valor)) {
-          maiorDiferenca = { nome: f.nome, valor: diferenca }
-        }
-      }
-
-      return { melhorReferencia, maiorProducao, maiorDiferenca }
+      return Metricas.insights(this)
     },
 
     // ── RESUMO COMPARTILHADO COM O DASHBOARD ─────────────
@@ -1409,16 +728,6 @@ export default {
         this.buscarMetaDia()
       },
     },
-    selecionado() {
-      this.mostrarDetalhesAnalise = false
-      this.renderizarGrafico()
-    },
-    mostrarDetalhesAnalise() {
-      this.renderizarGrafico()
-    },
-    analiseDetalhe() {
-      this.renderizarGrafico()
-    },
   },
 
   async mounted() {
@@ -1435,7 +744,6 @@ export default {
   },
 
   beforeUnmount() {
-    this.destruirGrafico()
     clearInterval(this._intervaloRetentativa)
     // Informa o pai que o resumo do dia não está mais disponível.
     this.$emit('resumo-dia', null)
@@ -1483,34 +791,7 @@ export default {
     // menos minutos quando o padrão é mais rápido) e é o que os relatórios
     // oficiais fazem.
     resolverTempoOficialLinha(func, linha, quantidade) {
-      // 1) Tempo Ficha da etapa (fallback: cadastro da etapa).
-      const tFicha = numValido(resolverTempoPadrao(linha, this.etapasPorId))
-      // 2) Tempo Padrão exibido na tela — mesmo valor; se a linha não trouxe
-      //    tempo, herda o Tempo Ficha resolvido acima.
-      const tPadrao = numValido(linha.tempoPadrao) ?? tFicha
-      // 3) Tempo Referência do profissional (somente em estabelecimento de
-      //    fábrica). Fora de fábrica a Geral usa apenas a ficha.
-      const tRef = this.isFabrica
-        ? this.extrairTempoRef(this.resolverTempoRefDaLinha(func, linha))
-        : null
-
-      // 4) Regra SAM: a referência vence quando é o único tempo disponível ou
-      //    quando é menor que a ficha (empate fica com a ficha).
-      const usarReferencia = tRef != null && (tFicha == null || tRef < tFicha)
-      const tUsado = usarReferencia ? tRef : (tPadrao ?? tRef)
-      const origem = tUsado == null ? null : (usarReferencia ? 'referencia' : 'padrao')
-
-      return {
-        id: linha.id,
-        etapa: linha.descricao || linha.etapaId || '—',
-        quantidade,
-        tPadrao,
-        tFicha,
-        tRef,
-        tUsado,
-        origem,
-        motivo: this.motivoEscolhaOficial({ tPadrao, tFicha, tRef, origem }),
-      }
+      return Metricas.resolverTempoOficialLinha(this, func, linha, quantidade)
     },
 
     /**
@@ -1521,42 +802,13 @@ export default {
      * valor que nunca valeu para esta peça. O relatório já filtra assim.
      */
     resolverTempoRefDaLinha(func, linha) {
-      const lista = this.etapasPorId.get(linha.etapaId)
-      if (!Array.isArray(lista) || linha.opId == null) {
-        return resolverTempoReferenciaComOrigem(func, linha, this.etapasPorId, null, this.dataSelecionada)
-      }
-
-      const doDaOp = ref =>
-        ref?.opId == null || Number(ref.opId) === Number(linha.opId)
-
-      const filtradas = lista.map(etapa => ({
-        ...etapa,
-        tempo_referencia: (etapa.tempo_referencia || etapa.etapa?.tempo_referencia || []).filter(doDaOp),
-      }))
-
-      const etapas = new Map(this.etapasPorId)
-      etapas.set(linha.etapaId, filtradas)
-
-      return resolverTempoReferenciaComOrigem(func, linha, etapas, null, this.dataSelecionada)
+      return Metricas.resolverTempoRefDaLinha(this, func, linha)
     },
 
     // Explicação textual da escolha feita em resolverTempoOficialLinha —
     // é o que aparece etapa a etapa no painel de detalhes (auditoria).
-    motivoEscolhaOficial({ tPadrao, tFicha, tRef, origem }) {
-      const f2 = (n) => this.formatarDecimal(n)
-      if (origem === 'referencia') {
-        if (tFicha == null) {
-          return `A Eficiência Geral utiliza o Tempo Referência do Profissional (${f2(tRef)} min) porque esta etapa não tem Tempo Ficha cadastrado — pela regra SAM usa-se o único tempo disponível.`
-        }
-        return `A Eficiência Geral utiliza o Tempo Referência do Profissional (${f2(tRef)} min), pois esse tempo é menor que o Tempo Ficha (${f2(tFicha)} min).`
-      }
-      if (origem === null) {
-        return 'Dados insuficientes: não há Tempo Padrão da Etapa nem Tempo Ficha disponíveis, então a Eficiência Geral não pôde ser determinada para esta etapa.'
-      }
-      if (tRef == null) {
-        return `A Eficiência Geral utiliza o Tempo Padrão da Etapa (${f2(tPadrao)} min) porque não existe Tempo Referência do Profissional disponível.`
-      }
-      return `A Eficiência Geral utiliza o Tempo Padrão da Etapa (${f2(tPadrao)} min), pois o Tempo Referência do Profissional (${f2(tRef)} min) não é menor que o Tempo Ficha (${f2(tFicha)} min).`
+    motivoEscolhaOficial(dados) {
+      return Metricas.motivoEscolhaOficial(dados)
     },
 
     // ══════════════════════════════════════════════════════════════════
@@ -1607,137 +859,38 @@ export default {
     //   (backend/utils/producaoCalculos.js → montarEficienciasPorCriterio), em
     //   que a Geral também é o consolidado do tempo aplicado.
     calcularMetricasFuncionario(func) {
-      const data = this.dataSelecionada
-      const producao = this.calcularTotalFuncionario(func)
-      const totaisVazios = { padrao: null, ficha: null, ref: null, usado: null }
-
-      if (!producao) {
-        return {
-          producao: 0, tempoRegistrado: 0,
-          geral: 0, ficha: 0, referencia: null,
-          origem: null, linhas: [], totais: totaisVazios,
-        }
-      }
-
-      // FICHA — função oficial, independente da Geral.
-      const fichaBruta = Number(calcularEficienciaFuncionarioPadrao(func, this.etapasPorId, null, data))
-      const ficha = Number.isFinite(fichaBruta) ? fichaBruta : null
-
-      // REFERÊNCIA — função oficial; se não houver Tempo Referência válido,
-      // fica null (exibido como "—"), sem usar a ficha no lugar.
-      let referencia = null
-      if (this.isFabrica) {
-        const r = Number(calcularEficienciaFuncionarioReferencia(func, this.etapasPorId, null, data))
-        referencia = valido(r) ? r : null
-      }
-
-      // GERAL (OFICIAL) — acumula peças × tempo aplicado e os minutos no
-      // MESMO laço, a partir das MESMAS linhas e dos MESMOS registros.
-      const acc = { padrao: novoAcc(), ficha: novoAcc(), ref: novoAcc(), usado: novoAcc() }
-      const linhas = []
-      let minutosTrabalhados = 0
-
-      for (const linha of func.linhas || []) {
-        // Peças exatamente como o resto da tela soma (respeita a ausência).
-        const q = calcularTotalLinha(linha, func)
-        if (!q) continue
-
-        // Minutos dos lançamentos que geraram `q`: registros com peças e com
-        // tempo medido, fora as horas bloqueadas por ausência. Antes o tempo
-        // vinha de `calcularTotaisFuncionarioDia`, que IGNORA linhas sem OP;
-        // a produção dessas linhas entrava no numerador sem os minutos no
-        // denominador (percentual inflado). Agora os dois lados são o mesmo
-        // conjunto de lançamentos.
-        for (const [hora, reg] of Object.entries(linha.registros || {})) {
-          if (horaBloqueadaPorAusencia(func, hora)) continue
-          if (!reg || !reg.quantidade || !reg.tempoProduzido) continue
-          minutosTrabalhados += Number(reg.tempoProduzido)
-        }
-
-        const info = this.resolverTempoOficialLinha(func, linha, q)
-        linhas.push(info)
-        somarAcc(acc.padrao, q, info.tPadrao)
-        somarAcc(acc.ficha, q, info.tFicha)
-        somarAcc(acc.ref, q, info.tRef)
-        somarAcc(acc.usado, q, info.tUsado)
-      }
-
-      // Acumulados arredondados apenas no fim: 2 casas, sem arredondamento
-      // intermediário (evita 1000,49 virar 1000 e distorcer a razão).
-      const r2 = (v) => (v == null ? null : arred2(v))
-      const totais = {
-        padrao: r2(totalAcc(acc.padrao)),
-        ficha: r2(totalAcc(acc.ficha)),
-        ref: this.isFabrica ? r2(totalAcc(acc.ref)) : null,
-        usado: r2(totalAcc(acc.usado)),
-      }
-
-      const tempoRegistrado = arred2(minutosTrabalhados)
-      // Numerador e denominador já estão nos mesmos lançamentos; `usado` só é
-      // null quando alguma etapa com produção não tem NENHUM tempo resolvido.
-      const geral =
-        tempoRegistrado > 0 && totais.usado != null
-          ? arred2((totais.usado / tempoRegistrado) * 100)
-          : null
-
-      const nRef = linhas.filter(l => l.origem === 'referencia').length
-      const nPad = linhas.filter(l => l.origem === 'padrao').length
-      const origem = nRef && nPad ? 'misto' : nRef ? 'referencia' : nPad ? 'padrao' : null
-
-      return { producao, tempoRegistrado, geral, ficha, referencia, origem, linhas, totais }
+      return Metricas.calcularMetricasFuncionario(this, func)
     },
 
     metricasFuncionario(func) {
-      return (
-        this.mapaMetricas.get(func?.email) || {
-          producao: 0, tempoRegistrado: 0,
-          geral: null, ficha: null, referencia: null,
-          origem: null, linhas: [],
-          totais: { padrao: null, ficha: null, ref: null, usado: null },
-        }
-      )
+      return Metricas.metricasFuncionario(this, func)
     },
 
     // Valor numérico para ordenar; indisponível vai para o fim da lista.
     valorMetrica(func, modo) {
-      const v = this.metricasFuncionario(func)[modo]
-      return v == null ? -1 : v
+      return Metricas.valorMetrica(this, func, modo)
     },
 
     passaFaixaEficiencia(valor, faixa) {
-      if (faixa === 'todos') return true
-      if (valor == null) return false
-      if (faixa === 'acima100') return valor >= 100
-      if (faixa === 'entre80100') return valor >= 80 && valor < 100
-      if (faixa === 'abaixo80') return valor < 80
-      return true
+      return Metricas.passaFaixaEficiencia(valor, faixa)
     },
 
     referenciaIndisponivelFuncionario(func) {
-      return this.isFabrica && this.temProducao(func) && this.metricasFuncionario(func).referencia == null
+      return Metricas.referenciaIndisponivelFuncionario(this, func)
     },
 
     // Diferença Referência − Ficha; null se algum dos dois não existir.
     calcularDiferencaEficiencia(func) {
-      if (!this.isFabrica) return null
-      const m = this.metricasFuncionario(func)
-      if (m.referencia == null || m.ficha == null) return null
-      return Math.round((m.referencia - m.ficha) * 100) / 100
+      return Metricas.calcularDiferencaEficiencia(this, func)
     },
 
     // ── ORDENAÇÃO ─────────────────────────────────────────
     definirModoOrdenacao(modo) {
-      this.modoOrdenacao = modo
-      try { localStorage.setItem(LS_MODO_RANKING, modo) } catch { /* ignora */ }
+      return Metricas.definirModoOrdenacao(this, modo)
     },
 
     carregarModoOrdenacao() {
-      try {
-        const salvo = localStorage.getItem(LS_MODO_RANKING)
-        return salvo === 'referencia' || salvo === 'ficha' ? salvo : 'geral'
-      } catch {
-        return 'geral'
-      }
+      return Metricas.carregarModoOrdenacao()
     },
 
     alternarFiltroOp(opId) {
@@ -2087,264 +1240,63 @@ export default {
     },
 
     // ── EFICIÊNCIA POR ETAPA (aba "Etapas") ───────────────
-    calcularEficienciaLinha(linha) {
-      return calcularEficienciaLinhaPadrao(linha, this.funcSelecionado, this.etapasPorId)
-    },
-
-    calcularEficienciaReferenciaLinha(linha) {
-      const ref = calcularEficienciaLinhaReferencia(this.funcSelecionado, linha, this.etapasPorId, null, this.dataSelecionada)
-      return valido(ref) ? ref : this.calcularEficienciaLinha(linha)
-    },
-
-    referenciaEhFallbackLinha(linha) {
-      if (!this.isFabrica || !this.funcSelecionado) return false
-      const ref = calcularEficienciaLinhaReferencia(this.funcSelecionado, linha, this.etapasPorId, null, this.dataSelecionada)
-      return !valido(ref) && valido(this.calcularEficienciaLinha(linha))
-    },
-
     // Tempo exibido na aba Etapas: base de REFERÊNCIA (sem a regra do menor
     // tempo). Sem referência cadastrada, cai para o tempo padrão — e a tela
     // sinaliza com "(usando ficha)", como já fazia.
-    tempoEfetivoLinha(linha) {
-      const t = resolverTempoReferenciaIndicador(this.funcSelecionado, linha, this.etapasPorId, null, this.dataSelecionada)
-      return valido(t) ? t : Number(linha.tempoPadrao || 0)
-    },
-
     // ── POR HORA ──────────────────────────────────────────
-    horasPorFuncionario(func) {
-      if (!func?.linhas?.length) return []
-      const resultado = []
-
-      for (const hora of this.todasHoras) {
-        if (horaBloqueadaPorAusencia(func, hora)) continue
-
-        const etapas = []
-        let totalPecas = 0
-        let somaProduzida = 0
-        let somaProduzidaReferencia = 0
-        let somaTempoProduzido = 0
-        let referenciaCompletaHora = true
-
-        for (const linha of func.linhas) {
-          const reg = linha.registros?.[hora]
-          if (!reg || !reg.quantidade || !reg.tempoProduzido) continue
-
-          const tempoPadrao = resolverTempoPadrao(linha, this.etapasPorId)
-          // Base de referência pura — o SAM (menor tempo) é só da Geral.
-          const tempoReferencia = resolverTempoReferenciaIndicador(func, linha, this.etapasPorId, null, this.dataSelecionada)
-          if (!valido(tempoReferencia)) referenciaCompletaHora = false
-
-          const eficiencia = calcularEficienciaRegistroPadrao(reg.quantidade, reg.tempoProduzido, linha, this.etapasPorId)
-          const eficienciaReferencia = calcularEficienciaRegistroReferencia(reg.quantidade, reg.tempoProduzido, linha, func, this.etapasPorId, null, this.dataSelecionada)
-
-          etapas.push({
-            descricao: linha.descricao || linha.etapaId || '—',
-            isFinal: isEtapaFinal(linha),
-            quantidade: reg.quantidade,
-            tempoProduzido: reg.tempoProduzido,
-            eficiencia,
-            eficienciaReferencia,
-          })
-
-          totalPecas += reg.quantidade
-          somaProduzida += reg.quantidade * tempoPadrao
-          if (valido(tempoReferencia)) somaProduzidaReferencia += reg.quantidade * Number(tempoReferencia)
-          somaTempoProduzido += reg.tempoProduzido
-        }
-
-        if (!etapas.length) continue
-
-        resultado.push({
-          hora,
-          etapas,
-          totalPecas,
-          eficiencia: somaTempoProduzido ? Math.round((somaProduzida / somaTempoProduzido) * 10000) / 100 : 0,
-          eficienciaReferencia:
-            somaTempoProduzido && referenciaCompletaHora
-              ? Math.round((somaProduzidaReferencia / somaTempoProduzido) * 10000) / 100
-              : null,
-        })
-      }
-
-      return resultado
-    },
-
     // ── HELPERS DE UI ─────────────────────────────────────
     // Faixas legadas (OPs, etapas, por hora): >= 90 verde · >= 60 amarelo.
-    clsEfic(pct) {
-      const n = parseFloat(pct)
-      if (n >= 90) return 'verde'
-      if (n >= 60) return 'amarelo'
-      return 'vermelho'
-    },
+    clsEfic(pct) { return Metricas.clsEfic(pct) },
 
     // Faixas das TRÊS eficiências (só visuais): > 75 verde · > 60 amarelo · <= 60 vermelho.
     // Calculada individualmente para cada valor; indisponível fica neutro.
-    clsEficPrincipal(pct) {
-      if (pct === null || pct === undefined) return 'neutro'
-      const n = parseFloat(pct)
-      if (isNaN(n)) return 'neutro'
-      if (n > 75) return 'verde'
-      if (n > 60) return 'amarelo'
-      return 'vermelho'
-    },
+    clsEficPrincipal(pct) { return Metricas.clsEficPrincipal(pct) },
 
-    legendaEfic(pct) {
-      if (pct === null || pct === undefined) return 'Eficiência indisponível'
-      const n = parseFloat(pct)
-      if (n > 75) return 'Eficiência dentro da meta'
-      if (n > 60) return 'Eficiência próxima da meta'
-      return 'Eficiência abaixo da meta'
-    },
+    legendaEfic(pct) { return Metricas.legendaEfic(pct) },
 
-    formatarEficiencia(valor) {
-      const n = Number(valor)
-      if (!n || isNaN(n)) return '0,00'
-      return n.toFixed(2).replace('.', ',')
-    },
+    formatarEficiencia(valor) { return Metricas.formatarEficiencia(valor) },
 
-    formatarDecimal(valor) {
-      if (valor === null || valor === undefined) return '—'
-      const n = Number(valor)
-      if (isNaN(n)) return '—'
-      return n.toFixed(2).replace('.', ',')
-    },
+    formatarDecimal(valor) { return Metricas.formatarDecimal(valor) },
 
-    formatarOrigem(origem) {
-      const origens = {
-        manual: 'selecionado manualmente',
-        peca: 'tempo específico do profissional nesta OP',
-        ultimo_registrado: 'último registrado do profissional para esta etapa',
-      }
-      return origens[origem] || origem || 'desconhecida'
-    },
+    formatarOrigem(origem) { return Metricas.formatarOrigem(origem) },
 
     // Origem do tempo da Eficiência Geral. `curto` para a coluna da lista.
-    rotuloOrigem(origem, curto = false) {
-      if (origem === 'referencia') return curto ? 'Referência' : 'Referência Profissional'
-      if (origem === 'padrao') return curto ? 'Padrão da Etapa' : 'Tempo Padrão da Etapa'
-      if (origem === 'misto') return curto ? 'Misto' : 'Misto (varia por etapa)'
-      return curto ? '—' : 'Indisponível'
-    },
-
-    obterOrigemRefLinha(linha) {
-      if (!this.funcSelecionado || !this.isFabrica) return null
-      const { origem } = resolverTempoReferenciaComOrigem(
-        this.funcSelecionado, linha, this.etapasPorId, null, this.dataSelecionada
-      ) || {}
-      return origem || null
-    },
+    rotuloOrigem(origem, curto = false) { return Metricas.rotuloOrigem(origem, curto) },
 
     selecionar(idx) {
-      if (this.selecionado === idx) { this.selecionado = null; return }
-      this.selecionado = idx
-      this.abaAtiva = 'Etapas'
+      this.selecionado = this.selecionado === idx ? null : idx
     },
 
-    initials(nome) {
-      return (nome || '').split(' ').slice(0, 2).map(p => p[0]).join('').toUpperCase()
-    },
+    initials(nome) { return Metricas.initials(nome) },
 
     onImgError(e) { e.target.style.display = 'none' },
 
     // Tolerante ao formato de retorno de resolverTempoReferenciaComOrigem.
     extrairTempoRef(r) {
       if (r == null) return null
-      if (typeof r === 'number') return numValido(r)
-      return numValido(r.tempoRef ?? r.tempo ?? r.tempoReferencia ?? r.valor)
+      if (typeof r === 'number') return Metricas.numValido(r)
+      return Metricas.numValido(r.tempoRef ?? r.tempo ?? r.tempoReferencia ?? r.valor)
     },
 
-    fmtPct(v) {
-      return v === null || v === undefined || isNaN(Number(v)) ? '—' : this.formatarEficiencia(v) + '%'
-    },
+    fmtPct(v) { return Metricas.fmtPct(v) },
 
-    larguraBarra(v) {
-      return v === null || v === undefined || isNaN(Number(v)) ? '0%' : Math.min(Number(v), 100) + '%'
-    },
+    larguraBarra(v) { return Metricas.larguraBarra(v) },
 
-    fmtTempo(v) {
-      return v === null || v === undefined ? '—' : this.formatarDecimal(v)
-    },
+    fmtTempo(v) { return Metricas.fmtTempo(v) },
 
-    fmtMin(v) {
-      return v === null || v === undefined ? 'indisponível' : this.formatarDecimal(v) + ' min'
-    },
+    fmtMin(v) { return Metricas.fmtMin(v) },
 
     // Totais vindos do módulo compartilhado: sem valor válido = indisponível.
-    fmtTempoTotal(v) {
-      return valido(v) ? v + ' min' : 'indisponível'
-    },
+    fmtTempoTotal(v) { return Metricas.fmtTempoTotal(v) },
 
-    fmtDif(v) {
-      return v === null || v === undefined ? '—' : this.fmtSinal(v, 2) + '%'
-    },
+    fmtDif(v) { return Metricas.fmtDif(v) },
 
-    fmtPecas(n) {
-      if (n == null || isNaN(Number(n))) return '—'
-      return Math.round(Number(n)).toLocaleString('pt-BR')
-    },
+    fmtPecas(n) { return Metricas.fmtPecas(n) },
 
-    fmtSinal(n, casas) {
-      if (n == null || isNaN(Number(n))) return '—'
-      const v = Number(n).toFixed(casas).replace('.', ',')
-      return Number(n) > 0 ? '+' + v : v
-    },
+    fmtSinal(n, casas) { return Metricas.fmtSinal(n, casas) },
 
     // ── GRÁFICO ───────────────────────────────────────────
-    destruirGrafico() {
-      if (this._chart) {
-        this._chart.destroy()
-        this._chart = null
-      }
-    },
-
-    async renderizarGrafico() {
-      // Espera o Vue montar (ou remover) o <canvas> antes de mexer no Chart.
-      await this.$nextTick()
-
-      const visivel = this.mostrarDetalhesAnalise && this.selecionado !== null && this.analiseDetalhe
-      const canvas = this.$refs.canvasProducao
-      if (!visivel || !canvas) {
-        this.destruirGrafico()
-        return
-      }
-
-      const itens = this.analiseDetalhe.grafico.filter(g => g.valor != null)
-      this.destruirGrafico() // evita "Canvas is already in use"
-      if (!itens.length) return
-
-      this._chart = new Chart(canvas, {
-        type: 'bar',
-        data: {
-          labels: itens.map(g => g.rotulo),
-          datasets: [{
-            data: itens.map(g => g.valor),
-            backgroundColor: itens.map(g => COR_GRAFICO[g.tipo] || COR_GRAFICO.teorica),
-            borderRadius: 4,
-          }],
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (ctx) => ` ${Math.round(ctx.parsed.x).toLocaleString('pt-BR')} peças`,
-              },
-            },
-          },
-          scales: {
-            x: { beginAtZero: true, title: { display: true, text: 'peças' } },
-          },
-        },
-      })
-    },
-
-    rankIcon(i) {
-      return ['🥇', '🥈', '🥉'][i] ?? i + 1
-    },
+    rankIcon(i) { return Metricas.rankIcon(i) },
   },
 }
 </script>

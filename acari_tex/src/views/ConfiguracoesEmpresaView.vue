@@ -166,17 +166,6 @@
               <div class="toggle-group">
                 <div class="toggle-item">
                   <div class="toggle-info">
-                    <h4 class="toggle-title">Notificações</h4>
-                    <p class="toggle-desc">Receba alertas sobre marcos importantes de produção</p>
-                  </div>
-                  <div class="toggle-switch">
-                    <input type="checkbox" v-model="config.notificacoes" :id="'notif-toggle'" />
-                    <label :for="'notif-toggle'" class="switch-label"></label>
-                  </div>
-                </div>
-
-                <div class="toggle-item">
-                  <div class="toggle-info">
                     <h4 class="toggle-title">Relatórios Automáticos</h4>
                     <p class="toggle-desc">Envie relatórios de produção automaticamente</p>
                   </div>
@@ -214,7 +203,7 @@ import carregandoTela from '@/components/carregandoTela.vue'
 import { useAuthStore } from '@/store/store'
 import api from '@/Axios'
 import router from '@/router'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 
 export default {
   name: 'ConfiguracoesTela',
@@ -237,7 +226,6 @@ export default {
         tempo_de_producao: 480, // 8 horas em minutos
         logo: '',
         horas_trabalho: 8,
-        notificacoes: true,
         relatorio_auto: false,
       },
       configPadrao: {
@@ -249,7 +237,6 @@ export default {
         tempo_de_producao: 480,
         logo: '',
         horas_trabalho: 8,
-        notificacoes: true,
         relatorio_auto: false,
       },
     }
@@ -283,7 +270,7 @@ export default {
         }
       } catch (err) {
         console.error('Erro ao carregar configurações:', err)
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'error',
           title: 'Erro',
           text: 'Não foi possível carregar as configurações.',
@@ -293,19 +280,33 @@ export default {
       }
     },
 
-    handleLogoUpload(event) {
+    async handleLogoUpload(event) {
       const file = event.target.files[0]
-      if (file) {
-        if (file.size > 2097152) { // 2MB
-          Swal.fire('Erro', 'A logo deve ter no máximo 2MB.', 'error')
-          return
-        }
+      if (!file) return
+      if (file.size > 2097152) { // 2MB
+        AlertaConfirmacao.fire('Erro', 'A logo deve ter no máximo 2MB.', 'error')
+        return
+      }
 
-        const reader = new FileReader()
-        reader.onload = (e) => {
-          this.config.logo = e.target.result
+      try {
+        const token = this.store.pegar_token
+        const formData = new FormData()
+        formData.append('file', file)
+        const response = await api.post('/upload/foto', formData, {
+          headers: { Authorization: token, 'Content-Type': 'multipart/form-data' },
+        })
+        if (response?.data?.fileUrl) {
+          this.config.logo = response.data.fileUrl
+        } else {
+          throw new Error('URL da logo não retornada.')
         }
-        reader.readAsDataURL(file)
+      } catch (err) {
+        console.error('Erro ao enviar logo:', err)
+        AlertaConfirmacao.fire({
+          icon: 'error',
+          title: 'Erro',
+          text: 'Não foi possível enviar a logo.',
+        })
       }
     },
 
@@ -315,7 +316,7 @@ export default {
 
     async salvarConfiguracoes() {
       if (!this.config.nome) {
-        Swal.fire('Atenção', 'O nome do estabelecimento é obrigatório.', 'warning')
+        AlertaConfirmacao.fire('Atenção', 'O nome do estabelecimento é obrigatório.', 'warning')
         return
       }
 
@@ -327,7 +328,7 @@ export default {
 
         console.log('Resposta da API:', response)
         this.configPadrao = { ...this.config }
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'success',
           title: 'Salvo!',
           text: 'Configurações atualizadas com sucesso.',
@@ -336,16 +337,17 @@ export default {
         })
       } catch (err) {
         console.error('Erro ao salvar configurações:', err)
-        Swal.fire({
+        const mensagemServidor = err?.response?.data?.mensagem
+        AlertaConfirmacao.fire({
           icon: 'error',
           title: 'Erro',
-          text: 'Não foi possível salvar as configurações.',
+          text: mensagemServidor || 'Não foi possível salvar as configurações.',
         })
       }
     },
 
     resetarConfiguracoes() {
-      Swal.fire({
+      AlertaConfirmacao.fire({
         title: 'Restaurar padrões?',
         text: 'Esta ação reverterá todas as alterações não salvas.',
         icon: 'warning',
@@ -355,7 +357,7 @@ export default {
       }).then((result) => {
         if (result.isConfirmed) {
           this.config = { ...this.configPadrao }
-          Swal.fire({
+          AlertaConfirmacao.fire({
             icon: 'success',
             title: 'Restaurado!',
             text: 'Configurações restauradas.',
@@ -378,7 +380,7 @@ export default {
 
 .content-wrapper {
   flex: 1;
-  padding-left: 220px;
+  padding-left: var(--sidebar-largura, 200px);
   min-height: 100vh;
 }
 

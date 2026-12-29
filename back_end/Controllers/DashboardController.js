@@ -97,6 +97,17 @@ async function getEmpresa(req, res, next){
         next(err);
     }
 }
+
+async function putEmpresa(req, res, next){
+    try {
+        const resultado = await Empresa.putEmpresa(req);
+        res.status(200).json({ resultado, mensagem: 'Configurações atualizadas com sucesso.' });
+    } catch (err) {
+        const status = err.statusCode || 500;
+        if (status >= 500) console.error('Erro ao atualizar empresa:', err);
+        return res.status(status).json({ mensagem: err.message || 'Não foi possível salvar as configurações.' });
+    }
+}
 /**
  * GET /dashboard/producao-evolucao
  * Evolução diária (tempo padrão, tempo de referência e tempo efetivado) para
@@ -133,5 +144,6 @@ module.exports = {
     getNotificacoes,
     putNotificacaoLida,
     getEmpresa,
+    putEmpresa,
     getProducaoEvolucao
 };

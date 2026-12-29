@@ -129,7 +129,7 @@
 
 <script>
 import router from "@/router";
-import Swal from "sweetalert2";
+import AlertaConfirmacao from "@/services/alertaConfirmacao";
 import { useAuthStore } from "@/store/store.js";
 import api from "@/Axios";
 
@@ -164,7 +164,7 @@ export default {
         router.push("/Dashboard");
       } catch (error) {
         console.error(error);
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: "error",
           title: "E-mail ou senha incorretos",
           timer: 4000,

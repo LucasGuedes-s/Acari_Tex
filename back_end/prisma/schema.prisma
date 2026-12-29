@@ -52,9 +52,12 @@ model Estabelecimento {
   endereco           String?
   telefone           String?
   tempo_de_producao  Int?                @default(480)
-  logo               String?             @db.VarChar(2048)
+  logo               String?             @db.LongText
   peca_final         String?
   tipo_de_producao   String?             @default("padrao")
+  horas_trabalho     Int?                @default(8)
+  notificacoes       Boolean?            @default(true)
+  relatorio_auto     Boolean?            @default(false)
   chatIAResultados   ChatIAResultado[]
   eficiencia_turma   EficienciaTurma?
   EquipesGrupos      EquipesGrupos[]

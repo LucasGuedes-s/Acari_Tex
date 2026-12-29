@@ -237,7 +237,7 @@
 </template>
 <script>
 import api from '@/Axios'
-import Swal from 'sweetalert2'
+import AlertaConfirmacao from '@/services/alertaConfirmacao'
 
 export default {
   name: 'CadastroFuncionarioPublico',
@@ -298,7 +298,7 @@ export default {
     ).replace(/\D/g, '')
 
     if (!this.cnpj) {
-      Swal.fire({
+      AlertaConfirmacao.fire({
         icon: 'error',
         title: 'CNPJ não encontrado',
         text: 'Acesse o link fornecido pela empresa.',
@@ -339,7 +339,7 @@ export default {
           !this.form.email ||
           !this.form.idade
         ) {
-          Swal.fire({
+          AlertaConfirmacao.fire({
             icon: 'warning',
             title: 'Campos obrigatórios',
             text: 'Preencha nome, e-mail e idade antes de continuar.',
@@ -354,7 +354,7 @@ export default {
         this.currentStep === 1 &&
         !this.form.funcao
       ) {
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'warning',
           title: 'Selecione uma função',
           text: 'Escolha a função principal antes de continuar.',
@@ -411,7 +411,7 @@ export default {
           cnpj: cnpjLimpo
         })
 
-        await Swal.fire({
+        await AlertaConfirmacao.fire({
           icon: 'success',
           title: 'Cadastro realizado!',
           text: 'Seus dados foram enviados. O gestor irá revisar em breve.',
@@ -423,7 +423,7 @@ export default {
       } catch (error) {
         console.error(error)
 
-        Swal.fire({
+        AlertaConfirmacao.fire({
           icon: 'error',
           title: 'Erro ao cadastrar',
           text: error.response?.data?.message || 'Verifique os dados e tente novamente.',
