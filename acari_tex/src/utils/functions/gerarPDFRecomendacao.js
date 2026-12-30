@@ -22,7 +22,7 @@ function desenharIndicadores(doc, indicadores, y) {
   return y + 26
 }
 
-export async function gerarPDFRecomendacao({ geradoEm, indicadores, detalhes, aviso, projecao, explicacao }) {
+export async function gerarPDFRecomendacao({ geradoEm, indicadores, detalhes, aviso, projecao, troca, explicacao }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const emitidoEm = new Date().toLocaleString('pt-BR')
   const logo = await carregarLogo()
@@ -49,6 +49,14 @@ export async function gerarPDFRecomendacao({ geradoEm, indicadores, detalhes, av
   secao(aviso ? 'Simulação' : 'Realocação sugerida', ['Campo', 'Valor'],
     aviso ? [['Aviso', aviso], ...detalhes] : detalhes, rotulos)
   secao('Projeção de produção', ['Indicador', 'Resultado'], projecao, rotulos)
+  if (troca?.movimentos?.length) {
+    secao('Troca recomendada', ['Campo', 'Valor'], [
+      ['Tipo', troca.tipo],
+      ...troca.movimentos,
+      ['Ganho previsto', troca.ganho],
+      ...(troca.mensagem ? [['Resumo', troca.mensagem]] : []),
+    ], rotulos)
+  }
 
   if (explicacao?.opcoes?.length) {
     secao('Opções da IA', ['Profissional', 'Trajeto', 'Min', 'Ganho (p.p.)', 'Motivo'],

@@ -2040,6 +2040,349 @@ function detalharRecomendacao(melhor, etapaPrioritaria, janela) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// TROCA ORIGEM ↔ DESTINO E CADEIA DE ATÉ 5 ETAPAS
+// ══════════════════════════════════════════════════════════════════════════════
+
+const MAX_ETAPAS_TROCA_REALOCACAO = 5
+
+function demandaDaEtapa(demanda, etapaId) {
+  if (!demanda) return null
+  if (demanda.has(etapaId)) return demanda.get(etapaId)
+  for (const [chave, valor] of demanda) {
+    if (String(chave) === String(etapaId)) return valor
+  }
+  return null
+}
+
+/** Ritmo previsto de uma pessoa em uma etapa (modelo Ridge quando ativo). */
+function ritmoIndividualNaEtapa({ perfis, modelo, email, etapaId, diaPrevisto }) {
+  const porEtapa = perfis?.porFuncionario?.get(email)?.porEtapa
+  const perfil = porEtapa?.get(etapaId) || porEtapa?.get(Number(etapaId)) || null
+  if (!perfil || !(perfil.registros > 0)) return null
+  const previsto = modeloRitmo.prever(modelo, perfil, diaPrevisto)
+  const ritmo = Number.isFinite(previsto) && previsto > 0
+    ? previsto
+    : Number(perfil.ritmo) || 0
+  return ritmo > 0 ? ritmo : null
+}
+
+/**
+ * Simula um ciclo de trocas entre etapas: a pessoa i sai da etapa i e vai para
+ * a etapa i+1; a última pessoa volta para a primeira etapa de origem.
+ * Retorna a eficiência antes/depois de cada etapa do ciclo e a geral.
+ */
+function simularTrocaEtapas({
+  estado,
+  equipe = [],
+  demanda = new Map(),
+  etapas = [],
+  emails = [],
+  duracaoMinutos,
+  perfis,
+  modelo = null,
+  diaPrevisto = null,
+} = {}) {
+  const n = etapas.length
+  if (n < 2 || n > MAX_ETAPAS_TROCA_REALOCACAO || emails.length !== n) return null
+  if (new Set(etapas.map(String)).size !== n) return null
+  if (new Set(emails).size !== n) return null
+  const duracao = Math.floor(Number(duracaoMinutos) || 0)
+  if (duracao <= 0) return null
+
+  const infoEtapas = etapas.map(id => etapaDoEstado(estado, id))
+  if (infoEtapas.some(e => !e)) return null
+
+  const porEmail = new Map()
+  const porEtapaEquipe = new Map()
+  for (const p of equipe || []) {
+    if (!(p.minutos > 0)) continue
+    porEmail.set(p.email, p)
+    const chave = String(p.id)
+    if (!porEtapaEquipe.has(chave)) porEtapaEquipe.set(chave, [])
+    porEtapaEquipe.get(chave).push(p)
+  }
+  for (let i = 0; i < n; i++) {
+    const pessoa = porEmail.get(emails[i])
+    if (!pessoa || String(pessoa.id) !== String(etapas[i])) return null
+  }
+
+  const ritmoNoDestino = emails.map((email, i) =>
+    ritmoIndividualNaEtapa({
+      perfis, modelo, email, etapaId: etapas[(i + 1) % n], diaPrevisto,
+    }))
+  if (ritmoNoDestino.some(r => !(r > 0))) return null
+
+  const minutosDisponiveis = pessoa =>
+    Math.max(0, Math.min(duracao, Number(pessoa?.minutos) || 0))
+
+  let tempoGeral = Number(estado.tempoTotal) || 0
+  let ponderadaGeralAntes = Number(estado.ponderadaTotal) || 0
+  let ponderadaGeralDepois = Number(estado.ponderadaTotal) || 0
+  const etapasDoCiclo = new Set(etapas.map(String))
+  for (const p of porEmail.values()) {
+    const minutos = minutosDisponiveis(p)
+    const ritmo = Number(p.ritmo) || 0
+    tempoGeral += minutos
+    ponderadaGeralAntes += ritmo * minutos
+    if (!etapasDoCiclo.has(String(p.id))) ponderadaGeralDepois += ritmo * minutos
+  }
+
+  const calculos = etapas.map((etapaId, i) => {
+    const etapa = infoEtapas[i]
+    const pessoas = porEtapaEquipe.get(String(etapaId)) || []
+    const saida = porEmail.get(emails[i])
+    const baseTempo = Number(etapa.tempoTrabalhado) || 0
+    const basePond = Number(etapa.producaoPonderada) || 0
+    let antesTempo = 0
+    let antesPond = 0
+    let depoisTempoSemEntrada = 0
+    let depoisPondSemEntrada = 0
+    for (const p of pessoas) {
+      const minutos = minutosDisponiveis(p)
+      const ritmo = Number(p.ritmo) || 0
+      antesTempo += minutos
+      antesPond += ritmo * minutos
+      if (p.email !== saida.email) {
+        depoisTempoSemEntrada += minutos
+        depoisPondSemEntrada += ritmo * minutos
+      }
+    }
+    const efiAntes = calcularEficienciaExata({
+      tempoTrabalhado: baseTempo + antesTempo,
+      producaoPonderada: basePond + antesPond,
+    })
+    return {
+      etapaId, etapa, baseTempo, basePond, efiAntes,
+      depoisTempoSemEntrada, depoisPondSemEntrada,
+    }
+  })
+
+  const etapasResultado = []
+  let semPrejuizo = true
+  for (let i = 0; i < n; i++) {
+    const c = calculos[i]
+    const indiceEntrada = (i - 1 + n) % n
+    const entradaMin = minutosDisponiveis(porEmail.get(emails[indiceEntrada]))
+    const dem = demandaDaEtapa(demanda, c.etapaId)
+    const pendente = Number(dem?.pendente) || 0
+    const sam = samDaEtapa(c.etapa)
+    const saldo = pendente > 0 && sam > 0
+      ? Math.max(0, pendente * sam - c.depoisPondSemEntrada)
+      : 0
+    const adicional = Math.min(ritmoNoDestino[indiceEntrada] * entradaMin, saldo)
+    const depoisTempo = c.depoisTempoSemEntrada + entradaMin
+    const depoisPond = c.depoisPondSemEntrada + adicional
+    const efiDepois = calcularEficienciaExata({
+      tempoTrabalhado: c.baseTempo + depoisTempo,
+      producaoPonderada: c.basePond + depoisPond,
+    })
+    const delta = efiDepois - c.efiAntes
+    if (delta < -1e-9) semPrejuizo = false
+    ponderadaGeralDepois += depoisPond
+    etapasResultado.push({
+      etapaId: c.etapaId,
+      etapa: c.etapa.descricao || `Etapa ${c.etapaId}`,
+      antes: arredondar1(c.efiAntes),
+      depois: arredondar1(efiDepois),
+      deltaPp: arredondar1(delta) || 0,
+    })
+  }
+
+  const geralAntes = calcularEficienciaExata({
+    tempoTrabalhado: tempoGeral, producaoPonderada: ponderadaGeralAntes,
+  })
+  const geralDepois = calcularEficienciaExata({
+    tempoTrabalhado: tempoGeral, producaoPonderada: ponderadaGeralDepois,
+  })
+  const deltaGeral = geralDepois - geralAntes
+  return {
+    etapas: etapasResultado,
+    antes: arredondar1(geralAntes),
+    depois: arredondar1(geralDepois),
+    deltaGeral,
+    deltaGeralPp: arredondar1(deltaGeral) || 0,
+    semPrejuizo,
+  }
+}
+
+/**
+ * Para a realocação recomendada (origem → destino), avalia:
+ *  1) se um funcionário da etapa de destino pode ir para a origem sem prejuízo;
+ *  2) se for mais produtivo movê-lo para outra etapa, monta uma cadeia de até
+ *     5 etapas com equipe no turno, sempre fechando da última etapa de destino
+ *     para a primeira etapa de origem.
+ */
+function analisarTrocaRealocacao({
+  estado,
+  perfis,
+  equipe = [],
+  demanda = new Map(),
+  recomendacao,
+  modelo = null,
+  diaPrevisto = null,
+  profissionaisCadastrados = [],
+} = {}) {
+  if (!recomendacao?.funcionarioEmail || !(recomendacao.duracaoMinutos > 0)) return null
+  const origemId = recomendacao.etapaOrigemId
+  const destinoId = recomendacao.etapaDestinoId
+  if (origemId == null || destinoId == null || String(origemId) === String(destinoId)) return null
+
+  const nomes = new Map()
+  for (const p of profissionaisCadastrados || []) nomes.set(p.email, p.nome)
+  nomes.set(recomendacao.funcionarioEmail, recomendacao.funcionario)
+
+  const porEtapa = new Map()
+  const porEmail = new Map()
+  for (const p of equipe || []) {
+    if (!(p.minutos > 0)) continue
+    porEmail.set(p.email, p)
+    const chave = String(p.id)
+    if (!porEtapa.has(chave)) porEtapa.set(chave, [])
+    porEtapa.get(chave).push(p)
+  }
+  // Etapas com equipe no turno: limite para escolher a próxima etapa da cadeia.
+  const etapasComEquipe = []
+  for (const chave of porEtapa.keys()) {
+    const etapa = etapaDoEstado(estado, chave)
+    if (etapa) etapasComEquipe.push(etapa.idEtapa)
+  }
+
+  const ritmoNaOrigem = email => ritmoIndividualNaEtapa({
+    perfis, modelo, email, etapaId: origemId, diaPrevisto,
+  })
+
+  const simular = (etapas, emails) => simularTrocaEtapas({
+    estado, equipe, demanda, etapas, emails,
+    duracaoMinutos: recomendacao.duracaoMinutos,
+    perfis, modelo, diaPrevisto,
+  })
+
+  const montarCiclo = (sim, etapas, emails) => {
+    const eficienciasPorEtapa = new Map(sim.etapas.map(e => [String(e.etapaId), e]))
+    return {
+      etapas: sim.etapas,
+      movimentos: etapas.map((etapaId, i) => {
+        const alvoId = etapas[(i + 1) % etapas.length]
+        const origem = etapaDoEstado(estado, etapaId)
+        const alvo = etapaDoEstado(estado, alvoId)
+        const email = emails[i]
+        const efiOrigem = eficienciasPorEtapa.get(String(etapaId))
+        const efiDestino = eficienciasPorEtapa.get(String(alvoId))
+        return {
+          funcionarioEmail: email,
+          funcionario: nomes.get(email) || email,
+          etapaOrigemId: etapaId,
+          etapaOrigem: origem?.descricao || `Etapa ${etapaId}`,
+          etapaDestinoId: alvoId,
+          etapaDestino: alvo?.descricao || `Etapa ${alvoId}`,
+          eficienciaIndividualPrevistaOrigem: arredondar1((ritmoNaOrigem(email) || 0) * 100),
+          eficienciaIndividualPrevistaDestino: arredondar1(
+            (ritmoIndividualNaEtapa({ perfis, modelo, email, etapaId: alvoId, diaPrevisto }) || 0) * 100,
+          ),
+          eficienciaOrigemAntes: efiOrigem?.antes ?? null,
+          eficienciaOrigemDepois: efiOrigem?.depois ?? null,
+          eficienciaDestinoAntes: efiDestino?.antes ?? null,
+          eficienciaDestinoDepois: efiDestino?.depois ?? null,
+        }
+      }),
+      deltaGeral: sim.deltaGeral,
+      deltaGeralPp: sim.deltaGeralPp,
+      eficienciaGeralAntes: sim.antes,
+      eficienciaGeralDepois: sim.depois,
+    }
+  }
+
+  const cadeiaEtapas = [origemId, destinoId]
+  const cadeiaEmails = [recomendacao.funcionarioEmail]
+  const usados = new Set(cadeiaEmails)
+  let atual = destinoId
+  let melhor = null
+  let avaliados = 0
+
+  for (let total = 2; total <= MAX_ETAPAS_TROCA_REALOCACAO; total++) {
+    const pessoasAtuais = (porEtapa.get(String(atual)) || [])
+      .filter(p => !usados.has(p.email))
+
+    // Fecha o ciclo: o último destino devolve alguém para a primeira origem.
+    for (const pessoa of pessoasAtuais) {
+      if (!(ritmoNaOrigem(pessoa.email) > 0)) continue
+      const emails = [...cadeiaEmails, pessoa.email]
+      const sim = simular(cadeiaEtapas, emails)
+      if (!sim) continue
+      avaliados += 1
+      if (!sim.semPrejuizo || sim.deltaGeral < -1e-9) continue
+      // Em empate, fica o ciclo mais curto (avaliado primeiro).
+      if (!melhor || sim.deltaGeral > melhor.deltaGeral + 1e-9) {
+        melhor = montarCiclo(sim, [...cadeiaEtapas], emails)
+      }
+    }
+
+    if (total === MAX_ETAPAS_TROCA_REALOCACAO) break
+
+    // Extensão: procura outra etapa com equipe no turno e demanda pendente
+    // onde a pessoa da etapa atual tenha o maior ganho sobre a etapa de origem.
+    let extensao = null
+    for (const pessoa of pessoasAtuais) {
+      const ritmoOrigem = ritmoNaOrigem(pessoa.email) || 0
+      for (const etapaId of etapasComEquipe) {
+        if (cadeiaEtapas.some(e => String(e) === String(etapaId))) continue
+        const dem = demandaDaEtapa(demanda, etapaId)
+        if (!(dem?.pendente > 0)) continue
+        const ritmo = ritmoIndividualNaEtapa({
+          perfis, modelo, email: pessoa.email, etapaId, diaPrevisto,
+        })
+        if (!(ritmo > ritmoOrigem + 1e-9)) continue
+        const ganho = ritmo - ritmoOrigem
+        if (!extensao || ganho > extensao.ganho + 1e-9) {
+          extensao = { email: pessoa.email, etapaId, ganho }
+        }
+      }
+    }
+    if (!extensao) break
+    cadeiaEmails.push(extensao.email)
+    usados.add(extensao.email)
+    cadeiaEtapas.push(extensao.etapaId)
+    atual = extensao.etapaId
+  }
+
+  const tipo = !melhor ? 'nenhuma' : melhor.movimentos.length === 2 ? 'troca' : 'cadeia'
+  let mensagem
+  if (tipo === 'cadeia') {
+    mensagem =
+      `A troca em cadeia com ${melhor.movimentos.length} etapas não prejudica a eficiência ` +
+      `das etapas envolvidas e prevê ${melhor.deltaGeralPp > 0 ? '+' : ''}${melhor.deltaGeralPp} p.p. ` +
+      'na eficiência geral. A última etapa de destino devolve um funcionário para a primeira etapa de origem.'
+  } else if (tipo === 'troca') {
+    const volta = melhor.movimentos[1]
+    mensagem =
+      `${volta.funcionario} pode passar de ${volta.etapaOrigem} para ${volta.etapaDestino} ` +
+      'sem prejudicar a eficiência das etapas envolvidas' +
+      (melhor.deltaGeralPp > 0
+        ? ` (+${melhor.deltaGeralPp} p.p. na eficiência geral).`
+        : ' (a eficiência geral fica estável).')
+  } else if (avaliados > 0) {
+    mensagem =
+      'A troca entre a etapa de destino e a etapa de origem não mantém a eficiência de todas ' +
+      'as etapas envolvidas.'
+  } else {
+    mensagem =
+      'Não há funcionário na etapa de destino com histórico suficiente na etapa de origem para avaliar a troca.'
+  }
+
+  return {
+    tipo,
+    possivel: tipo !== 'nenhuma',
+    maxEtapas: MAX_ETAPAS_TROCA_REALOCACAO,
+    deltaGeralPp: melhor?.deltaGeralPp ?? null,
+    eficienciaGeralAntes: melhor?.eficienciaGeralAntes ?? null,
+    eficienciaGeralDepois: melhor?.eficienciaGeralDepois ?? null,
+    etapas: melhor?.etapas || [],
+    movimentos: melhor?.movimentos || [],
+    mensagem,
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // NÚCLEO: ANALISAR CONTEXTO (puro, testável)
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -2514,7 +2857,12 @@ function concluirAnalise(analise, producoesAnteriores = []) {
   for (const [id, r] of porDestino) {
     if (r === principal) continue
     const { etapaPrioritaria, demandaDestino, profissionaisElegiveis, profissionaisDescartados } = r
-    principal.destinosFila[id] = { etapaPrioritaria, demandaDestino, profissionaisElegiveis, profissionaisDescartados }
+    principal.destinosFila[id] = {
+      etapaPrioritaria,
+      demandaDestino,
+      profissionaisElegiveis,
+      profissionaisDescartados,
+    }
   }
   return principal
 }
@@ -2622,6 +2970,17 @@ function analisarDestino(analise, producoesAnteriores) {
   resultado.outrasOportunidades = outrasOportunidades || []
 
   if (recomendacao) {
+    // Cada sugestão da fila pode ter sua própria troca/cadeia confirmável.
+    for (const sugestao of [recomendacao, ...(resultado.outrasOportunidades || [])]) {
+      sugestao.trocaRealocacao = analisarTrocaRealocacao({
+        estado, perfis, equipe, demanda, recomendacao: sugestao,
+        modelo: contexto.modeloRitmo,
+        diaPrevisto: janela.diaConsiderado || resultado.hoje,
+        profissionaisCadastrados,
+      })
+    }
+    resultado.trocaRealocacao = recomendacao.trocaRealocacao
+
     resultado.resumo.eficienciaGeralEstimada = recomendacao.depois.eficienciaGeral
     resultado.resumo.diferencaPp = recomendacao.deltaGeralPp
     resultado.resumo.duracaoRecomendadaMin = recomendacao.duracaoMinutos
@@ -2929,89 +3288,145 @@ async function obterProfissionaisElegiveis(cnpj, parametros = {}) {
  * produção — apenas registra a decisão para histórico/comparação posterior.
  */
 async function confirmarRealocacao(cnpj, usuarioEmail, dados = {}) {
-  const funcionarioEmail = dados.funcionarioEmail
-  const etapaOrigemId = Number(dados.etapaOrigemId)
-  const etapaDestinoId = Number(dados.etapaDestinoId)
   const duracaoMinutos = Number(dados.duracaoMinutos)
-
-  if (typeof funcionarioEmail !== 'string' || !funcionarioEmail) {
-    const err = new Error('funcionarioEmail é obrigatório.')
-    err.statusCode = 400
-    throw err
-  }
-  if (!Number.isFinite(etapaOrigemId) || !Number.isFinite(etapaDestinoId) || etapaOrigemId === etapaDestinoId) {
-    const err = new Error('Etapas de origem e destino inválidas.')
-    err.statusCode = 400
-    throw err
-  }
   if (!Number.isInteger(duracaoMinutos) || duracaoMinutos <= 0) {
     const err = new Error('duracaoMinutos deve ser maior que zero.')
     err.statusCode = 400
     throw err
   }
 
-  // Multi-tenancy: funcionário e etapas precisam ser do MESMO estabelecimento.
+  // Aceita uma realocação simples ou uma troca/cadeia com até 5 movimentos.
+  const lista = Array.isArray(dados.movimentos) && dados.movimentos.length
+    ? dados.movimentos
+    : [{ ...dados }]
+  if (lista.length > MAX_ETAPAS_TROCA_REALOCACAO) {
+    const err = new Error(`A troca pode ter no máximo ${MAX_ETAPAS_TROCA_REALOCACAO} etapas.`)
+    err.statusCode = 400
+    throw err
+  }
+  const movimentos = lista.map(movimento => {
+    const funcionarioEmail = movimento?.funcionarioEmail
+    const etapaOrigemId = Number(movimento?.etapaOrigemId)
+    const etapaDestinoId = Number(movimento?.etapaDestinoId)
+    if (typeof funcionarioEmail !== 'string' || !funcionarioEmail) {
+      throw Object.assign(new Error('funcionarioEmail é obrigatório.'), { statusCode: 400 })
+    }
+    if (!Number.isFinite(etapaOrigemId) || !Number.isFinite(etapaDestinoId) || etapaOrigemId === etapaDestinoId) {
+      throw Object.assign(new Error('Etapas de origem e destino inválidas.'), { statusCode: 400 })
+    }
+    return { funcionarioEmail, etapaOrigemId, etapaDestinoId, dados: movimento }
+  })
+  const emails = [...new Set(movimentos.map(m => m.funcionarioEmail))]
+  if (emails.length !== movimentos.length) {
+    const err = new Error('Cada funcionário pode aparecer uma vez na troca.')
+    err.statusCode = 400
+    throw err
+  }
+
+  // Numa troca/cadeia, os movimentos devem fechar um único ciclo com etapas distintas.
+  if (movimentos.length > 1) {
+    const origens = movimentos.map(m => String(m.etapaOrigemId))
+    const destinos = movimentos.map(m => String(m.etapaDestinoId))
+    const etapasRepetidas = new Set(origens).size !== movimentos.length ||
+      new Set(destinos).size !== movimentos.length
+    if (etapasRepetidas) {
+      const err = new Error('Cada etapa deve aparecer uma única vez como origem e como destino na troca.')
+      err.statusCode = 400
+      throw err
+    }
+    const porOrigem = new Map(movimentos.map(m => [String(m.etapaOrigemId), String(m.etapaDestinoId)]))
+    const inicio = origens[0]
+    const visitadas = new Set()
+    let atual = inicio
+    while (!visitadas.has(atual) && porOrigem.has(atual)) {
+      visitadas.add(atual)
+      atual = porOrigem.get(atual)
+    }
+    if (visitadas.size !== movimentos.length || atual !== inicio) {
+      const err = new Error('Os movimentos da troca precisam formar um ciclo fechado entre as etapas.')
+      err.statusCode = 400
+      throw err
+    }
+  }
+
+  // Multi-tenancy: funcionários e etapas precisam ser do MESMO estabelecimento.
+  const etapasIds = [...new Set(movimentos.flatMap(m => [m.etapaOrigemId, m.etapaDestinoId]))]
   const etapas = await prisma.etapa.count({
     where: {
       id_Estabelecimento: cnpj,
-      id_da_funcao: { in: [etapaOrigemId, etapaDestinoId] },
+      id_da_funcao: { in: etapasIds },
     },
   })
-  if (etapas !== 2) {
+  if (etapas !== etapasIds.length) {
     const err = new Error('As etapas informadas não pertencem a este estabelecimento.')
     err.statusCode = 403
     throw err
   }
 
-  const registro = await prisma.$transaction(async tx => {
-    // Serializa confirmações do mesmo profissional, inclusive em abas diferentes.
-    const [funcionario] = await tx.$queryRaw`
+  const registros = await prisma.$transaction(async tx => {
+    // Serializa confirmações dos profissionais envolvidos, inclusive em abas diferentes.
+    const funcionarios = await tx.$queryRaw`
       SELECT email, nome FROM Usuarios
-      WHERE estabelecimentoCnpj = ${cnpj} AND email = ${funcionarioEmail}
+      WHERE estabelecimentoCnpj = ${cnpj} AND email IN (${Prisma.join(emails)})
+      ORDER BY email
       FOR UPDATE
     `
-    if (!funcionario) {
+    if (funcionarios.length !== emails.length) {
       throw Object.assign(new Error('Profissional não pertence a este estabelecimento.'), { statusCode: 403 })
     }
+    const nomes = new Map(funcionarios.map(f => [f.email, f.nome]))
     const criadoEm = new Date()
-    const ativas = await realocacoesEmAndamento(tx, cnpj, criadoEm, funcionario.email)
-    if (ativas.length) {
-      throw Object.assign(new Error('Este profissional já possui uma realocação em andamento.'), {
-        statusCode: 409,
-      })
+    for (const email of emails) {
+      const ativas = await realocacoesEmAndamento(tx, cnpj, criadoEm, email)
+      if (ativas.length) {
+        throw Object.assign(new Error('Este profissional já possui uma realocação em andamento.'), {
+          statusCode: 409,
+        })
+      }
     }
 
-    const data = {
-      criadoEm,
-      estabelecimentoCnpj: cnpj,
-      criadoPor: usuarioEmail || null,
-      funcionarioEmail: funcionario.email,
-      funcionarioNome: funcionario.nome || null,
-      etapaOrigemId,
-      etapaDestinoId,
-      duracaoMinutos,
-      modoTempo: dados.modoTempo || MODOS_TEMPO.PERSONALIZADO,
-      confianca: dados.confianca || 'baixa',
-      eficienciaGeralAntes: numeroOuNulo(dados.eficienciaGeralAntes),
-      eficienciaGeralDepois: numeroOuNulo(dados.eficienciaGeralDepois),
-      eficienciaOrigemAntes: numeroOuNulo(dados.eficienciaOrigemAntes),
-      eficienciaOrigemDepois: numeroOuNulo(dados.eficienciaOrigemDepois),
-      eficienciaDestinoAntes: numeroOuNulo(dados.eficienciaDestinoAntes),
-      eficienciaDestinoDepois: numeroOuNulo(dados.eficienciaDestinoDepois),
-      capacidadeAntes: numeroInteiroOuNulo(dados.capacidadeAntes),
-      capacidadeDepois: numeroInteiroOuNulo(dados.capacidadeDepois),
-      justificativa: dados.justificativa || null,
-      status: 'confirmada',
-      simuladoEm: dados.geradoEm ? new Date(dados.geradoEm) : criadoEm,
+    const criados = []
+    for (const mov of movimentos) {
+      const base = mov.dados
+      const pick = campo => base[campo] ?? dados[campo]
+      const data = {
+        criadoEm,
+        estabelecimentoCnpj: cnpj,
+        criadoPor: usuarioEmail || null,
+        funcionarioEmail: mov.funcionarioEmail,
+        funcionarioNome: nomes.get(mov.funcionarioEmail) || null,
+        etapaOrigemId: mov.etapaOrigemId,
+        etapaDestinoId: mov.etapaDestinoId,
+        duracaoMinutos,
+        modoTempo: pick('modoTempo') || MODOS_TEMPO.PERSONALIZADO,
+        confianca: pick('confianca') || 'baixa',
+        eficienciaGeralAntes: numeroOuNulo(pick('eficienciaGeralAntes')),
+        eficienciaGeralDepois: numeroOuNulo(pick('eficienciaGeralDepois')),
+        eficienciaOrigemAntes: numeroOuNulo(pick('eficienciaOrigemAntes')),
+        eficienciaOrigemDepois: numeroOuNulo(pick('eficienciaOrigemDepois')),
+        eficienciaDestinoAntes: numeroOuNulo(pick('eficienciaDestinoAntes')),
+        eficienciaDestinoDepois: numeroOuNulo(pick('eficienciaDestinoDepois')),
+        capacidadeAntes: numeroInteiroOuNulo(pick('capacidadeAntes')),
+        capacidadeDepois: numeroInteiroOuNulo(pick('capacidadeDepois')),
+        justificativa: pick('justificativa') || null,
+        status: 'confirmada',
+        simuladoEm: pick('geradoEm') ? new Date(pick('geradoEm')) : criadoEm,
+      }
+      criados.push(await tx.realocacaoInteligente.create({ data }))
     }
-    return tx.realocacaoInteligente.create({ data })
+    return criados
   })
 
+  const registro = registros[0]
   return {
     id: registro.id,
-    mensagem:
-      'Realocação registrada como decisão do gestor. Nenhuma etapa foi alterada e nenhuma ' +
-      'produção foi lançada automaticamente.',
+    ids: registros.map(r => r.id),
+    registros,
+    mensagem: registros.length > 1
+      ? `Troca registrada como decisão do gestor com ${registros.length} movimentos. Nenhuma etapa ` +
+        'foi alterada e nenhuma produção foi lançada automaticamente.'
+      : 'Realocação registrada como decisão do gestor. Nenhuma etapa foi alterada e nenhuma ' +
+        'produção foi lançada automaticamente.',
     registro,
   }
 }
@@ -3405,6 +3820,9 @@ module.exports = {
   simularRealocacao,
   compararCenarios,
   gerarRecomendacao,
+  MAX_ETAPAS_TROCA_REALOCACAO,
+  simularTrocaEtapas,
+  analisarTrocaRealocacao,
 
   // Núcleo + carregamento
   analisarContexto,

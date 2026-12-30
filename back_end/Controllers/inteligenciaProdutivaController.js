@@ -196,7 +196,10 @@ async function postConfirmarRealocacao(req, res) {
     if (!cnpj) return
 
     const body = req.body || {}
-    const obrigatorios = ['funcionarioEmail', 'etapaOrigemId', 'etapaDestinoId', 'duracaoMinutos']
+    const emTroca = Array.isArray(body.movimentos) && body.movimentos.length > 0
+    const obrigatorios = emTroca
+      ? ['duracaoMinutos']
+      : ['funcionarioEmail', 'etapaOrigemId', 'etapaDestinoId', 'duracaoMinutos']
     const faltando = obrigatorios.filter(campo => body[campo] == null || body[campo] === '')
 
     if (faltando.length) {

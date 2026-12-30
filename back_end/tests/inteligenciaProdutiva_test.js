@@ -588,6 +588,7 @@ function main() {
         { status: 'disponivel', quantidade: fila.filter(s => s.etapaDestinoId === etapa.idEtapa).length })
     }
     const alternativa = fila[1]
+    verificar('Fila: troca/cadeia avaliada em cada item', fila.every(s => 'trocaRealocacao' in s))
     verificar('Fila: justificativa e comparativo próprios', alternativa.justificativa.includes(alternativa.funcionario)
       && alternativa.comparativo[0].diferencaPp === alternativa.deltaGeralPp)
     verificar('Fila: equipe do destino alternativo', r.destinosFila[20].profissionaisElegiveis

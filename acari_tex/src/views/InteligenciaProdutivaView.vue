@@ -366,6 +366,16 @@
                 {{ recomendacao.etapaDestino }} tem {{ etapaEmDestaque.metaPendente.toLocaleString('pt-BR') }}
                 {{ etapaEmDestaque.metaPendente === 1 ? 'peça pendente' : 'peças pendentes' }} nas OPs em execução.</span>
             </div>
+            <div v-if="trocaRealocacao" class="alerta" :class="{ disponibilidade: trocaRealocacao.possivel }">
+              <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+              <span>
+                <strong>{{ trocaRealocacao.possivel ? (trocaRealocacao.tipo === 'cadeia' ? 'Troca recomendada em cadeia:' : 'Troca recomendada entre etapas:') : 'Troca entre etapas:' }}</strong>
+                {{ trocaRealocacao.mensagem }}
+                <template v-if="trocaRealocacao.movimentos.length">
+                  {{ trocaRealocacao.movimentos.map(m => `${m.funcionario}: ${m.etapaOrigem} → ${m.etapaDestino}`).join('; ') }}.
+                </template>
+              </span>
+            </div>
             <div v-if="recomendacao.disponibilidadeOrigem" class="alerta disponibilidade">
               <i class="bi bi-info-circle" aria-hidden="true"></i>
               <span><strong>Possível disponibilidade.</strong> {{ recomendacao.disponibilidadeOrigem }}</span>
@@ -387,7 +397,7 @@
               <button v-if="!recomendacao.avisoSimulacao && !resultado.janela.foraDoExpediente"
                 type="button" class="btn-acao" :disabled="confirmando || carregando" @click="confirmar">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>
-                {{ confirmando ? 'Registrando...' : 'Confirmar realocação' }}
+                {{ confirmando ? 'Registrando...' : textoBotaoConfirmar }}
               </button>
               <button v-if="fila.length > 1" type="button" class="btn-secundario"
                 :disabled="indiceFila === fila.length - 1 || confirmando || carregando" @click="moverFila(1)">
@@ -776,6 +786,7 @@ const resultado = computed(() => {
     ...dados,
     ...destino,
     recomendacao: r,
+    trocaRealocacao: r.trocaRealocacao || null,
     comparativo: r.comparativo,
     explicacaoIA: null,
     resumo: {
@@ -853,6 +864,16 @@ const comparativo = computed(() => {
   return [{ indicador: 'Eficiência geral', atual, simulado: atual }]
 })
 const recomendacao = computed(() => resultado.value?.recomendacao || null)
+const trocaRealocacao = computed(() => resultado.value?.trocaRealocacao || recomendacao.value?.trocaRealocacao || null)
+const textoBotaoConfirmar = computed(() => {
+  const troca = trocaRealocacao.value
+  if (troca?.possivel && troca.movimentos?.length >= 2) {
+    return troca.tipo === 'cadeia'
+      ? `Confirmar troca em cadeia (${troca.movimentos.length} etapas)`
+      : 'Confirmar troca entre etapas'
+  }
+  return 'Confirmar realocação'
+})
 const capacidade = computed(() => recomendacao.value?.projecaoCapacidade)
 const minutosFixos = computed(() => resultado.value?.parametros?.duracaoFixa ? resultado.value.parametros.minutos : null)
 const rotuloSem = computed(() => {
@@ -1084,6 +1105,17 @@ function exportarCSV() {
     linhas.push(['Confiança', r.recomendacao.confianca])
     linhas.push(['Ganho geral (pp)', r.recomendacao.deltaGeralPp])
     linhas.push(...linhasProjecao(r.recomendacao))
+    const troca = r.trocaRealocacao || r.recomendacao.trocaRealocacao
+    if (troca?.possivel && troca.movimentos?.length) {
+      linhas.push(['', ''])
+      linhas.push(['Troca recomendada', troca.tipo === 'cadeia'
+        ? `Cadeia (${troca.movimentos.length} etapas)`
+        : 'Entre etapas'])
+      troca.movimentos.forEach((m, i) => {
+        linhas.push([`Movimento ${i + 1}`, `${m.funcionario}: ${m.etapaOrigem} -> ${m.etapaDestino}`])
+      })
+      linhas.push(['Ganho previsto da troca (pp)', troca.deltaGeralPp ?? ''])
+    }
   }
   if (r.explicacaoIA?.opcoes?.length) {
     linhas.push(['', ''])
@@ -1104,6 +1136,20 @@ function exportarPDF() {
   const r = resultado.value
   const rec = r?.recomendacao
   if (!rec) return
+  const troca = r.trocaRealocacao || rec.trocaRealocacao
+  const trocaRecomendada = troca?.possivel && troca.movimentos?.length
+    ? {
+        tipo: troca.tipo === 'cadeia'
+          ? `Cadeia (${troca.movimentos.length} etapas)`
+          : 'Entre etapas',
+        movimentos: troca.movimentos.map((m, i) => [
+          `Movimento ${i + 1}`,
+          `${m.funcionario}: ${m.etapaOrigem} para ${m.etapaDestino}`,
+        ]),
+        ganho: fmtPp(troca.deltaGeralPp),
+        mensagem: troca.mensagem,
+      }
+    : null
   return gerarPDFRecomendacao({
     geradoEm: fmtData(r.geradoEm),
     indicadores: [
@@ -1121,6 +1167,7 @@ function exportarPDF() {
     ],
     aviso: rec.avisoSimulacao,
     projecao: linhasProjecao(rec),
+    troca: trocaRecomendada,
     explicacao: r.explicacaoIA,
   })
 }

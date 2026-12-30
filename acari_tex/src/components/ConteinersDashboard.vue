@@ -61,7 +61,12 @@
                       <small>{{ horarioAnalise }}</small>
                     </div>
                     <strong class="nome-aviso">{{ sugestao.funcionario }}</strong>
-                    <p class="resumo-sugestao">
+                    <p v-if="sugestao.trocaRealocacao?.possivel" class="resumo-sugestao">
+                      Troca {{ sugestao.trocaRealocacao.tipo === 'cadeia' ? 'em cadeia' : 'entre etapas' }}:
+                      {{ sugestao.trocaRealocacao.movimentos.map(m => `${m.funcionario}: ${m.etapaOrigem} → ${m.etapaDestino}`).join('; ') }}.
+                      Ganho esperado: {{ '+' + decimal(sugestao.trocaRealocacao.deltaGeralPp) }} pontos percentuais.
+                    </p>
+                    <p v-else class="resumo-sugestao">
                       Mover de {{ sugestao.etapaOrigem }} para {{ sugestao.etapaDestino }} por {{ sugestao.duracaoLabel }}.
                       Ganho esperado: {{ sugestao.deltaCapacidade != null
                         ? (sugestao.deltaCapacidade > 0 ? '+' : '') + sugestao.deltaCapacidade + ' peças de capacidade'
