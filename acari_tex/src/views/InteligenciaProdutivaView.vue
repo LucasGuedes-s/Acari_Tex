@@ -403,7 +403,7 @@
               </button>
               <span class="acoes-rapidas" role="group" aria-label="Duração da simulação">
                 <span role="status">{{ refazendoAnalise ? 'Refazendo a análise...' : 'Simular por:' }}</span>
-                <button v-for="min in [30, 60, 120]" :key="min" type="button" class="btn-min"
+                <button v-for="min in duracoesSugeridas" :key="min" type="button" class="btn-min"
                   :aria-pressed="minutosFixos === min"
                   :disabled="confirmando || carregando" @click="refazerCom(min)">
                   {{ fmtDuracao(min) }}

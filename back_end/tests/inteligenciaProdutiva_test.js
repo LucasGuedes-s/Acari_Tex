@@ -504,7 +504,7 @@ function main() {
     const simular = (minutos, intervaloMinutos = 0) => service.analisarContexto(contexto, {
       modoTempo: 'personalizado', minutos, intervaloMinutos, duracaoFixa: true,
     })
-    for (const minutos of [30, 60, 120]) {
+    for (const minutos of [30, 60, 120, 180]) {
       const fixa = simular(minutos)
       igual('Atalho respeita ' + minutos + ' minutos', fixa.recomendacao?.duracaoMinutos, minutos)
       igual('Indicador acompanha o atalho', fixa.resumo.duracaoRecomendadaMin, minutos)
