@@ -720,6 +720,8 @@ export default {
   text-underline-offset: 3px;
 }
 .notificacoes-list {
+  /* Mantém os rótulos absolutos de acessibilidade na rolagem do painel. */
+  position: relative;
   max-height: 355px;
   overflow-y: auto;
   padding: 3px;
