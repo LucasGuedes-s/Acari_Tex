@@ -1374,6 +1374,7 @@ function identificarProfissionaisElegiveis({
   diaPrevisto,
   experienciaAnterior,
   destinoId,
+  opsDestino = [],
   duracaoDisponivelMin,
   jornadaMinutos = JORNADA_PADRAO_MIN,
   profissionaisCadastrados = [],
@@ -1381,6 +1382,7 @@ function identificarProfissionaisElegiveis({
 } = {}) {
   const elegiveis = []
   const descartados = []
+  const opsPendentes = new Set(opsDestino.filter(op => op.pendente > 0).map(op => op.idOp))
   const equipePorEtapa = new Map()
   for (const [email, dados] of estado.profissionais) {
     const id = dados.ultimaEtapaId ?? dados.etapas.at(-1)?.etapaId
@@ -1415,11 +1417,14 @@ function identificarProfissionaisElegiveis({
     const origemId = dadosDia.ultimaEtapaId ??
       dadosDia.etapas[dadosDia.etapas.length - 1].etapaId
 
-    if (String(origemId) === String(destinoId)) {
+    // A recomendação agrega as OPs com saldo. Não ofereça um destino
+    // que já esteja ocupado pelo profissional em uma dessas ordens.
+    const alocado = dadosDia.alocacoes?.some(a => a.etapaId === destinoId && opsPendentes.has(a.opId))
+    if (alocado || String(origemId) === String(destinoId)) {
       descartados.push({
         funcionarioEmail: email,
         funcionario: nome,
-        motivo: !dadosDia.tempo
+        motivo: !alocado && !dadosDia.tempo
           ? 'último registro na etapa de destino'
           : 'já está na etapa de destino',
       })
@@ -2087,11 +2092,32 @@ function projetarPresencas({ contexto, estado, producoes, janela, expediente, ag
   const profissionais = new Map()
   const motivos = new Map()
   const ultimas = new Map()
+  const alocacoes = new Map()
+  const apontamentos = new Map()
+  function registrar(email, opId, etapaId) {
+    if (!alocacoes.has(email)) alocacoes.set(email, [])
+    alocacoes.get(email).push({ opId, etapaId })
+  }
+  for (const a of contexto.alocacoesDia || []) {
+    if (diaDaProducao(a.data) === dia) registrar(a.funcionarioEmail, a.id_da_op, a.etapaId)
+  }
+  if (janela.dentroDoExpediente) {
+    for (const s of contexto.sessoesAtivas || []) registrar(s.operatorId, s.opId, s.operationId)
+  }
   for (const p of producoes) {
     const data = diaDaProducao(p.data_inicio)
-    if (data > hoje || !(p.quantidade_pecas > 0) || p.id_da_funcao == null) continue
-    const anterior = ultimas.get(p.id_funcionario)
+    if (data > hoje || p.id_da_funcao == null) continue
     const hora = p.ultimoMinuto ?? minutosDaProducao(p) ?? -1
+    // O mesmo horário pode ter várias linhas de OP/etapa, inclusive sem
+    // peças ainda. Essas linhas indicam ocupação, mas não alteram o ritmo.
+    if (data === dia && janela.dentroDoExpediente && hora <= agoraMinutos &&
+        (!expediente.equipe || hora >= janela.inicioTurno)) {
+      const ultimo = apontamentos.get(p.id_funcionario)
+      if (!ultimo || hora > ultimo.hora) apontamentos.set(p.id_funcionario, { hora, linhas: [p] })
+      else if (hora === ultimo.hora) ultimo.linhas.push(p)
+    }
+    if (!(p.quantidade_pecas > 0)) continue
+    const anterior = ultimas.get(p.id_funcionario)
     if (!anterior || data > anterior.data || (data === anterior.data && hora >= anterior.hora)) {
       ultimas.set(p.id_funcionario, { data, hora, etapa: p.id_da_funcao })
     }
@@ -2138,8 +2164,10 @@ function projetarPresencas({ contexto, estado, producoes, janela, expediente, ag
       motivos.set(email, motivo)
       continue
     }
+    for (const p of apontamentos.get(email)?.linhas || []) registrar(email, p.id_da_op, p.id_da_funcao)
     profissionais.set(email, {
       ...(atual || { etapas: [{ etapaId: ultima.etapa }], ultimaEtapaId: ultima.etapa, tempo: 0 }),
+      alocacoes: alocacoes.get(email),
       limiteMin: Math.max(0, fim - inicio),
     })
   }
@@ -2538,6 +2566,7 @@ function analisarDestino(analise, producoesAnteriores) {
     diaPrevisto: janela.diaConsiderado || resultado.hoje,
     experienciaAnterior,
     destinoId,
+    opsDestino: demanda.get(destinoId)?.ops,
     duracaoDisponivelMin: janela.duracaoDisponivelMin,
     jornadaMinutos,
     profissionaisCadastrados,
@@ -2686,7 +2715,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     etapas,
     ordensPeriodo,
     producoesAtivasAnteriores,
-    faltas, reservas, escala, paradas,
+    faltas, reservas, escala, paradas, alocacoesDia, sessoesAtivas,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
       where: { cnpj },
@@ -2784,6 +2813,17 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
       where: { estabelecimentoCnpj: cnpj, data_ocorrencia: { gte: new Date(hoje), lt: new Date(somarDias(hoje, 9)) } },
       select: { data_ocorrencia: true, etapa: true, classificacao: true, tempo_perda: true },
     }),
+    prisma.alocacaoProducaoDia.findMany({
+      where: {
+        estabelecimentoCnpj: cnpj, status: 'ativa', etapaId: { not: null },
+        data: { gte: new Date(hoje), lt: new Date(somarDias(hoje, 9)) },
+      },
+      select: { funcionarioEmail: true, id_da_op: true, etapaId: true, data: true },
+    }),
+    prisma.cycleCountSession.findMany({
+      where: { estabelecimentoCnpj: cnpj, status: 'active', endedAt: null, operationId: { not: null } },
+      select: { operatorId: true, opId: true, operationId: true },
+    }),
   ])
 
   if (!estabelecimento) {
@@ -2824,7 +2864,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     producoesHistorico: [...producoesResumo, ...producoes],
     resumosDiarios: resumos,
     perfis: montarPerfisDosResumos(resumosPerfil),
-    faltas, reservas, paradas,
+    faltas, reservas, paradas, alocacoesDia, sessoesAtivas,
     turnos: escala[0]?.monitoramento?.ativo ? escala[0].monitoramento.turnos : [],
     inicioConsulta: gte,
     producoesAtivasAnteriores,

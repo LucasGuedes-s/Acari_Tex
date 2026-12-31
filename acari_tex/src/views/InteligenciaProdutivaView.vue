@@ -294,7 +294,9 @@
             <div class="recomendacao-topo">
               <div class="identidade">
                 <span class="icone-recomendacao" aria-hidden="true">
-                  <svg viewBox="0 0 32 32">
+                  <img v-if="fotoRecomendada && !erroFoto" :key="fotoRecomendada"
+                    :src="fotoRecomendada" alt="" @error="erroFoto = true" />
+                  <svg v-else viewBox="0 0 32 32">
                     <path d="m16 4 2.6 7.4L26 14l-7.4 2.6L16 24l-2.6-7.4L6 14l7.4-2.6Z M26 22l1 2.6 2.6 1-2.6 1L26 29l-1-2.4-2.6-1 2.6-1Z" />
                   </svg>
                 </span>
@@ -853,6 +855,11 @@ const comparativo = computed(() => {
   return [{ indicador: 'Eficiência geral', atual, simulado: atual }]
 })
 const recomendacao = computed(() => resultado.value?.recomendacao || null)
+const fotoRecomendada = computed(() => resultado.value?.profissionaisElegiveis?.find(
+  pessoa => pessoa.funcionarioEmail === recomendacao.value?.funcionarioEmail,
+)?.foto)
+const erroFoto = ref(false)
+watch(fotoRecomendada, () => { erroFoto.value = false })
 const capacidade = computed(() => recomendacao.value?.projecaoCapacidade)
 const minutosFixos = computed(() => resultado.value?.parametros?.duracaoFixa ? resultado.value.parametros.minutos : null)
 const rotuloSem = computed(() => {
@@ -2117,6 +2124,12 @@ onBeforeUnmount(() => {
   color: white;
   background: var(--principal);
   border-radius: 28%;
+}
+.icone-recomendacao img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 .icone-recomendacao svg { width: 48%; height: 48%; }
 .selo, .variacao, .recomendacao-badges > span {
