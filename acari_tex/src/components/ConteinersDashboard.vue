@@ -49,10 +49,12 @@
               </template>
               <template v-else>{{ abaAtual.vazio }}</template>
             </div>
-            <template v-for="{ chave, sugestao, gargalo, notif, acao } in abaAtual.itens" :key="chave">
+            <template v-for="{ chave, sugestao, foto, demanda, gargalo, notif, acao } in abaAtual.itens" :key="chave">
               <div v-if="!notif" :class="sugestao ? 'recomendacao' : 'aviso-com-visto'">
                 <router-link v-if="sugestao" class="aviso-inteligente" :to="destinoSugestao(sugestao)">
-                  <svg class="icone-aviso desenho" viewBox="0 0 32 32" aria-hidden="true">
+                  <img v-if="foto && !fotosComErro.has(foto)" :key="foto" class="icone-aviso"
+                    :src="foto" alt="" @error="fotosComErro.add(foto)" />
+                  <svg v-else class="icone-aviso desenho" viewBox="0 0 32 32" aria-hidden="true">
                     <path d="m14 3 2.8 8.2L25 14l-8.2 2.8L14 25l-2.8-8.2L3 14l8.2-2.8ZM25 20l1.4 3.6L30 25l-3.6 1.4L25 30l-1.4-3.6L20 25l3.6-1.4Z"/>
                   </svg>
                   <div class="conteudo-aviso">
@@ -61,30 +63,49 @@
                       <small>{{ horarioAnalise }}</small>
                     </div>
                     <strong class="nome-aviso">{{ sugestao.funcionario }}</strong>
-                    <p class="resumo-sugestao">
-                      Mover de {{ sugestao.etapaOrigem }} para {{ sugestao.etapaDestino }} por {{ sugestao.duracaoLabel }}.
-                      Ganho esperado: {{ sugestao.deltaCapacidade != null
-                        ? (sugestao.deltaCapacidade > 0 ? '+' : '') + sugestao.deltaCapacidade + ' peças de capacidade'
-                        : '+' + decimal(sugestao.deltaGeralPp) + ' pontos percentuais' }}.
-                      Sem realocação: {{ sugestao.antes.capacidade ?? '—' }} peças. Com realocação: {{ sugestao.depois.capacidade ?? '—' }} peças.
-                    </p>
+                    <div class="trajeto">
+                      <span>{{ sugestao.etapaOrigem }} → <strong>{{ sugestao.etapaDestino }}</strong></span>
+                      <span class="tempo-realocacao">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                        </svg>
+                        <span class="visually-hidden">Duração de </span>{{ sugestao.duracaoLabel }}
+                      </span>
+                    </div>
+                    <div class="ganho">
+                      <div>Eficiência geral prevista
+                        <strong>{{ percentual(sugestao.antes.eficienciaGeral) }} → {{ percentual(sugestao.depois.eficienciaGeral) }}</strong>
+                      </div>
+                      <b>+{{ decimal(sugestao.deltaGeralPp) }} p.p.</b>
+                      <div v-if="sugestao.pecasAdicionaisDestino != null" class="capacidade-prevista">
+                        <template v-if="demanda?.pecasEquipe != null">
+                          <div v-if="demanda.periodoMinutos !== sugestao.duracaoMinutos" class="periodo-projecao">
+                            Projeção da equipe em {{ formatarPeriodo(demanda.periodoMinutos) }}
+                          </div>
+                          <div class="cenario-pecas">
+                            Sem realocação <strong>{{ pecas(demanda.pecasEquipe) }}</strong>
+                          </div>
+                          <div class="cenario-pecas">
+                            Com realocação <strong>{{ pecas(demanda.pecasEquipe + sugestao.pecasAdicionaisDestino) }}</strong>
+                          </div>
+                        </template>
+                        <strong>{{ pecas(sugestao.pecasAdicionaisDestino) }} a mais</strong> em {{ sugestao.etapaDestino }}
+                      </div>
+                    </div>
                     <small v-if="sugestao.riscoGargalo || sugestao.origemSemEquipe" class="risco">
-                      Atenção: a etapa de origem pode ficar sem pessoa.
+                      <span aria-hidden="true">⚠</span> {{ sugestao.etapaOrigem }}
+                      {{ sugestao.origemSemEquipe ? 'pode ficar sem equipe.' : 'pode virar um gargalo.' }}
                     </small>
                     <small v-if="sugestao.confianca === 'baixa'" class="risco">
                       Baseado em poucos dados; use como apoio.
                     </small>
-                    <details class="detalhes-sugestao">
+                    <details class="detalhes-sugestao" @click.stop>
                       <summary>Ver detalhes</summary>
-                      <div class="ganho">
-                        <div>Eficiência geral
-                          <strong>{{ percentual(sugestao.antes.eficienciaGeral) }} → {{ percentual(sugestao.depois.eficienciaGeral) }}</strong>
-                        </div>
-                        <b>+{{ decimal(sugestao.deltaGeralPp) }} p.p.</b>
-                      </div>
                       <small>
-                        Eficiência individual prevista: {{ percentual(sugestao.eficienciaIndividualPrevistaDestino) }} no destino
-                        e {{ percentual(sugestao.eficienciaIndividualPrevistaOrigem) }} na origem.
+                        Eficiência prevista de {{ sugestao.funcionario }} em {{ sugestao.etapaOrigem }}
+                        ({{ percentual(sugestao.eficienciaIndividualPrevistaOrigem) }}) e em {{ sugestao.etapaDestino }}
+                        ({{ percentual(sugestao.eficienciaIndividualPrevistaDestino) }}).
                       </small>
                     </details>
 
@@ -187,6 +208,7 @@ export default {
       duracaoMinutos: 0,
       loading: true,
       analise: null,
+      fotosComErro: new Set(),
       vistos: {},
       abaSelecionada: 'notificacoes',
       confirmando: false,
@@ -211,10 +233,15 @@ export default {
       const dados = this.analise
       const fila = dados?.recomendacao ? [dados.recomendacao, ...(dados.outrasOportunidades || [])] : []
       const sugestoes = fila.filter(r => !r.avisoSimulacao && r.deltaGeralPp > 0)
-        .map(sugestao => ({
-          chave: JSON.stringify([sugestao.funcionarioEmail, sugestao.etapaOrigemId, sugestao.etapaDestinoId]),
-          sugestao,
-        }))
+        .map(sugestao => {
+          const destino = dados.destinosFila?.[sugestao.etapaDestinoId] || dados
+          return {
+            chave: JSON.stringify([sugestao.funcionarioEmail, sugestao.etapaOrigemId, sugestao.etapaDestinoId]),
+            foto: destino.profissionaisElegiveis?.find(pessoa => pessoa.funcionarioEmail === sugestao.funcionarioEmail)?.foto,
+            demanda: destino.demandaDestino,
+            sugestao,
+          }
+        })
       const gargalo = dados?.etapaPrioritaria
       if (gargalo?.podeSerPrioridade && dados.demandaDestino?.necessidadeAdicional !== 0) {
         sugestoes.unshift({ chave: 'gargalo-' + gargalo.idEtapa, gargalo, acao: 'Marcar gargalo como visualizado' })
@@ -306,6 +333,14 @@ export default {
         this.carregarSugestoes()
         this.agendarViradaDoDia()
       }, meiaNoite - Date.now())
+    },
+    formatarPeriodo(minutos) {
+      const horas = Math.floor(minutos / 60)
+      const resto = minutos % 60
+      return [horas && horas + 'h', resto && resto + 'min'].filter(Boolean).join(' ')
+    },
+    pecas(valor) {
+      return valor.toLocaleString('pt-BR') + (valor === 1 ? ' peça' : ' peças')
     },
     decimal(valor) {
       return valor.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -685,6 +720,8 @@ export default {
   text-underline-offset: 3px;
 }
 .notificacoes-list {
+  /* Mantém os rótulos absolutos de acessibilidade na rolagem do painel. */
+  position: relative;
   max-height: 355px;
   overflow-y: auto;
   padding: 3px;
@@ -751,6 +788,7 @@ export default {
   color: white;
   background: #00683e;
 }
+img.icone-aviso { padding: 0; object-fit: cover; }
 .conteudo-aviso { flex: 1; min-width: 0; }
 .nome-aviso { display: block; margin: .25rem 0 .1rem; font-size: 1.08rem; }
 .topo-aviso, .ganho {
@@ -776,7 +814,18 @@ export default {
   padding: .45rem .65rem;
   font-size: .75rem;
 }
-.ganho strong { display: block; font-size: .94rem; }
+.trajeto, .tempo-realocacao { display: flex; align-items: center; gap: .35rem; }
+.trajeto { flex-wrap: wrap; justify-content: space-between; overflow-wrap: anywhere; }
+.trajeto strong, .detalhes-sugestao summary { color: #00683e; }
+.tempo-realocacao { font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.ganho > div:first-child strong { display: block; font-size: .94rem; }
+.capacidade-prevista { width: 100%; border-top: 1px solid #d8e7df; padding-top: .35rem; }
+.periodo-projecao { color: #50635d; margin-bottom: .25rem; }
+.cenario-pecas { display: flex; flex-wrap: wrap; gap: .1rem .4rem; margin-bottom: .2rem; }
+.cenario-pecas strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.capacidade-prevista > strong { color: #00683e; }
+.detalhes-sugestao { margin-top: .45rem; font-size: .78rem; }
+.detalhes-sugestao summary { font-weight: 600; }
 .ganho b { font-size: .86rem; }
 .gargalo { border-color: #e5e5de; }
 .gargalo .icone-aviso, .gargalo .topo-aviso span { background: #ffe59b; color: #802e00; }
