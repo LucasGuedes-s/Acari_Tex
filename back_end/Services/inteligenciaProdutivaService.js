@@ -2098,9 +2098,6 @@ function projetarPresencas({ contexto, estado, producoes, janela, expediente, ag
     if (!alocacoes.has(email)) alocacoes.set(email, [])
     alocacoes.get(email).push({ opId, etapaId })
   }
-  for (const a of contexto.alocacoesDia || []) {
-    if (diaDaProducao(a.data) === dia) registrar(a.funcionarioEmail, a.id_da_op, a.etapaId)
-  }
   if (janela.dentroDoExpediente) {
     for (const s of contexto.sessoesAtivas || []) registrar(s.operatorId, s.opId, s.operationId)
   }
@@ -2715,7 +2712,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     etapas,
     ordensPeriodo,
     producoesAtivasAnteriores,
-    faltas, reservas, escala, paradas, alocacoesDia, sessoesAtivas,
+    faltas, reservas, escala, paradas, sessoesAtivas,
   ] = await Promise.all([
     prisma.estabelecimento.findUnique({
       where: { cnpj },
@@ -2813,13 +2810,6 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
       where: { estabelecimentoCnpj: cnpj, data_ocorrencia: { gte: new Date(hoje), lt: new Date(somarDias(hoje, 9)) } },
       select: { data_ocorrencia: true, etapa: true, classificacao: true, tempo_perda: true },
     }),
-    prisma.alocacaoProducaoDia.findMany({
-      where: {
-        estabelecimentoCnpj: cnpj, status: 'ativa', etapaId: { not: null },
-        data: { gte: new Date(hoje), lt: new Date(somarDias(hoje, 9)) },
-      },
-      select: { funcionarioEmail: true, id_da_op: true, etapaId: true, data: true },
-    }),
     prisma.cycleCountSession.findMany({
       where: { estabelecimentoCnpj: cnpj, status: 'active', endedAt: null, operationId: { not: null } },
       select: { operatorId: true, opId: true, operationId: true },
@@ -2864,7 +2854,7 @@ async function carregarContextoInteligencia(cnpj, { diasHistorico = DIAS_HISTORI
     producoesHistorico: [...producoesResumo, ...producoes],
     resumosDiarios: resumos,
     perfis: montarPerfisDosResumos(resumosPerfil),
-    faltas, reservas, paradas, alocacoesDia, sessoesAtivas,
+    faltas, reservas, paradas, sessoesAtivas,
     turnos: escala[0]?.monitoramento?.ativo ? escala[0].monitoramento.turnos : [],
     inicioConsulta: gte,
     producoesAtivasAnteriores,

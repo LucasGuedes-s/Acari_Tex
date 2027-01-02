@@ -408,18 +408,16 @@ function main() {
     igual('Antes do turno considera a escala', antes.janela.inicioTurnoLabel, '07:00')
     igual('Antes do turno usa o histórico', antes.recomendacao?.funcionarioEmail, 'maria@x.com')
     const maria = 'maria@x.com'
-    const alocacao = { funcionarioEmail: maria, id_da_op: 100, etapaId: 20, data: dia }
-    const ocupada = { alocacoesDia: [alocacao] }
-    igual('Alocação na mesma OP e etapa impede sugestão sem apontamento', simular(ocupada).recomendacao, null)
+    const sessao = { operatorId: maria, opId: 100, operationId: 20 }
+    const ocupada = { sessoesAtivas: [sessao] }
+    igual('Sessão aberta na OP de destino impede sugestão sem apontamento', simular(ocupada).recomendacao, null)
     const fila = service.analisarContexto({ ...ctx, ...ocupada }, { ...params, incluirFila: true })
     verificar('Fila não sugere o destino ocupado', ![fila.recomendacao, ...fila.outrasOportunidades]
       .some(r => r?.funcionarioEmail === maria && r.etapaDestinoId === 20))
-    for (const outra of [{ id_da_op: 101 }, { etapaId: 30 }, { data: '2026-11-21' }]) {
-      igual('Alocação distinta não bloqueia ' + JSON.stringify(outra),
-        simular({ alocacoesDia: [{ ...alocacao, ...outra }] }).recomendacao?.funcionarioEmail, maria)
+    for (const outra of [{ opId: 101 }, { operationId: 30 }]) {
+      igual('Sessão em outra OP ou etapa não bloqueia ' + JSON.stringify(outra),
+        simular({ sessoesAtivas: [{ ...sessao, ...outra }] }).recomendacao?.funcionarioEmail, maria)
     }
-    igual('Sessão aberta na OP de destino impede sugestão',
-      simular({ sessoesAtivas: [{ operatorId: maria, opId: 100, operationId: 20 }] }).recomendacao, null)
     const falta = { data: dia, funcionarioId: maria, tipo: 'dia_inteiro' }
     igual('Falta impede sugestão', simular({ faltas: [falta] }).recomendacao, null)
     igual('Escala impede sugestão', simular({ turnos: [{ ...turno, emails: ['ana@x.com'] }] }).recomendacao, null)
